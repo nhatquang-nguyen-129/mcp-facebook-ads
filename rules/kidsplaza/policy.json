@@ -1,0 +1,1052 @@
+{
+  "_status": "draft",
+  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kidsplaza/naming-convention.md.",
+  "version": 32,
+  "company": "kidsplaza",
+  "budget_source": {
+    "type": "google_sheet",
+    "spreadsheet_title": "kids-gspread-budget-marketing-main",
+    "month_tab_pattern": "m{MM}{YYYY}",
+    "platform_filter": "Facebook",
+    "row_identity": "mọi cột không phải ngân sách (initial_budget, adjusted_budget, additional_budget); khác một ô là khác dòng",
+    "total_formula": "initial_budget + adjusted_budget + additional_budget (ô trống = 0)",
+    "columns": {
+      "initial_budget": "ngân sách ban đầu",
+      "adjusted_budget": "điều chỉnh / điều chuyển giữa các hạng mục, dương hoặc âm; không thay thế initial",
+      "additional_budget": "bổ sung, ngoài ngân sách ban đầu; báo cáo ghi riêng"
+    },
+    "zero_total": "không bật, không tăng ngân sách ngày; báo người dùng"
+  },
+  "naming": {
+    "campaign": {
+      "status": "in_progress",
+      "separator": "|",
+      "allow_spaces_around_separator": false,
+      "segments": [
+        {
+          "name": "objective",
+          "enum_ref": "objective",
+          "status": "final"
+        },
+        {
+          "name": "budget_group",
+          "enum_ref": "shared.budget_group",
+          "status": "final"
+        },
+        {
+          "name": "region",
+          "enum_ref": "shared.region",
+          "status": "final"
+        },
+        {
+          "name": "category_level_1",
+          "enum_ref": "shared.category_level_1",
+          "status": "final"
+        },
+        {
+          "name": "year",
+          "regex": "^20\\d{2}$",
+          "source": "run_start",
+          "status": "final"
+        },
+        {
+          "name": "month",
+          "source": "run_start",
+          "status": "final",
+          "enum": [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr",
+            "May",
+            "Jun",
+            "Jul",
+            "Aug",
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ]
+        },
+        {
+          "name": "optimization",
+          "pairs_ref": "facebook.optimization_by_objective",
+          "status": "final"
+        },
+        {
+          "name": "track",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "final"
+        },
+        {
+          "name": "pillar",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "provisional"
+        },
+        {
+          "name": "group",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "provisional"
+        },
+        {
+          "name": "ai_marker",
+          "const": "AI",
+          "position": "last",
+          "status": "final"
+        }
+      ],
+      "case_sensitive": true,
+      "must_match_budget_row": true,
+      "objective_must_match_api": true,
+      "forbidden_suffixes": [
+        "Copy",
+        "copy",
+        "test",
+        "new"
+      ],
+      "platform": "Facebook",
+      "data_segments_must_not_start_with": "AI",
+      "no_prefix": true,
+      "budget_match": {
+        "at_creation": "khớp mọi thành phần, tab của year/month trong tên",
+        "for_reporting": "tab của tháng phát sinh chi tiêu, bỏ qua year/month",
+        "category_spend_outside_name_month": "bất thường, phải báo"
+      },
+      "ai_marker_scope": {
+        "agent_created": "11 thành phần, kết thúc |AI",
+        "manual": "10 thành phần, KHÔNG có |AI",
+        "agent_must_not_add_or_remove": true
+      },
+      "track_pillar_group": {
+        "status": "hierarchy_final, values_provisional",
+        "hierarchy": [
+          "track",
+          "pillar",
+          "group"
+        ],
+        "all_required": true,
+        "group_may_equal_pillar": true,
+        "_note": "track lớn nhất (loại hoạt động) > pillar > group",
+        "track": {
+          "list_policy": "limited_not_closed — track mới được phép nếu khớp ngân sách; agent ghi chú",
+          "known": {
+            "Category": "ngành hàng",
+            "Local": "khu vực / Page địa phương",
+            "HeroSKU": "sản phẩm / thương hiệu chủ lực",
+            "Funnel": "phễu mua hàng",
+            "Opening": "khai trương",
+            "Birthday": "sinh nhật cửa hàng / khu vực",
+            "Activation": "hoạt náo",
+            "Promotion": "khuyến mãi / sự kiện",
+            "Awareness": "nhận diện thương hiệu",
+            "<supplier>": "chỉ SUP: tên nhà cung cấp (vd Nestle)"
+          },
+          "select_campaigns_by_track": true,
+          "_example": "\"chiến dịch ngành hàng\" → track = Category"
+        },
+        "supplier_rule": {
+          "when": {
+            "budget_group": "SUP"
+          },
+          "track": "tên NCC theo quy ước nội bộ KidsPlaza (không cần đúng tên pháp nhân); một NCC một tên cố định, vd Nestle, Enfa",
+          "pillar": "chương trình + đợt nghiệm thu T{MM}{YYYY}, vd CTKMNestleNanT112026",
+          "supplier_track_only_for_SUP": true,
+          "reason": "hoàn trả ngân sách báo cáo theo nhà cung cấp"
+        },
+        "pillar_by_track": {
+          "Category": {
+            "status": "final",
+            "policy": "fixed — giá trị mới phải hỏi",
+            "by_category_level_1": {
+              "Prenatal": [
+                "MeBau"
+              ],
+              "Nutrition": [
+                "SuaBot",
+                "SuaNuoc",
+                "AnDam",
+                "Vitamin"
+              ],
+              "Diaper": [
+                "BimTa"
+              ],
+              "Infant": [
+                "DoSoSinh",
+                "GiatXa"
+              ],
+              "Gear": [
+                "DoDung"
+              ],
+              "Fashion": [
+                "ThoiTrang"
+              ]
+            }
+          }
+        }
+      },
+      "run_month": {
+        "_note": "year/month = tháng bắt đầu chạy, giờ Asia/Saigon (naming 1.8)",
+        "source": "min(adset.start_time) trong campaign",
+        "fallback": "thời điểm apply nếu không có start_time hoặc start_time đã qua; apply lệch tháng với tên thì lập plan mới",
+        "timezone": "Asia/Saigon",
+        "keep_on_month_rollover": true,
+        "duplicate_uses_own_start": true
+      }
+    },
+    "adset": {
+      "status": "todo"
+    },
+    "ad": {
+      "status": "todo"
+    },
+    "adcreative": {
+      "status": "todo"
+    },
+    "enums": {
+      "objective": {
+        "Reach": {
+          "meta_ui": "Awareness",
+          "api": "OUTCOME_AWARENESS"
+        },
+        "Engage": {
+          "meta_ui": "Engagement",
+          "api": "OUTCOME_ENGAGEMENT"
+        },
+        "Lead": {
+          "meta_ui": "Leads",
+          "api": "OUTCOME_LEADS"
+        },
+        "Traffic": {
+          "meta_ui": "Traffic",
+          "api": "OUTCOME_TRAFFIC"
+        },
+        "App": {
+          "meta_ui": "App promotion",
+          "api": "OUTCOME_APP_PROMOTION"
+        },
+        "Sales": {
+          "meta_ui": "Sales",
+          "api": "OUTCOME_SALES"
+        },
+        "_status": "final"
+      },
+      "budget_group": {
+        "$ref": "naming.shared.budget_group.values"
+      },
+      "region": {
+        "$ref": "naming.shared.region.values"
+      },
+      "category_level_1": {
+        "$ref": "naming.shared.category_level_1.values"
+      },
+      "optimization": [
+        "CPR",
+        "CPM",
+        "AdLift",
+        "ThruPlay",
+        "2sView",
+        "LDP",
+        "CPC",
+        "PPE",
+        "CPA",
+        "Mess",
+        "Lead",
+        "Purchase",
+        "Event",
+        "Remind",
+        "ProfileVisit",
+        "ProfileLike",
+        "Install",
+        "ROAS",
+        "StoreVisit",
+        "6sView",
+        "TrueView",
+        "Follow",
+        "ViewerRetention",
+        "Call"
+      ],
+      "_optimization_note": "Call đã được người dùng thêm vào tab Taxonomy (2026-12-15)"
+    },
+    "shared": {
+      "_note": "Thành phần dùng chung mọi nền tảng. Quy tắc từng nền tảng chỉ được thu hẹp, không thêm giá trị.",
+      "budget_group": {
+        "status": "final",
+        "values": {
+          "KIDS": {
+            "label": "Ngân sách hệ thống"
+          },
+          "SUP": {
+            "label": "Ngân sách Supplier / nhà cung cấp"
+          },
+          "STORE": {
+            "label": "Ngân sách hoạt náo, khai trương",
+            "scope": "chỉ cửa hàng"
+          },
+          "ECOM": {
+            "label": "Ngân sách Ecommerce",
+            "scope": "chỉ chương trình dành riêng cho Online"
+          },
+          "HR": {
+            "label": "Ngân sách tuyển dụng"
+          },
+          "CS": {
+            "label": "Ngân sách chăm sóc khách hàng",
+            "scope": "lớp học tiền sản"
+          },
+          "FES": {
+            "label": "Ngân sách sự kiện Festival",
+            "allowed_months": [
+              "Aug",
+              "Sep",
+              "Oct",
+              "Nov"
+            ]
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true
+      },
+      "region": {
+        "status": "final",
+        "level": "vùng (phạm vi phủ của chiến dịch)",
+        "values": {
+          "NAT": {
+            "label": "Nationwide — toàn quốc"
+          },
+          "NOR": {
+            "label": "North — miền Bắc",
+            "seen_in_budget_2026_12": [
+              "Hải Dương",
+              "Bắc Ninh",
+              "Nam Định",
+              "Hải Phòng",
+              "Quảng Ninh",
+              "Hà Nội",
+              "Hưng Yên"
+            ]
+          },
+          "SOU": {
+            "label": "South — miền Nam",
+            "seen_in_budget_2026_12": [
+              "TP. Hồ Chí Minh",
+              "Đồng Nai",
+              "Bình Dương"
+            ]
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true,
+        "require_confirmation": [
+          {
+            "when": {
+              "budget_group": "STORE",
+              "region": "NAT"
+            },
+            "reason": "Hoạt náo/khai trương cực kỳ hiếm khi chạy toàn quốc — luôn hỏi lại người dùng"
+          }
+        ],
+        "new_values_policy": "forbidden_without_rule_update — Claude phải dừng, đề xuất và hỏi; thay đổi quy mô vùng ảnh hưởng rất lớn",
+        "targeting_within_region": {
+          "status": "todo",
+          "_note": "chờ danh sách tỉnh/thành theo miền"
+        }
+      },
+      "category_level_1": {
+        "status": "final",
+        "constraint_level": "light",
+        "_note": "Phân ngành mang tính chủ quan, không có ràng buộc đáng kể; chọn sai không gây ảnh hưởng nghiêm trọng. Chỉ kiểm tra giá trị hợp lệ và khớp dòng ngân sách.",
+        "values": {
+          "Prenatal": {
+            "label": "Mẹ bầu, sau sinh"
+          },
+          "Nutrition": {
+            "label": "Sữa, thực phẩm chung"
+          },
+          "Diaper": {
+            "label": "Bỉm tã"
+          },
+          "Infant": {
+            "label": "Đồ sơ sinh"
+          },
+          "Gear": {
+            "label": "Đồ dùng"
+          },
+          "Fashion": {
+            "label": "Thời trang"
+          },
+          "Other": {
+            "label": "Ngoài phạm vi ngành hàng"
+          },
+          "All": {
+            "label": "Tất cả sản phẩm"
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true,
+        "copy_from_budget_row": true
+      }
+    },
+    "facebook": {
+      "optimization_by_objective": {
+        "_note": "optimization KHÔNG dùng chung — đi theo cặp platform + objective. Facebook: ứng với Conversion → Performance goal của ad set (optimization_goal).",
+        "Reach": {
+          "status": "final",
+          "meta_objective": "OUTCOME_AWARENESS",
+          "values": {
+            "CPR": {
+              "performance_goal": "Maximize reach of ads",
+              "optimization_goal": "REACH"
+            },
+            "CPM": {
+              "performance_goal": "Maximize number of impressions",
+              "optimization_goal": "IMPRESSIONS"
+            },
+            "AdLift": {
+              "performance_goal": "Maximize ad recall lift",
+              "optimization_goal": "AD_RECALL_LIFT"
+            },
+            "ThruPlay": {
+              "performance_goal": "Maximize ThruPlay views",
+              "optimization_goal": "THRUPLAY",
+              "requires": "video creative"
+            },
+            "2sView": {
+              "performance_goal": "Maximize 2-second continuous video plays",
+              "optimization_goal": "TWO_SECOND_CONTINUOUS_VIDEO_VIEWS",
+              "requires": "video creative"
+            }
+          }
+        },
+        "Engage": {
+          "status": "final",
+          "meta_objective": "OUTCOME_ENGAGEMENT",
+          "_note": "Tên chỉ ghi performance goal. Conversion location / engagement type tra theo bảng này (1-1); ad set setup lệch bảng thì bị chặn.",
+          "values": {
+            "PPE": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Post engagement",
+              "performance_goal": "Maximize engagement with a post",
+              "optimization_goal": "POST_ENGAGEMENT"
+            },
+            "ThruPlay": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Video plays",
+              "performance_goal": "Maximize ThruPlay views",
+              "optimization_goal": "THRUPLAY",
+              "requires": "video creative"
+            },
+            "2sView": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Video plays",
+              "performance_goal": "Maximize 2-second continuous video plays",
+              "optimization_goal": "TWO_SECOND_CONTINUOUS_VIDEO_VIEWS",
+              "requires": "video creative"
+            },
+            "Event": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Event responses",
+              "performance_goal": "Maximize event responses",
+              "optimization_goal": "EVENT_RESPONSES",
+              "requires": "sự kiện trên Facebook Page",
+              "_note": "CHỈ là phản hồi/nhắc sự kiện trên Page. KHÔNG phải conversion event — conversion trong Engage dùng CPA (Website)."
+            },
+            "Remind": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Reminders set",
+              "performance_goal": "Maximize reminders set",
+              "optimization_goal": "REMINDERS_SET"
+            },
+            "Mess": {
+              "conversion_location": "Messaging apps",
+              "performance_goal": "Maximize number of conversations",
+              "optimization_goal": "CONVERSATIONS"
+            },
+            "ProfileLike": {
+              "conversion_location": "Facebook Page",
+              "performance_goal": "Maximize Page likes",
+              "optimization_goal": "PAGE_LIKES",
+              "_note": "Lượt thích/theo dõi Facebook Page"
+            },
+            "ProfileVisit": {
+              "conversion_location": "Instagram or Facebook profile",
+              "performance_goal": "Maximize profile visits",
+              "optimization_goal": "PROFILE_AND_PAGE_ENGAGEMENT",
+              "destination_type_allowed": [
+                "INSTAGRAM_PROFILE",
+                "FACEBOOK_PAGE",
+                "INSTAGRAM_PROFILE_AND_FACEBOOK_PAGE"
+              ],
+              "_note": "Cùng một goal cho FB/IG; chỉ khác destination_type. PROFILE_VISIT là goal của Traffic, không dùng ở Engage."
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "performance_goal": "Maximize number of calls",
+              "optimization_goal": "QUALITY_CALL",
+              "_note": "Hiếm dùng. Mã mới, cần thêm vào tab Taxonomy."
+            },
+            "LDP": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of landing page views",
+              "optimization_goal": "LANDING_PAGE_VIEWS",
+              "requires": "pixel",
+              "_label_status": "cần soát nhãn Ads Manager"
+            },
+            "CPC": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of link clicks",
+              "optimization_goal": "LINK_CLICKS",
+              "_label_status": "cần soát nhãn Ads Manager"
+            },
+            "CPA": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of conversions",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "_label_status": "cần soát nhãn Ads Manager",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "Purchase": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of conversions",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "status": "provisional",
+              "_note": "chờ xác nhận Meta cho chọn sự kiện Purchase trong Engagement"
+            }
+          },
+          "not_allowed": {
+            "CPR": "Meta: Maximize reach and impression no longer available for Engagement",
+            "CPM": "Meta: Maximize reach and impression no longer available for Engagement",
+            "Follow": "Meta không có performance goal riêng cho follow (FB lẫn IG). FB Page → ProfileLike; IG → ProfileVisit. Follow để dành cho nền tảng khác (vd TikTok)",
+            "Install": "Thuộc objective App",
+            "ROAS": "Engagement không có tối ưu giá trị"
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá (O1): Link clicks / App events trùng mã CPC/CPA với Website — tên không phân biệt được location"
+          }
+        },
+        "Traffic": {
+          "status": "final",
+          "meta_objective": "OUTCOME_TRAFFIC",
+          "values": {
+            "LDP": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of landing page views",
+              "optimization_goal": "LANDING_PAGE_VIEWS",
+              "requires": "pixel"
+            },
+            "CPC": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of link clicks",
+              "optimization_goal": "LINK_CLICKS"
+            },
+            "CPR": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize daily unique reach",
+              "optimization_goal": "REACH",
+              "_note": "Meta cho set, hiếm dùng"
+            },
+            "CPM": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of impressions",
+              "optimization_goal": "IMPRESSIONS",
+              "_note": "Meta cho set, hiếm dùng"
+            },
+            "ProfileVisit": {
+              "conversion_location": "Instagram or Facebook profile",
+              "performance_goal": "Maximize profile visits",
+              "optimization_goal": "PROFILE_VISIT"
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "performance_goal": "Maximize number of calls",
+              "optimization_goal": "QUALITY_CALL"
+            }
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá: CPC/CPR/CPM cũng có ở Website — tên không phân biệt được location",
+            "Messaging apps": "trùng khoá: CPC/CPR/CPM cũng có ở Website — tên không phân biệt được location"
+          },
+          "agent_creates": false
+        },
+        "Lead": {
+          "status": "final_except",
+          "pending": [
+            "Purchase"
+          ],
+          "meta_objective": "OUTCOME_LEADS",
+          "values": {
+            "Lead": {
+              "conversion_location": "Instant forms",
+              "optimization_goal_any_of": [
+                "LEAD_GENERATION",
+                "QUALITY_LEAD"
+              ],
+              "ask_if_unspecified": true,
+              "_note": "QUALITY_LEAD cần dữ liệu CRM gửi về Meta qua Conversions API"
+            },
+            "CPA": {
+              "conversion_location": "Website",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              },
+              "_note": "gồm sự kiện LEAD, COMPLETE_REGISTRATION trên website"
+            },
+            "Purchase": {
+              "conversion_location": "Website",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "status": "provisional"
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "optimization_goal": "QUALITY_CALL"
+            },
+            "Mess": {
+              "conversion_location": "Messenger | Instagram | WhatsApp",
+              "optimization_goal": "LEAD_GENERATION",
+              "_note": "Lead qua hội thoại. Engage|Mess = CONVERSATIONS; khác objective nên không trùng khoá; báo cáo không cộng lẫn"
+            }
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá với CPA website",
+            "Website and instant forms": "location gộp — trùng khoá",
+            "Website and calls": "location gộp — trùng khoá",
+            "Instant forms and Messenger": "location gộp — trùng khoá",
+            "Instagram live video": "hiếm dùng, chưa có mã"
+          },
+          "not_allowed": [
+            "CPR",
+            "CPM",
+            "PPE",
+            "ThruPlay",
+            "2sView",
+            "LDP",
+            "CPC",
+            "ROAS",
+            "Event",
+            "Remind",
+            "ProfileLike",
+            "ProfileVisit",
+            "Install",
+            "AdLift",
+            "Follow"
+          ],
+          "agent_creates": false,
+          "locations_verified": "2026-12-15 (ảnh chụp Ads Manager); performance goal từng location chưa đối chiếu"
+        },
+        "Sales": {
+          "status": "final",
+          "agent_creates": false,
+          "meta_objective": "OUTCOME_SALES",
+          "_label_status": "nhãn Ads Manager chưa đối chiếu ảnh chụp",
+          "summary": "VALUE → ROAS; mọi tối ưu mua hàng khác → Purchase; chuyển đổi không phải mua hàng → CPA; location không vào tên",
+          "values": {
+            "ROAS": {
+              "optimization_goal": "VALUE",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app",
+                "Website and in-store"
+              ]
+            },
+            "Purchase": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app",
+                "Website and in-store",
+                "Messaging apps (purchases through messaging — mã API chưa xác minh)"
+              ]
+            },
+            "CPA": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app"
+              ]
+            },
+            "LDP": {
+              "optimization_goal": "LANDING_PAGE_VIEWS"
+            },
+            "CPC": {
+              "optimization_goal": "LINK_CLICKS"
+            },
+            "CPM": {
+              "optimization_goal": "IMPRESSIONS"
+            },
+            "CPR": {
+              "optimization_goal": "REACH"
+            },
+            "Mess": {
+              "optimization_goal": "CONVERSATIONS"
+            },
+            "Call": {
+              "optimization_goal": "QUALITY_CALL"
+            }
+          },
+          "not_in_name": [
+            "catalog / Advantage+ catalog ads",
+            "Advantage+ sales campaign vs manual",
+            "bid strategy",
+            "attribution"
+          ],
+          "not_allowed": [
+            "Install",
+            "Lead",
+            "PPE",
+            "ThruPlay",
+            "2sView",
+            "AdLift",
+            "Event",
+            "Remind",
+            "ProfileLike",
+            "ProfileVisit",
+            "Follow"
+          ]
+        },
+        "App": {
+          "status": "final",
+          "agent_creates": false,
+          "meta_objective": "OUTCOME_APP_PROMOTION",
+          "conversion_location": "App",
+          "_label_status": "nhãn Ads Manager chưa đối chiếu ảnh chụp",
+          "values": {
+            "Install": {
+              "optimization_goal_any_of": [
+                "APP_INSTALLS",
+                "APP_INSTALLS_AND_OFFSITE_CONVERSIONS"
+              ]
+            },
+            "CPA": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "Purchase": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "ROAS": {
+              "optimization_goal": "VALUE",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "CPC": {
+              "optimization_goal": "LINK_CLICKS",
+              "_note": "Meta cho set, hiếm dùng"
+            }
+          },
+          "install_only_in_app": true,
+          "not_allowed": [
+            "CPR",
+            "CPM",
+            "AdLift",
+            "ThruPlay",
+            "2sView",
+            "LDP",
+            "PPE",
+            "Mess",
+            "Lead",
+            "Event",
+            "Remind",
+            "ProfileVisit",
+            "ProfileLike",
+            "Call",
+            "Follow"
+          ]
+        },
+        "_principle": "O1: cho phép mọi performance goal Meta cho set; chỉ hạn chế khi trùng khoá (một tên ứng với hai cách setup). Khuyến nghị tối ưu là lớp quy tắc riêng, không chặn lúc đặt tên.",
+        "_principle_O2": "Mã ghi bản chất kết quả; goal cùng bản chất dùng chung mã. Mã ứng với nhiều goal mà yêu cầu chưa rõ → agent hỏi lại goal cụ thể, plan phải hiện goal đã chọn.",
+        "_principle_O3": "Bid / no bid và chiến lược giá thầu (Highest volume, Cost per result goal, Bid cap, ROAS goal) không ảnh hưởng tên; đổi bid không đổi tên. Mã ROAS = optimization_goal VALUE, không phải bid strategy ROAS goal."
+      },
+      "conversion_codes": {
+        "status": "final",
+        "_note": "Mọi chuyển đổi dùng goal OFFSITE_CONVERSIONS; phân biệt bằng promoted_object.custom_event_type.",
+        "definitions": {
+          "CPA": {
+            "optimization_goal": "OFFSITE_CONVERSIONS",
+            "custom_event_type": {
+              "not_in": [
+                "PURCHASE"
+              ]
+            },
+            "one_event_per_campaign": true,
+            "show_event_in_plan": true,
+            "report_by_event": true
+          },
+          "Purchase": {
+            "optimization_goal": "OFFSITE_CONVERSIONS",
+            "custom_event_type": {
+              "in": [
+                "PURCHASE"
+              ]
+            }
+          },
+          "ROAS": {
+            "optimization_goal": "VALUE",
+            "custom_event_type": {
+              "in": [
+                "PURCHASE"
+              ]
+            }
+          }
+        },
+        "default_conversion_location": "Website",
+        "appearance": {
+          "Reach": {
+            "CPA": "not_allowed",
+            "Purchase": "not_allowed",
+            "ROAS": "not_allowed"
+          },
+          "Traffic": {
+            "CPA": "not_allowed",
+            "Purchase": "not_allowed",
+            "ROAS": "not_allowed"
+          },
+          "Engage": {
+            "CPA": "final",
+            "Purchase": "provisional — chờ xác nhận Meta cho chọn sự kiện Purchase",
+            "ROAS": "not_allowed"
+          },
+          "Lead": {
+            "CPA": "final",
+            "Purchase": "provisional",
+            "ROAS": "not_allowed"
+          },
+          "Sales": {
+            "CPA": "final",
+            "Purchase": "final",
+            "ROAS": "final",
+            "_note": "mọi location (O2)"
+          },
+          "App": {
+            "CPA": "final",
+            "Purchase": "final",
+            "ROAS": "final",
+            "_note": "location App"
+          }
+        },
+        "location_exceptions": {
+          "App": "App",
+          "Sales": "mọi location"
+        }
+      }
+    }
+  },
+  "tool_prefix": {
+    "_status": "decided — thay tiền tố [AI] bằng đuôi |AI (thành phần cuối, cố định). Ký tự [ ] sai quy tắc bộ lọc camp.",
+    "marker": "|AI",
+    "position": "suffix",
+    "code_change_required": [
+      "src/guard/rules.js (startsWith -> endsWith |AI)",
+      "src/panic.js",
+      "templates/",
+      "test/",
+      ".env META_NAME_PREFIX"
+    ]
+  },
+  "campaign": {
+    "special_ad_categories": [],
+    "buying_type": [
+      "AUCTION"
+    ],
+    "_todo": "end_time chuyển sang adset (S10)",
+    "manual_only_objectives": {
+      "OUTCOME_LEADS": "cần tạo form, nhiều tuỳ chọn",
+      "OUTCOME_TRAFFIC": "cần link / pixel, nhiều tuỳ chọn",
+      "OUTCOME_SALES": "cần pixel / sự kiện / catalog, nhiều tuỳ chọn",
+      "OUTCOME_APP_PROMOTION": "cần app, nhiều tuỳ chọn"
+    },
+    "agent_create_scope": {
+      "objectives": [
+        "OUTCOME_AWARENESS",
+        "OUTCOME_ENGAGEMENT"
+      ],
+      "creative_source": "object_story_id only",
+      "applies_to": [
+        "create",
+        "duplicate"
+      ],
+      "_note": "campaign.md C7–C8. Guard chưa thực thi.",
+      "engage_allowed_optimization": [
+        "PPE",
+        "ThruPlay",
+        "2sView",
+        "Mess",
+        "Event",
+        "Remind",
+        "ProfileLike",
+        "ProfileVisit"
+      ],
+      "always_manual": "Create ad (creative mới), catalog / Product Sales"
+    },
+    "agent_ops_on_existing": {
+      "all_objectives": [
+        "read_report",
+        "set_status",
+        "set_budget"
+      ],
+      "_note": "campaign.md C9 — qua plan → duyệt → apply"
+    },
+    "agent_phase": {
+      "phase": 1,
+      "write_tracks": [
+        "Category"
+      ],
+      "create": false,
+      "read": "mọi camp",
+      "_note": "C11, thu hẹp C7/C9. Guard: docs/patches/01-guard-chi-camp-category.patch, chờ người dùng áp dụng",
+      "write_fields": {
+        "campaign": [
+          "status",
+          "name"
+        ],
+        "adset": [
+          "daily_budget"
+        ]
+      }
+    },
+    "budget_level": "adset",
+    "budget_type": "daily_budget",
+    "forbidden_budget": [
+      "campaign budget (CBO)",
+      "lifetime_budget"
+    ],
+    "structure": {
+      "pattern": "1-N-N",
+      "ads_per_adset": 1,
+      "examples": [
+        "1-3-3",
+        "1-5-5"
+      ]
+    },
+    "budget_concepts": {
+      "daily": "daily_budget của từng ad set trên Meta",
+      "total": "ngân sách của dòng trong file ngân sách, ứng với một campaign",
+      "projection": "đã chi + tổng daily_budget các ad set đang bật × số ngày còn lại",
+      "on_exceed": "warn",
+      "days_left": "đến end_date của dòng ngân sách, gồm hôm nay"
+    },
+    "category_lifecycle": {
+      "one_campaign_per_budget_row_per_month": true,
+      "cross_month": false,
+      "month_from": "year/month trong tên campaign",
+      "_note": "C17–C18"
+    }
+  },
+  "adset": {
+    "_todo": "xem rules/kidsplaza/adset.md"
+  },
+  "ad": {
+    "_todo": "xem rules/kidsplaza/ad.md",
+    "ads_per_adset": 1
+  },
+  "duplicate": {
+    "_todo": "các track khác, trần số bản sao, ngân sách — xem duplicate.md",
+    "by_track": {
+      "Category": {
+        "level": "adset",
+        "same_campaign": true,
+        "trigger": "bài viết mới",
+        "_note": "D8. CLI chưa có lệnh",
+        "if_campaign_exists": "nhân bản ad set trong campaign đó",
+        "if_no_campaign": "tạo campaign mới theo naming mục 1, 1 ad set, 1 ad, PAUSED",
+        "search_scope": "cùng tháng với dòng ngân sách",
+        "if_multiple": "dừng và hỏi",
+        "if_only_other_month": "coi như chưa có, tạo mới"
+      }
+    }
+  },
+  "rollout": {
+    "_note": "Quy tắc được chốt tuần tự theo từng nền tảng, mỗi nền tảng lần lượt từng thành phần. Thành phần chưa chốt: tạm theo Taxonomy.",
+    "platforms": {
+      "Facebook": {
+        "status": "in_progress",
+        "final": [
+          "campaign.structure",
+          "campaign.separator",
+          "campaign.ai_marker",
+          "campaign.objective",
+          "campaign.budget_group (shared)",
+          "campaign.region (shared)",
+          "campaign.category_level_1 (shared)",
+          "campaign.year",
+          "campaign.month",
+          "campaign.optimization[Reach]",
+          "campaign.optimization[Engage]",
+          "campaign.optimization[Traffic]",
+          "campaign.optimization.conversion_codes[CPA,Purchase,ROAS]",
+          "campaign.optimization[Lead] (trừ Purchase)",
+          "campaign.optimization[App]",
+          "campaign.optimization[Sales]"
+        ]
+      },
+      "Google": {
+        "status": "not_started"
+      },
+      "TikTok": {
+        "status": "not_started"
+      },
+      "Zalo": {
+        "status": "not_started"
+      },
+      "Shared": {
+        "status": "in_progress",
+        "final": [
+          "budget_group",
+          "region",
+          "category_level_1"
+        ]
+      }
+    }
+  },
+  "planned_commands": {
+    "audit": "chỉ đọc: rà tên, dòng ngân sách, optimization vs optimization_goal/sự kiện thật, |AI đúng loại camp — chưa có code"
+  }
+}
