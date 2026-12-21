@@ -1,0 +1,121 @@
+diff --git a/.claude/skills/bao-cao/SKILL.md b/.claude/skills/bao-cao/SKILL.md
+index e61d20d..077157c 100644
+--- a/.claude/skills/bao-cao/SKILL.md
++++ b/.claude/skills/bao-cao/SKILL.md
+@@ -16,7 +16,7 @@ Chỉ đọc. Tuân thủ CLAUDE.md. Tiền VND: số từ API là VNĐ, không
+    - Tổng chi tiêu, tổng kết quả, giá/kết quả trung bình (VNĐ có dấu chấm ngàn).
+    - Top camp theo chi tiêu; **camp đắt** (giá/KQ > 1,5× trung vị hoặc tiêu tiền 0 kết quả);
+      **tần suất ≥ 3.0** (bão hoà tệp — gợi ý đổi creative/mở rộng bán kính/tuổi).
+-   - Gợi ý hành động cụ thể (tắt, giảm ngân sách ≤ 20%, tăng ngân sách ≤ 20% cho camp rẻ…).
++   - Gợi ý hành động cụ thể (tắt, giảm ngân sách, tăng ngân sách ≤ 20% cho camp rẻ…).
+ 4. **Không tự lập plan hay apply.** Nếu người dùng muốn làm theo gợi ý: lập plan bằng `node cli.js plan …`,
+    trình bày bảng, chờ duyệt (theo CLAUDE.md).
+ 
+diff --git a/README.md b/README.md
+index 2928d62..5022646 100644
+--- a/README.md
++++ b/README.md
+@@ -58,7 +58,7 @@ META_AD_ACCOUNT_ID=<số ID tài khoản, có/không act_>
+ META_PAGE_ID=<ID Page>
+ META_API_VERSION=v24.0          # đổi sang phiên bản Graph API hiện hành nếu cần
+ META_MAX_DAILY_BUDGET=2000000   # trần ngân sách/ngày cho MỘT đối tượng (VNĐ)
+-META_MAX_BUDGET_STEP_PCT=20     # mỗi lần đổi ngân sách tối đa ±20%
++META_MAX_BUDGET_STEP_PCT=20     # mỗi lần tăng ngân sách tối đa 20% (giảm không giới hạn)
+ META_NAME_PREFIX=[AI]
+ ```
+ 
+@@ -96,7 +96,7 @@ node cli.js panic                                               # CHỈ con ngư
+ - `apply`: kiểm tra hash khớp `plans/.index` → đọc lại giá trị hiện tại từ API và **chạy lại toàn bộ guard** cho mọi
+   thao tác trước khi gửi bất cứ gì → thực thi tuần tự, **dừng ở lỗi đầu tiên** → ghi từng thao tác vào
+   `logs/actions.jsonl` (thời gian, endpoint, payload đã che token, kết quả). Một plan chỉ apply được **một lần**.
+-- `--force` chỉ để vượt **bước 20%** (không vượt được trần ngày) và phải nằm trong plan (hiện chữ `FORCE` trong bảng).
++- `--force` chỉ để vượt **bước tăng 20%** (không vượt được trần ngày) và phải nằm trong plan (hiện chữ `FORCE` trong bảng).
+ - `lifetime_budget` bị giới hạn bởi `META_MAX_DAILY_BUDGET × số ngày còn lại` và bắt buộc có `end_time`.
+ - Mã thoát: `0` ok · `1` lỗi · `2` guard từ chối · `3` bị `.halt` chặn · `4` panic không chạy từ terminal.
+ 
+@@ -139,7 +139,7 @@ Sau khi điều tra xong: tạo token mới, dán lại `.env`, chạy `check`,
+ 
+ 1. **Phía Meta** (mạnh nhất): System User không Admin, task tối thiểu, token scope tối thiểu, Account spending limit.
+ 2. **Guard trong code** (`src/guard/`): mọi POST đi qua `assertWriteAllowed()`; allowlist endpoint/field; PAUSED + tiền tố;
+-   trần ngày; bước 20%; `.halt`; hash plan.
++   trần ngày; bước tăng 20%; `.halt`; hash plan.
+ 3. **Claude Code**: `CLAUDE.md`, `.claude/settings.json` (deny đọc `.env`, deny sửa code/guard/plans/.claude, deny `curl`/`wget`/
+    `node -e`/`panic`, `apply` luôn hỏi), hook chặn mọi thao tác khi có `.halt`.
+ 
+diff --git a/docs/01-cai-dat-env.md b/docs/01-cai-dat-env.md
+index a7565f2..30ce353 100644
+--- a/docs/01-cai-dat-env.md
++++ b/docs/01-cai-dat-env.md
+@@ -71,7 +71,7 @@ META_NAME_PREFIX=[AI]
+ | `META_PAGE_ID` | Khi tạo camp từ bài viết | Business Settings → Pages → ID; hoặc Page → Giới thiệu → Minh bạch trang | `1029384756` |
+ | `META_API_VERSION` | Không | Phiên bản Graph API còn được hỗ trợ (xem changelog Meta). Trống thì dùng `v24.0` | `v24.0` |
+ | `META_MAX_DAILY_BUDGET` | Không | Trần ngân sách/ngày cho **một** campaign/ad set, **VNĐ, số nguyên**. Mặc định 2.000.000 | `2000000` |
+-| `META_MAX_BUDGET_STEP_PCT` | Không | Mỗi lần đổi ngân sách được thay đổi tối đa bao nhiêu % (trừ khi plan có `--force`). Mặc định 20 | `20` |
++| `META_MAX_BUDGET_STEP_PCT` | Không | Mỗi lần tăng ngân sách được tăng tối đa bao nhiêu % (trừ khi plan có `--force`); giảm không giới hạn. Mặc định 20 | `20` |
+ | `META_NAME_PREFIX` | Không | Tiền tố bắt buộc trong tên mọi đối tượng do công cụ tạo; `panic` dựa vào nó. Mặc định `[AI]` | `[AI]` |
+ 
+ Lưu ý quan trọng:
+diff --git a/docs/02-chay-agent.md b/docs/02-chay-agent.md
+index 0ccc7df..7564176 100644
+--- a/docs/02-chay-agent.md
++++ b/docs/02-chay-agent.md
+@@ -77,7 +77,7 @@ Claude chạy `plan set-budget …` / `plan set-status …` rồi trình bày b
+ Các giới hạn guard luôn áp dụng (bạn duyệt cũng không vượt được):
+ 
+ - Ngân sách/ngày > `META_MAX_DAILY_BUDGET`: **bị chặn**.
+-- Thay đổi > `META_MAX_BUDGET_STEP_PCT`% (mặc định 20%): bị chặn, trừ khi bạn yêu cầu rõ `--force`.
++- Tăng > `META_MAX_BUDGET_STEP_PCT`% (mặc định 20%): bị chặn, trừ khi bạn yêu cầu rõ `--force`. Giảm không bị giới hạn.
+   Plan khi đó hiện chữ **FORCE**. Cách an toàn hơn là tăng dần ≤ 20% qua nhiều ngày.
+ - Chỉ đổi được `status` (ACTIVE/PAUSED), `daily_budget`, `lifetime_budget`, `name`, `bid_amount`, `targeting`, `end_time`.
+ 
+diff --git a/docs/05-kien-truc.md b/docs/05-kien-truc.md
+index 19c56f3..c97dca7 100644
+--- a/docs/05-kien-truc.md
++++ b/docs/05-kien-truc.md
+@@ -66,7 +66,7 @@ Claude Code trong dự án này bị cấm sửa code. Khi cần sửa:
+ npm test     # node --test test/*.test.js
+ ```
+ 
+-- `test/guard.test.js`: VND không nhân 100, vượt trần, vượt bước 20%, `--force`, endpoint cấm, field cấm, `.halt`, plan bị sửa.
++- `test/guard.test.js`: VND không nhân 100, vượt trần, vượt bước tăng 20%, `--force`, endpoint cấm, field cấm, `.halt`, plan bị sửa.
+ - `test/tooling.test.js`: template hàng loạt, che token, đánh giá `check`, `analyze`, CLI thoát mã 3 khi có `.halt`,
+   `panic` từ chối khi không có terminal.
+ 
+diff --git a/src/guard/rules.js b/src/guard/rules.js
+index 107eaa1..4aa05fa 100644
+--- a/src/guard/rules.js
++++ b/src/guard/rules.js
+@@ -104,11 +104,12 @@ function checkBudgetStep(field, amount, target, cfg, force) {
+     if (!force) fail('BUDGET_NO_CURRENT', `Đối tượng hiện không có ${field} (đọc từ API) — không tính được % thay đổi. Cần --force.`);
+     return;
+   }
+-  const pct = (Math.abs(amount - current) / current) * 100;
++  if (amount <= current) return; // giảm thì tự do; chỉ tăng mới bị giới hạn bước
++  const pct = ((amount - current) / current) * 100;
+   if (pct > cfg.maxStepPct + 1e-9 && !force) {
+     fail(
+       'BUDGET_STEP',
+-      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tối đa ${cfg.maxStepPct}%. Cần --force.`
++      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tăng tối đa ${cfg.maxStepPct}%. Cần --force.`
+     );
+   }
+ }
+diff --git a/test/guard.test.js b/test/guard.test.js
+index 27821fa..43b7ee6 100644
+--- a/test/guard.test.js
++++ b/test/guard.test.js
+@@ -80,9 +80,12 @@ describe('Bước thay đổi META_MAX_BUDGET_STEP_PCT (20%)', () => {
+     assert.doesNotThrow(() => update({ daily_budget: 1_200_000 }));
+     assert.doesNotThrow(() => update({ daily_budget: 800_000 }));
+   });
+-  test('> 20% bị chặn (tăng và giảm)', () => {
++  test('tăng > 20% bị chặn', () => {
+     rejects(() => update({ daily_budget: 1_200_001 }), 'BUDGET_STEP');
+-    rejects(() => update({ daily_budget: 500_000 }), 'BUDGET_STEP');
++  });
++  test('giảm bao nhiêu cũng được phép', () => {
++    assert.doesNotThrow(() => update({ daily_budget: 500_000 }));
++    assert.doesNotThrow(() => update({ daily_budget: 100_000 }));
+   });
+   test('--force cho phép vượt bước nhưng không vượt trần', () => {
+     assert.doesNotThrow(() => update({ daily_budget: 1_900_000 }, adset(), true));
