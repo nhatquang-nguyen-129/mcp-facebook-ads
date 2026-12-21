@@ -131,7 +131,7 @@ export async function planSetBudget(client, cfg, id, amountRaw, { lifetime = fal
     field,
     old: formatVnd(old || undefined),
     new: formatVnd(amount),
-    note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}`,
+    note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}${t.campaign_name ? ` · camp ${t.campaign_name}` : ''}`,
   };
   const plan = newPlan(cfg, 'set-budget', `${field} của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
   plan.ops.push(op);

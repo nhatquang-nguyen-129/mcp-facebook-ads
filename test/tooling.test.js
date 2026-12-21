@@ -13,7 +13,7 @@ import { evaluateCheck } from '../src/check.js';
 import { analyzeRows } from '../src/report.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' };
+const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
 
 describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));

@@ -1,0 +1,74 @@
+// Phạm vi agent giai đoạn 1: chỉ campaign track = Category, ngân sách ngày ở ad set — KHÔNG gọi Meta API.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../src/guard/index.js';
+import { guardConfig } from '../src/config.js';
+import { panic } from '../src/panic.js';
+import { createClient } from '../src/meta.js';
+
+const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
+const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
+const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
+const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });
+const adset = (campaign_name, over = {}) => camp('tên ad set bất kỳ', { type: 'adset', campaign_name, ...over });
+const update = (target, params, extra = {}) => assertWriteAllowed({ method: 'POST', path: '/555', params }, { config: CFG, target, ...extra });
+const rejects = (fn, code = 'OUT_OF_SCOPE') => assert.throws(fn, (e) => e instanceof GuardError && e.code === code);
+
+describe('Phạm vi agent', () => {
+  test('guardConfig mặc định dùng AGENT_SCOPE', () => assert.equal(CFG.scope, AGENT_SCOPE));
+  test('đọc track từ tên có / không có đuôi |AI', () => {
+    assert.equal(campaignTrack(CAT), 'Category');
+    assert.equal(campaignTrack(CAT + '|AI'), 'Category');
+    for (const n of [undefined, '', '[AI] ' + CAT, CAT + '|ai', CAT + '|AI|v2', CAT.replace('|Nutrition', ''), CAT.replaceAll('|', ' | ')]) assert.equal(campaignTrack(n), null);
+  });
+  test('camp Category: bật/tắt campaign, đổi ngân sách ngày của ad set được', () => {
+    for (const n of [CAT, CAT + '|AI']) {
+      assert.doesNotThrow(() => update(camp(n), { status: 'ACTIVE' }));
+      assert.doesNotThrow(() => update(adset(n), { daily_budget: 1_200_000 }));
+    }
+  });
+  test('ngân sách ở campaign và lifetime_budget bị chặn', () => {
+    rejects(() => update(camp(CAT), { daily_budget: 1_000_000 }));
+    rejects(() => update(adset(CAT), { lifetime_budget: 1_000_000 }));
+  });
+  test('ad set thuộc camp track khác, hoặc không rõ camp, bị chặn', () => {
+    for (const n of [LOCAL, 'Camp cũ', undefined]) rejects(() => update(adset(n), { daily_budget: 1_000_000 }));
+  });
+  test('trần và bước ngân sách vẫn áp dụng', () => {
+    rejects(() => update(adset(CAT), { daily_budget: 1_300_000 }), 'BUDGET_STEP');
+    rejects(() => update(adset(CAT, { daily_budget: '1900000' }), { daily_budget: 2_100_000 }), 'BUDGET_CAP');
+  });
+  test('fetchTarget trả tên campaign chứa ad set (fetch giả, không gọi mạng)', async (t) => {
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      const meta = String(url).includes('metadata=1');
+      const body = meta ? { id: '555', name: 'x', account_id: '111222333', metadata: { type: 'adset' } } : { id: '555', status: 'ACTIVE', daily_budget: '1000000', campaign: { id: '9', name: CAT } };
+      return new Response(JSON.stringify(body));
+    });
+    const target = await createClient({ apiVersion: 'v24.0', token: 'gia' }).fetchTarget('555');
+    assert.equal(target.campaign_name, CAT);
+    assert.equal(target.campaign, undefined);
+  });
+  test('track khác, sai hoa thường, tên sai quy ước bị chặn', () => {
+    for (const n of [LOCAL, CAT.replace('Category', 'category'), 'Camp ngành hàng Category', undefined]) rejects(() => update(camp(n), { status: 'PAUSED' }));
+  });
+  test('Category nằm sai vị trí không được tính', () => rejects(() => update(camp('Engage|KIDS|NAT|Nutrition|2026|12|PPE|Local|Category|Category'), { status: 'PAUSED' })));
+  test('không đổi tên camp ra ngoài phạm vi', () => rejects(() => update(camp(CAT), { name: LOCAL })));
+  test('thao tác khác trên ad set và mọi thao tác trên ad chưa mở', () => {
+    for (const p of [{ status: 'PAUSED' }, { name: 'x' }, { targeting: {} }, { bid_amount: 1000 }]) rejects(() => update(adset(CAT), p));
+    rejects(() => update(adset(CAT, { type: 'ad' }), { status: 'PAUSED' }));
+  });
+  test('tạo mới chưa mở, kể cả camp Category', () => {
+    for (const edge of ['campaigns', 'adsets', 'ads', 'adcreatives']) {
+      rejects(() => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params: { name: '[AI] x', status: 'PAUSED' } }, { config: CFG }));
+    }
+  });
+  test('thiếu scope => từ chối', () => rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, { config: { ...CFG, scope: undefined }, target: camp(CAT) }), 'CONFIG'));
+  test('emergency chỉ mở cho việc TẮT campaign', () => {
+    const e = { emergency: true };
+    assert.doesNotThrow(() => update(camp('[AI] cũ'), { status: 'PAUSED' }, e));
+    rejects(() => update(camp(LOCAL), { status: 'ACTIVE' }, e));
+    rejects(() => update(camp(LOCAL), { status: 'PAUSED', daily_budget: 1_000_000 }, e));
+    rejects(() => update(camp(LOCAL, { type: 'adset' }), { status: 'PAUSED' }, e));
+  });
+  test('panic.js truyền cờ emergency', () => assert.match(panic.toString(), /emergency: true/));
+});

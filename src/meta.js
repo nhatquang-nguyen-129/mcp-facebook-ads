@@ -79,17 +79,19 @@ export function createClient(cfg) {
     if (type === 'campaign') {
       extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,stop_time,bid_strategy' });
     } else if (type === 'adset') {
-      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,end_time,bid_amount,campaign_id' });
+      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,end_time,bid_amount,campaign_id,campaign{name}' });
     } else if (type === 'ad') {
       extra = await get(`/${id}`, { fields: 'status,effective_status,adset_id,campaign_id' });
     }
+    if (extra.campaign) extra.campaign_name = extra.campaign.name; // guard dùng để xác định track
+    delete extra.campaign;
     delete extra.id;
     return { ...base, ...extra };
   }
 
   /** Lệnh ghi duy nhất. Guard chạy ngay trước khi gửi, không có đường vòng. */
-  async function postGuarded(path, params, { target, force = false } = {}) {
-    assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target });
+  async function postGuarded(path, params, { target, force = false, emergency = false } = {}) {
+    assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency });
     return request('POST', path, params);
   }
 

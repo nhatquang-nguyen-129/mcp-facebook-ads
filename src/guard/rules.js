@@ -3,6 +3,7 @@
 
 import { GuardError } from './errors.js';
 import { parseVnd, formatVnd } from './money.js';
+import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, isEmergencyPause } from './scope.js';
 
 export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
 export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
@@ -117,13 +118,15 @@ function checkGuardConfig(cfg) {
   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
   normalizeAccountDigits(cfg.accountId);
+  checkScopeConfig(cfg.scope);
 }
 
 /**
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, scope },
+ *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
  *        now?: ms }
  */
@@ -139,6 +142,7 @@ export function assertWriteAllowed(req, ctx) {
   const ep = classifyEndpoint(path, cfg.accountId);
 
   if (ep.kind === 'create') {
+    assertCreateInScope(cfg.scope, ep.edge);
     for (const k of Object.keys(params)) {
       if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
     }
@@ -169,6 +173,7 @@ export function assertWriteAllowed(req, ctx) {
   if (normalizeAccountDigits(target.account_id) !== normalizeAccountDigits(cfg.accountId)) {
     fail('FORBIDDEN_ENDPOINT', `POST ${path}: đối tượng thuộc tài khoản khác.`);
   }
+  if (!isEmergencyPause(ctx, target, params)) assertUpdateInScope(cfg.scope, target, params);
   const keys = Object.keys(params);
   if (keys.length === 0) fail('INVALID_PARAMS', 'Không có field nào để cập nhật.');
   for (const k of keys) {

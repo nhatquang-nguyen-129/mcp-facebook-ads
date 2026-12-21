@@ -15,7 +15,7 @@ export async function panic(client, cfg) {
   for (const c of targets) {
     const target = { id: String(c.id), type: 'campaign', name: c.name, account_id: c.account_id || cfg.accountId };
     try {
-      const res = await client.postGuarded(`/${c.id}`, { status: 'PAUSED' }, { target });
+      const res = await client.postGuarded(`/${c.id}`, { status: 'PAUSED' }, { target, emergency: true }); // panic tắt được cả camp ngoài phạm vi agent
       logAction(PATHS.actionsLog, { event: 'op', source: 'panic', method: 'POST', endpoint: `/${c.id}`, payload: { status: 'PAUSED' }, result: { ok: true, response: res } });
       console.log(green(`✓ PAUSED ${c.name} (${c.id})`));
     } catch (e) {

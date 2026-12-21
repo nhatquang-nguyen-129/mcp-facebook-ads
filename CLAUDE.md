@@ -11,6 +11,29 @@ Công cụ nội bộ vận hành Meta Ads qua Marketing API. **An toàn hơn ti
 - Múi giờ Asia/Saigon. "Hôm nay", "hôm qua" tính theo giờ Việt Nam.
 - Đối tượng mới luôn PAUSED và tên bắt đầu bằng `META_NAME_PREFIX` (mặc định `[AI]`).
 
+## Quy tắc setup KidsPlaza
+
+Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân sách: đọc `rules/kidsplaza/README.md` và các file liên quan
+(`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `duplicate.md`). Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
+
+- **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
+  của ad set. **Chưa tạo mới, chưa nhân bản.** Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
+- Các giai đoạn sau: agent chỉ tạo camp `Reach` / `Engage` từ bài viết có sẵn. `Lead`, `Traffic`, `Sales`, `App` luôn tạo thủ công.
+- **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
+  thêm `|AI` ở cuối chỉ khi agent tạo. `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
+- Camp `Category` chỉ chạy cho đúng một tháng, sang tháng mới là campaign mới.
+- **Ngân sách:** luôn là ngân sách ngày ở ad set, không dùng lifetime. Cấu trúc 1-N-N, mỗi ad set đúng 1 ad.
+  Ngân sách tổng = `initial_budget` + `adjusted_budget` (âm hoặc dương) + `additional_budget`; không đặt số tổng vào ngân sách ngày.
+
+## Việc đang tiến hành (cập nhật 2026-12-21)
+
+- [ ] Áp `docs/patches/01-guard-chi-camp-category.patch` để guard tự chặn camp ngoài `Category`. Trước khi áp, giới hạn
+  giai đoạn 1 chỉ dựa vào Claude tự tuân thủ.
+- [ ] Code vẫn dùng tiền tố `[AI]` (guard, `panic`, template, `/tao-camp`), chưa theo đuôi `|AI`. `policy.json` là bản nháp, code chưa đọc.
+- [ ] Chốt cấp ad set: tên, ad set nguồn để nhân bản, `end_time`.
+- [ ] Chốt pillar cho các track ngoài `Category` và `SUP`.
+- [ ] CLI còn thiếu: liệt kê camp, thêm ad set vào camp có sẵn, tạo camp theo tên mới, `audit`.
+
 ## Quy trình bắt buộc cho MỌI thay đổi
 
 1. `node cli.js plan <hành-động> …` — không ghi gì lên Meta.
@@ -49,4 +72,52 @@ node cli.js plan set-status <ACTIVE|PAUSED> <id> [id…]
 node cli.js plan set-budget <id> <VNĐ> [--lifetime] [--force]
 node cli.js apply plans/<file>.json        # chỉ sau khi người dùng duyệt; Claude Code sẽ hỏi xác nhận
 npm test
+```
+
+## Git, versioning & commit
+
+### Branch
+
+- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch hiện tại: `branch_1x`.
+- `main` = production; chỉ nhận code đã ổn định từ `branch_{X}x`.
+
+### Push
+
+- Push lên `branch_{X}x` tương ứng. Không push thẳng `main`, không force push.
+- Trước khi push: `npm test` phải đạt, và không có token, `.env`, `plans/`, `logs/` trong commit.
+
+### Versioning `X.Y.Z` (bắt đầu từ `1.0.0`)
+
+| Phần | Tăng khi | Ví dụ | Reset |
+|---|---|---|---|
+| `X` (major) | Thay đổi **lớn về kiến trúc**: đổi quy trình plan/apply, đổi cơ chế guard, đổi cấu trúc file plan | `1.4.2 → 2.0.0` | `Y = 0`, `Z = 0`, mở branch mới `branch_{X}x` |
+| `Y` (minor) | Thay đổi **vừa về tính năng**: thêm lệnh CLI, thêm template, thêm nền tảng hoặc nhóm quy tắc | `1.4.2 → 1.5.0` | `Z = 0` |
+| `Z` (hotfix) | **Bản vá (hotfix)**: sửa lỗi nhỏ, không đổi tính năng | `1.4.2 → 1.4.3` | – |
+
+- Bản phát hành chỉ tăng `Z` (`Z + 1`) gọi là **bản vá (hotfix)**.
+- Nguồn version duy nhất: `version` trong `package.json`.
+- Khi phát hành lên `main`: cập nhật `package.json` và gắn git tag `vX.Y.Z`.
+
+### Commit message
+
+- **Đúng một câu tiếng Anh hoàn chỉnh**, **bắt đầu bằng động từ ở thì quá khứ** (Added, Updated, Fixed, Refactored, Removed, Renamed, Moved…).
+- **Không dùng bất kỳ dấu câu nào**: không dấu phẩy, chấm, chấm phẩy, hai chấm, gạch nối, ngoặc, không có dấu chấm cuối câu. Không dùng tiền tố kiểu `feat:` / `fix:`.
+- Nối các ý bằng từ nối như `and`, `with`, `for`, `to`, `in`, `from`.
+- Không viết tên file có dấu chấm (vd. `policy.json`) — mô tả bằng chữ (vd. `policy config`).
+- Một commit = một thay đổi có ý nghĩa; nếu câu cần quá nhiều `and` thì tách commit.
+- **Không thêm bất kỳ dòng trailer nào** (kể cả `Co-Authored-By` ghi credit Claude) — message chỉ gồm đúng một câu.
+
+Ví dụ đúng:
+
+```
+Added guard scope that limits agent changes to Category campaigns
+Updated naming rules with English month codes for campaign names
+```
+
+Ví dụ sai:
+
+```
+feat: add guard scope              # tiền tố + không phải thì quá khứ
+Added guard scope, naming rules    # dấu phẩy
+Fixed bug.                         # dấu chấm + không đủ ý
 ```

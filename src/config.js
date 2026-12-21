@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { registerSecret } from './redact.js';
+import { AGENT_SCOPE } from './guard/scope.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
@@ -74,5 +75,6 @@ export function guardConfig(cfg) {
     maxDailyBudget: cfg.maxDailyBudget,
     maxStepPct: cfg.maxStepPct,
     namePrefix: cfg.namePrefix,
+    scope: cfg.scope ?? AGENT_SCOPE, // loadConfig không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
   };
 }
