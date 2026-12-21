@@ -1,0 +1,19 @@
+{
+  "name": "ops-facebook-ads",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Công cụ nội bộ vận hành Meta Ads qua Marketing API (chạy local, có guard).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ops-facebook-ads": "./cli.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  }
+}

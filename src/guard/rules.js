@@ -1,0 +1,216 @@
+// Allowlist cho MỌI lệnh ghi lên Marketing API.
+// Nguyên tắc: không khớp rõ ràng một quy tắc cho phép => từ chối.
+
+import { GuardError } from './errors.js';
+import { parseVnd, formatVnd } from './money.js';
+
+export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
+export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
+export const UPDATE_FIELDS = Object.freeze([
+  'status',
+  'daily_budget',
+  'lifetime_budget',
+  'name',
+  'bid_amount',
+  'targeting',
+  'end_time',
+]);
+export const UPDATE_STATUSES = Object.freeze(['ACTIVE', 'PAUSED']);
+const BUDGET_FIELDS = ['daily_budget', 'lifetime_budget'];
+
+// Khoá không bao giờ được xuất hiện trong payload tạo mới (thanh toán, chi tiêu tài khoản, business...).
+const CREATE_FORBIDDEN_KEYS = Object.freeze([
+  'spend_cap',
+  'funding_source',
+  'funding_source_id',
+  'business',
+  'business_id',
+  'execution_options',
+  'access_token',
+  'method',
+]);
+
+const DAY_MS = 86_400_000;
+
+function fail(code, msg) {
+  throw new GuardError(code, msg);
+}
+
+function normalizeAccountDigits(id) {
+  const s = String(id ?? '').replace(/^act_/, '');
+  if (!/^\d+$/.test(s)) fail('CONFIG', 'META_AD_ACCOUNT_ID không hợp lệ.');
+  return s;
+}
+
+/** Phân loại endpoint. Chỉ 2 dạng được chấp nhận; còn lại => FORBIDDEN_ENDPOINT. */
+export function classifyEndpoint(path, accountId) {
+  const acct = normalizeAccountDigits(accountId);
+  if (typeof path !== 'string' || path.length > 200 || /[\s?#%\\]|\.\.|\/\//.test(path)) {
+    fail('FORBIDDEN_ENDPOINT', `Endpoint bị cấm: ${String(path)}`);
+  }
+  let m = path.match(/^\/act_(\d+)\/([a-z_]+)$/);
+  if (m) {
+    if (m[1] !== acct) fail('FORBIDDEN_ENDPOINT', `Endpoint thuộc tài khoản khác (act_${m[1]}) — chỉ được dùng act_${acct}.`);
+    if (!CREATE_EDGES.includes(m[2])) fail('FORBIDDEN_ENDPOINT', `Endpoint bị cấm: POST ${path} (chỉ cho phép ${CREATE_EDGES.join(', ')}).`);
+    return { kind: 'create', edge: m[2] };
+  }
+  m = path.match(/^\/(\d+)$/);
+  if (m) return { kind: 'update', objectId: m[1] };
+  fail('FORBIDDEN_ENDPOINT', `Endpoint bị cấm: POST ${path}`);
+}
+
+function checkName(name, prefix, where) {
+  if (typeof name !== 'string' || !name.startsWith(prefix)) {
+    fail('NAME_PREFIX', `${where}: tên phải bắt đầu bằng tiền tố "${prefix}" (nhận: ${JSON.stringify(name)}).`);
+  }
+}
+
+function parseTime(v, field) {
+  if (v === undefined || v === null || v === '' || v === 0 || v === '0') return null;
+  const t = typeof v === 'number' ? v * 1000 : Date.parse(v);
+  if (!Number.isFinite(t)) fail('INVALID_TIME', `${field}: thời gian không hợp lệ (${v}).`);
+  return t;
+}
+
+/** Số ngày chạy (làm tròn lên, tối thiểu 1) để quy đổi lifetime_budget ra mức/ngày. */
+function lifetimeDays(params, target, now) {
+  const end = parseTime(params.end_time, 'end_time') ?? parseTime(target?.end_time, 'end_time') ?? parseTime(target?.stop_time, 'stop_time');
+  if (end === null) {
+    fail('LIFETIME_NO_END', 'lifetime_budget yêu cầu có end_time để quy đổi trần theo ngày — bị chặn.');
+  }
+  const start = parseTime(params.start_time, 'start_time') ?? parseTime(target?.start_time, 'start_time') ?? now;
+  return Math.max(1, Math.ceil((end - Math.max(start, Math.min(now, end))) / DAY_MS) || 1);
+}
+
+function checkBudgetCap(field, amount, params, target, cfg, now) {
+  if (field === 'daily_budget') {
+    if (amount > cfg.maxDailyBudget) {
+      fail('BUDGET_CAP', `daily_budget ${formatVnd(amount)} vượt trần META_MAX_DAILY_BUDGET ${formatVnd(cfg.maxDailyBudget)}.`);
+    }
+  } else {
+    const days = lifetimeDays(params, target, now);
+    const cap = cfg.maxDailyBudget * days;
+    if (amount > cap) {
+      fail('BUDGET_CAP', `lifetime_budget ${formatVnd(amount)} vượt trần ${formatVnd(cfg.maxDailyBudget)} × ${days} ngày = ${formatVnd(cap)}.`);
+    }
+  }
+}
+
+function checkBudgetStep(field, amount, target, cfg, force) {
+  const raw = target?.[field];
+  const current = raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
+  if (!current) {
+    if (!force) fail('BUDGET_NO_CURRENT', `Đối tượng hiện không có ${field} (đọc từ API) — không tính được % thay đổi. Cần --force.`);
+    return;
+  }
+  const pct = (Math.abs(amount - current) / current) * 100;
+  if (pct > cfg.maxStepPct + 1e-9 && !force) {
+    fail(
+      'BUDGET_STEP',
+      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tối đa ${cfg.maxStepPct}%. Cần --force.`
+    );
+  }
+}
+
+function checkGuardConfig(cfg) {
+  if (!cfg || !Number.isSafeInteger(cfg.maxDailyBudget) || cfg.maxDailyBudget <= 0) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
+  if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
+  if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
+  normalizeAccountDigits(cfg.accountId);
+}
+
+/**
+ * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
+ *
+ * req: { method, path, params, force? }
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix },
+ *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
+ *        now?: ms }
+ */
+export function assertWriteAllowed(req, ctx) {
+  const cfg = ctx?.config;
+  checkGuardConfig(cfg);
+  const now = ctx.now ?? Date.now();
+  const { method, path, params, force = false } = req ?? {};
+
+  if (method !== 'POST') fail('FORBIDDEN_METHOD', `Phương thức ${method} bị cấm (chỉ POST theo allowlist).`);
+  if (!params || typeof params !== 'object' || Array.isArray(params)) fail('INVALID_PARAMS', 'Payload phải là object.');
+
+  const ep = classifyEndpoint(path, cfg.accountId);
+
+  if (ep.kind === 'create') {
+    for (const k of Object.keys(params)) {
+      if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
+    }
+    checkName(params.name, cfg.namePrefix, `Tạo ${ep.edge}`);
+    if (ep.edge !== 'adcreatives') {
+      if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
+    } else if ('status' in params) {
+      fail('FORBIDDEN_FIELD', 'Tạo adcreatives: không được đặt status.');
+    }
+    for (const f of BUDGET_FIELDS) {
+      if (params[f] !== undefined) checkBudgetCap(f, parseVnd(params[f], f), params, null, cfg, now);
+    }
+    if (params.bid_amount !== undefined) {
+      const bid = parseVnd(params.bid_amount, 'bid_amount');
+      if (bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
+    }
+    return { kind: 'create', edge: ep.edge };
+  }
+
+  // ---- Cập nhật đối tượng có sẵn ----
+  const target = ctx.target;
+  if (!target || String(target.id) !== ep.objectId) {
+    fail('TARGET_UNKNOWN', `POST ${path}: chưa xác minh được đối tượng (phải đọc từ API trước).`);
+  }
+  if (!UPDATE_TYPES.includes(target.type)) {
+    fail('FORBIDDEN_ENDPOINT', `POST ${path}: đối tượng loại "${target.type}" bị cấm (chỉ campaign/adset/ad).`);
+  }
+  if (normalizeAccountDigits(target.account_id) !== normalizeAccountDigits(cfg.accountId)) {
+    fail('FORBIDDEN_ENDPOINT', `POST ${path}: đối tượng thuộc tài khoản khác.`);
+  }
+  const keys = Object.keys(params);
+  if (keys.length === 0) fail('INVALID_PARAMS', 'Không có field nào để cập nhật.');
+  for (const k of keys) {
+    if (!UPDATE_FIELDS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm (chỉ ${UPDATE_FIELDS.join(', ')}).`);
+  }
+  if ('status' in params && !UPDATE_STATUSES.includes(params.status)) {
+    fail('FORBIDDEN_FIELD', `status=${params.status} bị cấm (chỉ ACTIVE/PAUSED).`);
+  }
+  if ('name' in params) {
+    if (typeof params.name !== 'string' || !params.name.trim()) fail('INVALID_PARAMS', 'name trống.');
+    if (typeof target.name === 'string' && target.name.startsWith(cfg.namePrefix)) {
+      checkName(params.name, cfg.namePrefix, 'Đổi tên đối tượng do AI tạo');
+    }
+  }
+  if (('daily_budget' in params || 'lifetime_budget' in params) && target.type === 'ad') {
+    fail('FORBIDDEN_FIELD', 'Ad không có ngân sách.');
+  }
+  for (const f of BUDGET_FIELDS) {
+    if (!(f in params)) continue;
+    const amount = parseVnd(params[f], f);
+    checkBudgetCap(f, amount, params, target, cfg, now);
+    checkBudgetStep(f, amount, target, cfg, force);
+  }
+  if ('bid_amount' in params) {
+    const bid = parseVnd(params.bid_amount, 'bid_amount');
+    if (bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
+  }
+  if ('end_time' in params) {
+    const t = parseTime(params.end_time, 'end_time');
+    if (t === null || t <= now) fail('INVALID_TIME', 'end_time phải là thời điểm trong tương lai.');
+  }
+  if ('targeting' in params) {
+    const t = typeof params.targeting === 'string' ? safeJson(params.targeting) : params.targeting;
+    if (!t || typeof t !== 'object' || Array.isArray(t)) fail('INVALID_PARAMS', 'targeting phải là object JSON.');
+  }
+  return { kind: 'update', objectId: ep.objectId, type: target.type };
+}
+
+function safeJson(s) {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+}
