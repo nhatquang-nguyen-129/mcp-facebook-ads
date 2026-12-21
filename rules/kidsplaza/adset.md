@@ -10,13 +10,47 @@
 | S1 | Tạo mới luôn `PAUSED` | ✅ guard |
 | S2 | Mỗi ad set có **ngân sách ngày** riêng (`daily_budget`), không dùng `lifetime_budget`; ≤ `META_MAX_DAILY_BUDGET`. Phân biệt với ngân sách tổng: [campaign.md](campaign.md) C12–C14 | ✅ guard (trần) · ⏳ bản vá 01 (chặn `lifetime_budget`) |
 | S3 | `optimization_goal` hợp với mục tiêu campaign (naming bảng 1.3) | ⏳ policy.json |
-| S4 | Bán kính quanh chi nhánh trong khoảng _(điền: ví dụ 1–15 km)_ | ⏳ policy.json |
-| S5 | Tuổi tối thiểu _(điền: ví dụ ≥ 18)_ | ⏳ policy.json |
+| S4 | Chạy theo bán kính quanh chi nhánh (không áp dụng cho `Category`): trong khoảng _(điền: ví dụ 1–15 km)_ | ⏳ policy.json |
+| S5 | Tuổi, giới tính, ngôn ngữ của `Category` theo S12. Các `track` khác: _(điền)_ | ⏳ policy.json |
 | S6 | Ngân sách/ngày tối thiểu _(điền: ví dụ ≥ 100.000 ₫)_ | ⏳ policy.json |
-| S7 | `advantage_audience`: _(điền: 0 hay 1)_ | ⏳ policy.json |
+| S7 | **Advantage+ audience mặc định tắt** (`advantage_audience = 0`) | ⏳ policy.json |
 | S8 | Toạ độ lấy từ bảng khu vực (naming 6.3), không tự đoán | ⏳ policy.json |
-| S9 | _(điền: placement: tự động hay chỉ FB/IG/Messenger?)_ | |
-| S10 | _(điền: lịch chạy, giờ trong ngày; `end_time` cho camp `Category`: đề xuất 23:59 ngày cuối tháng hoặc `end_date` của dòng ngân sách, campaign.md C18)_ | |
+| S9 | **Vị trí hiển thị mặc định Advantage+ placements** (tự động): không gửi danh sách placement | ⏳ policy.json |
+| S10 | **Lịch chạy** (giờ VN), không lấy từ `start_date` / `end_date` của file ngân sách. **Bắt đầu:** set trước 20:00 thì chạy ngay (không gửi `start_time`); set từ 20:00 trở đi thì `start_time` = **05:00 sáng hôm sau**, để ad set không tiêu dồn ngân sách ngày trong vài giờ cuối. Giờ tính lúc `apply`, không phải lúc lập plan. **Kết thúc:** theo S17. Nếu 05:00 hôm sau rơi sang tháng mới thì dừng và hỏi, vì tên camp phải theo tháng bắt đầu chạy (naming Y2). | ⏳ CLI (chưa có trong code) |
+| S16 | **Bật ad set / campaign từ 20:00 trở đi:** agent cảnh báo và đề xuất bật vào sáng hôm sau, người dùng quyết. Lý do: đối tượng mới tạo luôn `PAUSED`, tạo buổi chiều mà bật buổi tối thì `start_time` không còn tác dụng. | Claude |
+| S17 | **Ngày dừng theo loại bài viết** (naming AS1). **`AWO`:** không đặt `end_time`; camp `Category` cuối tháng dừng theo campaign.md C18. **`PRM`:** luôn đặt `end_time` = 23:59 ngày cuối: chạy cả tháng → ngày cuối tháng của campaign; giới hạn số ngày → ngày cuối của khoảng đó; chỉ cuối tuần → Chủ nhật của cuối tuần đó. Không vượt quá tháng của campaign. Người dùng chưa nói rõ thì hỏi. | ⏳ CLI (chưa có trong code) |
+| S18 | **Barem ngân sách của `Category` (branding): các post chi đều nhau, mức chuẩn 100.000 ₫/ngày, khoảng 3.000.000 ₫ mỗi post trong tháng.** Người dùng nêu ngân sách ngày thì theo người dùng. **(a) Post đầu tháng:** 100.000 ₫/ngày. **(b) Post set sau, không có ngày dừng:** chạy đuổi rồi hạ dần theo mốc **400.000 ₫ → 200.000 ₫ → 100.000 ₫** (S19). `khoảng cách` = số đã chi trung bình của các post đang chạy trong camp (không tính post có ngày dừng; chưa có post nào thì lấy 100.000 ₫ × số ngày đã qua của tháng). Mỗi ngày ở mốc 400.000 ₫ đuổi được 300.000 ₫, ở mốc 200.000 ₫ đuổi được 100.000 ₫. `khoảng cách` ≤ 700.000 ₫: bắt đầu ở 200.000 ₫, chạy `khoảng cách` ÷ 100.000 ₫ ngày (ít nhất 2). Lớn hơn: bắt đầu ở 400.000 ₫ trong `a` ngày (ít nhất 2), rồi 200.000 ₫ trong `b` ngày (2 hoặc 3), chọn `a`, `b` sao cho 300.000 × `a` + 100.000 × `b` gần `khoảng cách` nhất; bằng nhau thì chọn phương án chi ít hơn. Nếu trong số ngày còn lại mà hạ dần sẽ hụt hơn 100.000 ₫ thì giữ 400.000 ₫ đến hết tháng. **(c) Post có ngày dừng** (có `end_time`, thường là bài `PRM`; thời gian không cố định, không xét số ngày dài hay ngắn): không cần đạt 3.000.000 ₫, chỉ cần qua **1.000.000 ₫**: 1.000.000 ₫ ÷ số ngày, làm tròn lên 10.000 ₫, từ 100.000 ₫ đến tối đa 400.000 ₫/ngày; không đạt 1.000.000 ₫ thì báo trong plan. Bảng plan luôn hiện: ngân sách ban đầu, ngày hạ từng mốc, tổng dự kiến của post. | ⏳ CLI (chưa có trong code) |
+| S19 | **Chỉnh ngân sách giữa chừng (branding): tăng có kiểm soát, giảm thì tự do nhưng hạ từ từ.** Hạ lần lượt từng mốc 400.000 ₫ → 200.000 ₫ → 100.000 ₫, không hạ thẳng 400.000 ₫ → 100.000 ₫. **Không chỉnh cùng một ad set trong 2 ngày liền nhau; tốt nhất giữ mỗi mức 2–3 ngày** để phân phối ổn định. Tăng tối đa 20% mỗi lần. Người dùng yêu cầu chỉnh sớm hơn thì agent cảnh báo rồi làm theo. Agent ghi ngày hạ từng mốc vào plan lúc tạo; đến ngày đó dùng số chi **thực tế** tính lại rồi đề xuất, qua plan → duyệt → apply. Không đặt hay tăng ngân sách ngày của một post vượt **400.000 ₫** (từ 500.000 ₫ Facebook có thể cảnh báo ngân sách cao hơn bình thường), trừ khi người dùng yêu cầu. | Guard chặn tăng quá 20% (⏳ `docs/patches/03` để guard cho giảm tự do); mốc và khoảng cách ngày: Claude |
+| S20 | **Thêm post làm vượt ngân sách tổng:** agent đưa 2 phương án kèm số tiền cụ thể để người dùng chọn: (1) post mới chỉ dùng phần còn lại; (2) giảm đều các post đang chạy. | Claude |
+| S11 | **Vị trí địa lý theo từng ad set**, chọn cả tỉnh / thành (province) theo bảng bên dưới. **Không bao giờ chọn Vietnam (country)**: `VN` nghĩa là chọn đủ các tỉnh thành có cửa hàng (hiện 12). Mặc định lấy hết phạm vi `region` của campaign (`NAT` → `VN`, `NOR` → `MB`, `SOU` → `MN`). Người dùng có thể cho mỗi ad set chạy một miền hoặc một tỉnh, miễn nằm trong `region` của campaign. Tỉnh đã chọn phải khớp `location` trong tên ad set (naming AS3). | ⏳ policy.json |
+| S12 | **Đối tượng của `Category`** theo bảng đối tượng bên dưới | ⏳ policy.json |
+| S13 | **Sở thích, tệp tuỳ chỉnh, tệp tương tự, tệp loại trừ: mặc định không chọn** | ⏳ policy.json |
+| S14 | **Giá thầu mặc định Highest volume** (`bid_strategy = LOWEST_COST_WITHOUT_CAP`), không đặt `bid_amount` | ⏳ policy.json |
+| S15 | **Camp `Reach` · `CPR`: Frequency control mặc định Cap 5 lần mỗi 7 ngày** (`frequency_control_specs`: `event = IMPRESSIONS`, `max_frequency = 5`, `interval_days = 7`). Không áp dụng cho `Engage`. | ⏳ policy.json |
+
+S7, S9–S15, S18 là **mặc định**: người dùng không nói gì thì áp dụng luôn, không cần hỏi (trừ ngày dừng của bài `PRM`, S17). Người dùng nói khác thì làm theo,
+và bảng plan ghi rõ mục nào khác mặc định.
+
+### Tỉnh thành theo `region` ✅
+
+Các tỉnh thành KidsPlaza có cửa hàng, tên theo Ads Manager:
+
+| `region` | Tỉnh / thành |
+|---|---|
+| `NOR` (9) | Hanoi, Haiphong, Bắc Ninh, Quảng Ninh, Vĩnh Phúc, Hải Dương, Hưng Yên, Nam Định, Thái Nguyên |
+| `SOU` (3) | Ho Chi Minh City, Đồng Nai, Bình Dương |
+| `NAT` (12) | Tất cả tỉnh thành ở hai dòng trên, **không phải** cả nước Việt Nam |
+
+Mã `location` của từng tỉnh: naming mục 2.
+
+Mở cửa hàng ở tỉnh mới thì người dùng báo để thêm vào bảng; agent không tự thêm.
+
+### Đối tượng của `Category` ✅
+
+| Loại | Áp dụng | Tuổi | Giới tính | Ngôn ngữ |
+|---|---|---|---|---|
+| Mẹ bầu | `pillar = MeBau` | 18–35 | Nữ | Tất cả |
+| Chung | Mọi `pillar` còn lại | 22–44 | Tất cả | Tất cả |
 
 ## Khuyến nghị
 
@@ -28,3 +62,11 @@
 |---|---|---|---|
 | 2026-12-15 | Claude (khung) | Tạo khung | |
 | 2026-12-21 | Người dùng chốt, Claude soạn | S2: luôn ngân sách ngày ở ad set | Phong cách set ads của người dùng |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S7, S9, S11–S15: các mặc định về Advantage+ audience, placement, tỉnh thành, đối tượng ngành hàng, giá thầu, tần suất | Theo cách set thật và ảnh chụp Ads Manager |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S10: chạy ngay, từ 20:00 thì dời sang 05:00 hôm sau, không đặt `end_time`, không theo sheet. S16 (cảnh báo khi bật muộn) là đề xuất của Claude | Set muộn thì ngân sách ngày dễ bị tiêu dồn |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S17: `AWO` không đặt ngày dừng, `PRM` phải có ngày dừng | Bài khuyến mại chỉ đúng trong thời gian nhất định |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S11: vị trí đặt theo từng ad set (cả vùng, một miền hoặc một tỉnh), không chọn Vietnam (country) | Camp `NAT` có thể chia mỗi ad set một tỉnh |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S18: barem 3.000.000 ₫ mỗi post cho `Category`, ngân sách ngày tính theo số ngày chạy. Cách làm tròn và xử lý khi vượt trần là đề xuất của Claude | Các post chi đều nhau dù set khác thời điểm |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Viết lại S18: post mới chạy đuổi tối đa 400.000 ₫/ngày rồi về 100.000 ₫; post ngắn chỉ cần qua 1.000.000 ₫. Thêm S19 (chỉnh giữa chừng), S20 (vượt ngân sách tổng). Mốc 7 ngày cho post ngắn và cách làm tròn là đề xuất của Claude | Dồn tiền quá nhiều làm giảm hiệu quả; các post sớm giao nhau về số đã chi |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S18(b), S19: hạ dần 400.000 ₫ → 200.000 ₫ → 100.000 ₫, không chỉnh 2 ngày liền nhau, tăng có kiểm soát và giảm tự do. Cách chia số ngày ở mỗi mốc là đề xuất của Claude | Giữ phân phối ổn định |
+| 2026-12-21 | Người dùng chốt, Claude soạn | S18(c): áp dụng cho mọi post có ngày dừng, bỏ mốc 7 ngày | Thời gian chạy của post có ngày dừng không cố định |

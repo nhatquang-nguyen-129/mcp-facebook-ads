@@ -75,7 +75,7 @@ Quy tắc:
 | R2 | `region` trong tên phải trùng `region` của dòng ngân sách tương ứng. | ✅ policy.json (khi bật đối chiếu ngân sách) |
 | R3 | **`budget_group = STORE` đi với `region = NAT` → luôn hỏi lại người dùng** trước khi lập plan. Hoạt náo, khai trương cực kỳ hiếm khi chạy toàn quốc. Không chặn, nhưng plan phải có cảnh báo, và chỉ tiếp tục khi người dùng xác nhận rõ ràng. | ⚠️ policy.json (cảnh báo + bắt xác nhận) |
 | R4 | **Không có giá trị vùng nào ngoài 3 giá trị trên.** Nếu yêu cầu, file ngân sách hoặc địa bàn mới không thuộc miền Bắc / miền Nam hiện có (ví dụ miền Trung), Claude **không tự dùng hay tự tạo mã vùng mới**. Claude phải dừng, nêu rõ tình huống, đề xuất phương án và hỏi người dùng. Thay đổi quy mô vùng ảnh hưởng rất lớn tới ngân sách và báo cáo; chỉ áp dụng sau khi quy tắc này được cập nhật. | Claude + người duyệt |
-| R5 | Vùng nhắm thực tế của quảng cáo phải nằm trong `region`: `NOR`/`SOU` không được nhắm địa bàn của miền kia; `NAT` nhắm toàn quốc. | ⏳ chờ danh sách tỉnh/thành theo miền |
+| R5 | Vùng nhắm thực tế của quảng cáo phải nằm trong `region`: `NOR`/`SOU` không được nhắm địa bàn của miền kia; `NAT` nhắm mọi tỉnh thành có cửa hàng. Danh sách: [adset.md](adset.md) S11. | ⏳ policy.json |
 
 ### A.3 `category_level_1` ✅
 
@@ -131,7 +131,7 @@ Camp tạo thủ công:  objective|budget_group|region|category_level_1|year|mon
 | 7 | `optimization` | ✅ | Performance goal, theo cặp platform + objective (không dùng chung) | Mục 1.3 | `optimization` |
 | 8 | `track` | ✅ | Loại hoạt động | Chữ theo mục 1.4, phải khớp sheet | `track` |
 | 9 | `pillar` | ✅ `Category`, SUP · 🟡 khác | Trụ nội dung / khu vực / sự kiện | Chữ theo mục 1.4, phải khớp sheet | `pillar` |
-| 10 | `group` | 🟡 | Nhóm chi tiết / thương hiệu / hoạt động con | Chữ theo mục 1.4, phải khớp sheet | `group` |
+| 10 | `group` | ✅ `Category` (TG11, TG12) · 🟡 khác | Nhóm chi tiết / thương hiệu / hoạt động con | Chữ theo mục 1.4, phải khớp sheet | `group` |
 | 11 | `AI` | ✅ | Đánh dấu camp do công cụ tạo | Luôn đúng chữ `AI` | — (cố định) |
 
 ### 1.2 `objective` ↔ Campaign objective trên Meta ✅
@@ -434,6 +434,8 @@ Quy tắc riêng của `Sales`:
 |---|---|---|
 | TG9 | `track = Category` → `pillar` thuộc bảng trên và đúng `category_level_1` tương ứng. Ngành cấp 2 chưa có trong bảng thì agent hỏi lại, không tự đặt. | ⏳ policy.json |
 | TG10 | Bộ chiến dịch `Category` **cố định trong tháng và chỉ chạy cho tháng đó** ([campaign.md](campaign.md) C17). Có bài viết mới thì thêm ad set / ad vào campaign đã có của hạng mục đó; chỉ tạo campaign mới khi hạng mục **chưa có** campaign ([duplicate.md](duplicate.md) D8). | Claude + người duyệt |
+| TG11 | `track = Category` → **mặc định `group` = `pillar`** (`Category\|SuaBot\|SuaBot`). Agent dùng luôn, không cần hỏi. | ⏳ policy.json |
+| TG12 | Ngoại lệ của TG11: người dùng nêu một **hoạt động riêng** (ví dụ "set up 1 camp livestream ngành hàng") → `group` = tên hoạt động (`Category\|BimTa\|Livestream`). Agent **gợi ý lại tên đầy đủ và chờ người dùng xác nhận**, không tự đặt. Chưa nói rõ ngành nào thì hỏi ngành trong cùng lần gợi ý. Tên vẫn phải khớp dòng ngân sách (N7); chưa có dòng khớp thì báo. | Claude + người duyệt |
 
 **Quy tắc chữ** (áp cho cả 3 thành phần):
 
@@ -463,6 +465,7 @@ Quy tắc riêng của `Sales`:
 | N12 | `region` theo mục A.2 (R1–R5): `STORE` + `NAT` phải hỏi lại; không tự dùng mã vùng mới. | ✅ |
 | N13 | `category_level_1` theo mục A.3 (K1–K3): 8 giá trị, chép nguyên từ dòng ngân sách. | ✅ |
 | N14 | **Camp tạo thủ công không gắn `|AI`.** Agent không gắn `|AI` khi đề xuất tên cho camp tạo tay, và không thêm / bỏ `|AI` trên camp đang có (camp agent tạo luôn giữ `|AI`, camp người tạo không bao giờ có). | ✅ |
+| N15 | **Các camp `Category` chung một dòng ngân sách dùng cùng tên** (10 thành phần giống nhau, chỉ khác đuôi `|AI` theo N14). Không thêm chữ để phân biệt; khác biệt như store location xem ở ad set. Khi thao tác, agent xác định camp bằng **ID**; có nhiều camp trùng tên thì liệt kê kèm ID và hỏi người dùng chọn. | ✅ |
 
 ### 1.6 Ví dụ (theo ngân sách tháng 12/2026)
 
@@ -557,9 +560,52 @@ Ví dụ set trước camp cho tháng sau (cách làm chuẩn vào cuối tháng
 | Tên campaign | `Engage|KIDS|NAT|Nutrition|2027|Jan|PPE|Category|SuaBot|SuaBot|AI` |
 | Dòng ngân sách đối chiếu | tab **`m012027`** |
 
-## 2. Ad set Facebook ⏳
+## 2. Ad set Facebook 🟡
 
-_(chờ quy tắc)_
+Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 9 thành phần, ngăn bằng `|`.
+
+| # | Tên (cột trong `etl-facebook-ads`) | Ví dụ | Ý nghĩa | Trạng thái |
+|---|---|---|---|---|
+| 1 | `location` | `VN` | Nơi ad set chạy: cả vùng, một miền hoặc một tỉnh (AS3) | ✅ |
+| 2 | `gender` | `All` | Giới tính: `All`, `Female`, `Male` (AS4) | ✅ |
+| 3 | `age` | `2244` | Tuổi đầu và tuổi cuối viết liền: `2244`, `1835` (AS4) | ✅ |
+| 4 | `audience` | `Broad` | Đối tượng rộng, không chọn sở thích hay tệp; mặc định của agent (AS6) | ✅ |
+| 5 | `format` | `Video` | Định dạng quảng cáo của ad set; agent chỉ xử lý `Post` (ảnh, album, chỉ có chữ) và `Video` (video, reel) (AS5) | ✅ |
+| 6 | `strategy` | `PRM` | Loại thời hạn của bài viết: `AWO` hoặc `PRM` (AS1) | ✅ |
+| 7 | `angle` | `Catalog` | _(chờ người dùng giải thích)_ | ⏳ |
+| 8 | `content` | `PWD` | _(chờ người dùng giải thích)_ | ⏳ |
+| 9 | `type` | `BellamyOrganicGuard` | Tên sản phẩm / nội dung bài viết | 🟡 Claude suy từ ví dụ |
+
+| # | Quy tắc | Máy kiểm tra? |
+|---|---|---|
+| AS1 | Thành phần 6 chỉ có 2 giá trị. **`AWO`** (always on): bài không liên quan khuyến mại, không giới hạn thời gian, hiển thị lúc nào cũng được. **`PRM`** (promotion): bài chỉ đúng trong một khoảng thời gian cụ thể. | ⏳ policy.json |
+| AS2 | `PRM` thì agent phải biết bài chạy cả tháng, một số ngày hay chỉ cuối tuần để đặt ngày dừng ([adset.md](adset.md) S17). Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
+| AS3 | `location` theo bảng dưới, phải khớp tỉnh thành thật của ad set và nằm trong `region` của campaign: `NAT` dùng được mọi mã, `NOR` chỉ `MB` và các tỉnh miền Bắc, `SOU` chỉ `MN` và các tỉnh miền Nam. `VN` là các tỉnh thành có cửa hàng (hiện 12), **không phải** Vietnam (country) ([adset.md](adset.md) S11). | ⏳ policy.json |
+| AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
+| AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
+| AS6 | `audience`: agent mặc định ghi `Broad`, khớp với cài đặt không chọn sở thích hay tệp ([adset.md](adset.md) S13). Người dùng yêu cầu chọn sở thích hoặc tệp thì không được ghi `Broad`; agent hỏi mã cần dùng. | ⏳ policy.json |
+
+| `location` | Ad set chạy |
+|---|---|
+| `VN` | Mọi tỉnh thành **có cửa hàng** (hiện 12) |
+| `MB` | Mọi tỉnh miền Bắc **có cửa hàng** (hiện 9) |
+| `MN` | Mọi tỉnh miền Nam **có cửa hàng** (hiện 3) |
+| Mã 3 ký tự | Riêng một tỉnh, theo bảng mã dưới |
+
+**Mã 63 tỉnh thành** (tên theo Ads Manager, trước sáp nhập 2025). **In đậm** = đang có cửa hàng, dùng được ngay:
+
+| Miền | Mã |
+|---|---|
+| Bắc (25) | **`HNI` Hà Nội** · **`HPG` Hải Phòng** · **`BNH` Bắc Ninh** · **`QNH` Quảng Ninh** · **`VPC` Vĩnh Phúc** · **`HDG` Hải Dương** · **`HYN` Hưng Yên** · **`NDH` Nam Định** · **`TNN` Thái Nguyên** · `BGG` Bắc Giang · `BKN` Bắc Kạn · `CBG` Cao Bằng · `DBN` Điện Biên · `HGG` Hà Giang · `HNM` Hà Nam · `HBH` Hòa Bình · `LCU` Lai Châu · `LSN` Lạng Sơn · `LCI` Lào Cai · `NBH` Ninh Bình · `PTO` Phú Thọ · `SLA` Sơn La · `TBH` Thái Bình · `TQG` Tuyên Quang · `YBI` Yên Bái |
+| Trung (19) | `THA` Thanh Hóa · `NAN` Nghệ An · `HTH` Hà Tĩnh · `QBH` Quảng Bình · `QTI` Quảng Trị · `HUE` Thừa Thiên Huế · `DNG` Đà Nẵng · `QNM` Quảng Nam · `QNI` Quảng Ngãi · `BDH` Bình Định · `PYN` Phú Yên · `KHA` Khánh Hòa · `NTN` Ninh Thuận · `BTN` Bình Thuận · `KTM` Kon Tum · `GLI` Gia Lai · `DLK` Đắk Lắk · `DNO` Đắk Nông · `LDG` Lâm Đồng |
+| Nam (19) | **`HCM` TP. Hồ Chí Minh** · **`DNI` Đồng Nai** · **`BDG` Bình Dương** · `VTU` Bà Rịa - Vũng Tàu · `BPC` Bình Phước · `TNH` Tây Ninh · `LAN` Long An · `TGG` Tiền Giang · `BTE` Bến Tre · `TVH` Trà Vinh · `VLG` Vĩnh Long · `DTP` Đồng Tháp · `AGG` An Giang · `KGG` Kiên Giang · `CTO` Cần Thơ · `HUG` Hậu Giang · `STG` Sóc Trăng · `BLU` Bạc Liêu · `CMU` Cà Mau |
+
+Mã tỉnh luôn đúng 3 ký tự IN HOA, không trùng nhau; vùng rộng hơn (`VN`, `MB`, `MN`) luôn 2 ký tự. Ad set gồm vài tỉnh lẻ
+(không đủ một miền): chưa có mã, agent phải hỏi.
+
+**Có mã không có nghĩa là được chạy.** Tỉnh chưa có cửa hàng thì agent không tự đưa vào ad set. Khi mở cửa hàng ở tỉnh mới, người dùng
+báo để thêm tỉnh đó vào danh sách ở [adset.md](adset.md) S11; `VN`, `MB`, `MN` tự gồm thêm tỉnh đó cho các ad set tạo **sau** ngày thêm.
+Tỉnh miền Trung chưa thuộc `region` nào (A.2 R4): mở cửa hàng ở miền Trung thì phải chốt `region` trước.
 
 ## 3. Ad Facebook ⏳
 
@@ -586,7 +632,7 @@ _(chờ quy tắc)_
 
 ## 6. Câu hỏi còn mở
 
-1. Nhiều campaign có được dùng **cùng một tên** (cùng một dòng ngân sách) không? (`Category`: không, mỗi dòng mỗi tháng một campaign, campaign.md C17)
+1. Nhiều campaign có được dùng **cùng một tên** (cùng một dòng ngân sách) không? `Category`: được, đã chốt ở N15. Các `track` khác: chưa chốt. Cách nhận biết camp store location qua ad set: chốt cùng mục 2.
 2. Các thành phần 🟡: chốt lần lượt theo lộ trình ở mục 0.
 3. `pillar` của các `track` còn lại (`Category` đã chốt, TG9); danh sách khu vực / Page cho `Local`, `Birthday` (nối `region`, giải R5)?
 4. Mẫu tên cửa hàng cho `Opening` (`So10ChoCoDienHanoi` vs `88TonDucThangHaiPhong`)?
@@ -643,3 +689,11 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-21 | Người dùng chốt, Claude soạn | TG10: hạng mục chưa có campaign thì được tạo mới | Theo duplicate.md D8 |
 | 2026-12-21 | Claude rà soát | Sửa ví dụ camp tạo tay còn `|AI`, checklist 11 thành phần, trạng thái `track` / `pillar` / `optimization`; TG10, Y3 theo campaign.md C17; thêm câu hỏi mở 6 | Khớp các quy tắc chốt sau |
 | 2026-12-21 | Người dùng chốt, Claude soạn | `year` / `month` = **tháng bắt đầu chạy** (trước đó là tháng set); `month` viết tên tiếng Anh 3 chữ cái (`Dec`); viết lại 1.8 (Y1–Y5), sửa ví dụ, B2, N7, 1.7, checklist | Tên camp set trước cho tháng sau không trùng camp tháng này |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Chốt `group` của `Category`: TG11 mặc định lặp lại `pillar`; TG12 có hoạt động riêng (livestream…) thì agent gợi ý lại tên và chờ xác nhận | Camp ngành hàng thường không còn gì nhỏ hơn để ghi |
+| 2026-12-21 | Người dùng chốt, Claude soạn | N15: các camp `Category` chung một dòng ngân sách dùng cùng tên, phân biệt ở ad set | Ví dụ 2 camp Reach, một camp store location tạo tay |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Mục 2: khung tên ad set từ ví dụ thật; chốt `AWO` / `PRM` (AS1, AS2). Các thành phần khác chờ xác nhận | Bài khuyến mại có thời hạn, cần đặt ngày dừng |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Mục 2: tên 9 thành phần ad set theo `etl-facebook-ads`; AS3: mã `location` (`VN`, `MB`, `MN`, mã tỉnh 2 ký tự) | Campaign `NAT` vẫn có ad set chạy riêng một miền hoặc một tỉnh |
+| 2026-12-21 | Người dùng chốt, Claude soạn | AS3: mã tỉnh đổi từ 2 sang 3 ký tự (`HCM`, `HNI`, `BNH`…), bộ mã do Claude đề xuất | Ràng buộc chặt hơn, không trùng nhau |
+| 2026-12-21 | Người dùng chốt, Claude soạn | AS3: cấp mã 3 ký tự cho đủ 63 tỉnh thành; `VN` / `MB` / `MN` tính theo tỉnh có cửa hàng | KidsPlaza đang mở thêm tỉnh mới |
+| 2026-12-21 | Người dùng chốt, Claude soạn | AS4: `gender`, `age`; AS5: agent chỉ thao tác ad set `Post`, `Video` | Các định dạng khác do người dùng tự làm |
+| 2026-12-21 | Người dùng chốt, Claude soạn | AS6: `audience` mặc định của agent là `Broad` | Ngành hàng không chọn sở thích hay tệp |

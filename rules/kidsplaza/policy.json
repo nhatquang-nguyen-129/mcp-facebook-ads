@@ -1,6 +1,24 @@
 {
   "_status": "draft",
   "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kidsplaza/naming-convention.md.",
+  "defaults_principle": {
+    "applies_to": [
+      "campaign",
+      "adset",
+      "ad"
+    ],
+    "if_user_silent": "dùng mặc định, không hỏi",
+    "if_user_specifies": "làm theo cho lần đó, không trái quy tắc bắt buộc",
+    "show_in_plan": true,
+    "must_ask_if_missing": [
+      "ngành hàng",
+      "định dạng bài viết nếu không xác định được",
+      "bài viết",
+      "thời hạn của bài PRM",
+      "angle, content, type trong tên ad set"
+    ],
+    "_note": "README.md, mục Nguyên tắc mặc định"
+  },
   "version": 32,
   "company": "kidsplaza",
   "budget_source": {
@@ -185,6 +203,15 @@
               ]
             }
           }
+        },
+        "group_by_track": {
+          "Category": {
+            "status": "final",
+            "default": "same_as_pillar",
+            "exception": "người dùng nêu hoạt động riêng (vd Livestream) → group = tên hoạt động",
+            "on_exception": "suggest_name_and_confirm",
+            "_note": "TG11–TG12"
+          }
         }
       },
       "run_month": {
@@ -197,7 +224,140 @@
       }
     },
     "adset": {
-      "status": "todo"
+      "status": "in_progress",
+      "separator": "|",
+      "segment_count": 9,
+      "example": "VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard",
+      "content_duration": {
+        "position": 6,
+        "values": [
+          "AWO",
+          "PRM"
+        ],
+        "status": "final"
+      },
+      "segments": [
+        "location",
+        "gender",
+        "age",
+        "audience",
+        "format",
+        "strategy",
+        "angle",
+        "content",
+        "type"
+      ],
+      "location": {
+        "position": 1,
+        "VN": "mọi tỉnh thành có cửa hàng, KHÔNG chọn Vietnam (country)",
+        "MB": "mọi tỉnh miền Bắc có cửa hàng (NOR)",
+        "MN": "mọi tỉnh miền Nam có cửa hàng (SOU)",
+        "provinces_note": "63 tỉnh thành theo tên trước sáp nhập 2025. Có mã không có nghĩa là được chạy: chỉ dùng tỉnh trong targeting_within_region",
+        "provinces": {
+          "north": {
+            "HNI": "Hanoi",
+            "HPG": "Haiphong",
+            "BNH": "Bắc Ninh",
+            "QNH": "Quảng Ninh",
+            "VPC": "Vĩnh Phúc",
+            "HDG": "Hải Dương",
+            "HYN": "Hưng Yên",
+            "NDH": "Nam Định",
+            "TNN": "Thái Nguyên",
+            "BGG": "Bắc Giang",
+            "BKN": "Bắc Kạn",
+            "CBG": "Cao Bằng",
+            "DBN": "Điện Biên",
+            "HGG": "Hà Giang",
+            "HNM": "Hà Nam",
+            "HBH": "Hòa Bình",
+            "LCU": "Lai Châu",
+            "LSN": "Lạng Sơn",
+            "LCI": "Lào Cai",
+            "NBH": "Ninh Bình",
+            "PTO": "Phú Thọ",
+            "SLA": "Sơn La",
+            "TBH": "Thái Bình",
+            "TQG": "Tuyên Quang",
+            "YBI": "Yên Bái"
+          },
+          "central_no_region_yet": {
+            "THA": "Thanh Hóa",
+            "NAN": "Nghệ An",
+            "HTH": "Hà Tĩnh",
+            "QBH": "Quảng Bình",
+            "QTI": "Quảng Trị",
+            "HUE": "Thừa Thiên Huế",
+            "DNG": "Đà Nẵng",
+            "QNM": "Quảng Nam",
+            "QNI": "Quảng Ngãi",
+            "BDH": "Bình Định",
+            "PYN": "Phú Yên",
+            "KHA": "Khánh Hòa",
+            "NTN": "Ninh Thuận",
+            "BTN": "Bình Thuận",
+            "KTM": "Kon Tum",
+            "GLI": "Gia Lai",
+            "DLK": "Đắk Lắk",
+            "DNO": "Đắk Nông",
+            "LDG": "Lâm Đồng"
+          },
+          "south": {
+            "HCM": "Ho Chi Minh City",
+            "DNI": "Đồng Nai",
+            "BDG": "Bình Dương",
+            "VTU": "Bà Rịa - Vũng Tàu",
+            "BPC": "Bình Phước",
+            "TNH": "Tây Ninh",
+            "LAN": "Long An",
+            "TGG": "Tiền Giang",
+            "BTE": "Bến Tre",
+            "TVH": "Trà Vinh",
+            "VLG": "Vĩnh Long",
+            "DTP": "Đồng Tháp",
+            "AGG": "An Giang",
+            "KGG": "Kiên Giang",
+            "CTO": "Cần Thơ",
+            "HUG": "Hậu Giang",
+            "STG": "Sóc Trăng",
+            "BLU": "Bạc Liêu",
+            "CMU": "Cà Mau"
+          }
+        },
+        "default_by_region": {
+          "NAT": "VN",
+          "NOR": "MB",
+          "SOU": "MN"
+        },
+        "must_be_within_campaign_region": true,
+        "_todo": "ad set gồm vài tỉnh lẻ"
+      },
+      "gender": {
+        "position": 2,
+        "values": [
+          "All",
+          "Female",
+          "Male"
+        ]
+      },
+      "age": {
+        "position": 3,
+        "regex": "^[0-9]{4}$",
+        "meaning": "age_min + age_max viết liền"
+      },
+      "format": {
+        "position": 5,
+        "agent_allowed": [
+          "Post",
+          "Video"
+        ],
+        "other_formats": "chỉ đọc báo cáo, không tạo / bật tắt / đổi ngân sách"
+      },
+      "audience": {
+        "position": 4,
+        "agent_default": "Broad"
+      },
+      "_todo": "xác nhận angle, content, type — naming mục 2"
     },
     "ad": {
       "status": "todo"
@@ -350,8 +510,26 @@
         ],
         "new_values_policy": "forbidden_without_rule_update — Claude phải dừng, đề xuất và hỏi; thay đổi quy mô vùng ảnh hưởng rất lớn",
         "targeting_within_region": {
-          "status": "todo",
-          "_note": "chờ danh sách tỉnh/thành theo miền"
+          "status": "final",
+          "level": "province",
+          "NOR": [
+            "Hanoi",
+            "Haiphong",
+            "Bắc Ninh",
+            "Quảng Ninh",
+            "Vĩnh Phúc",
+            "Hải Dương",
+            "Hưng Yên",
+            "Nam Định",
+            "Thái Nguyên"
+          ],
+          "SOU": [
+            "Ho Chi Minh City",
+            "Đồng Nai",
+            "Bình Dương"
+          ],
+          "NAT": "NOR + SOU, không phải cả nước",
+          "_note": "adset.md S11. Tên theo Ads Manager; mã region của Meta cần tra qua API, chưa có"
         }
       },
       "category_level_1": {
@@ -896,7 +1074,6 @@
     "buying_type": [
       "AUCTION"
     ],
-    "_todo": "end_time chuyển sang adset (S10)",
     "manual_only_objectives": {
       "OUTCOME_LEADS": "cần tạo form, nhiều tuỳ chọn",
       "OUTCOME_TRAFFIC": "cần link / pixel, nhiều tuỳ chọn",
@@ -924,7 +1101,7 @@
         "ProfileLike",
         "ProfileVisit"
       ],
-      "always_manual": "Create ad (creative mới), catalog / Product Sales"
+      "always_manual": "Create ad (creative mới), catalog / Product Sales, Reach tối ưu store location (carousel)"
     },
     "agent_ops_on_existing": {
       "all_objectives": [
@@ -974,14 +1151,147 @@
       "days_left": "đến end_date của dòng ngân sách, gồm hôm nay"
     },
     "category_lifecycle": {
-      "one_campaign_per_budget_row_per_month": true,
+      "one_campaign_per_budget_row_per_month": "default — được nhiều hơn 1 khi set lại hoặc người dùng chủ ý",
+      "same_name_allowed_for_same_row": true,
       "cross_month": false,
       "month_from": "year/month trong tên campaign",
       "_note": "C17–C18"
+    },
+    "spend_cap": {
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "when": [
+        "create",
+        "budget_total_changed"
+      ],
+      "max": "initial_budget + adjusted_budget + additional_budget",
+      "on_exceed_max": "block",
+      "default_if_single_campaign": "= max",
+      "if_multiple_campaigns": "người dùng chọn số cho từng camp, mỗi camp <= max",
+      "sum_across_campaigns_exceeds_max": "warn",
+      "sum_formula": "spend_cap các camp còn chạy + đã chi của các camp đã tắt",
+      "below_meta_minimum": "không đặt spend_cap, cảnh báo",
+      "meta_minimum_vnd": null,
+      "new_cap_below_spent": "dừng và báo",
+      "unit": "VND, 1 đơn vị API = 1 VNĐ",
+      "if_no_row_or_total_not_positive": "không tạo",
+      "other_cases": "không đặt, không sửa",
+      "_note": "C6, C19, C21, C22. Guard hiện chặn mọi spend_cap, cần sửa src/guard/rules.js"
+    },
+    "is_adset_budget_sharing_enabled": false,
+    "default_objective_by_format": {
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "Video": {
+        "includes": [
+          "video",
+          "reel"
+        ],
+        "objective": "Reach",
+        "optimization": "CPR"
+      },
+      "Post": {
+        "includes": [
+          "ảnh",
+          "album",
+          "chỉ có chữ"
+        ],
+        "objective": "Engage",
+        "optimization": "PPE"
+      },
+      "user_can_override": true,
+      "if_no_budget_row": "dừng và báo",
+      "_note": "C23, C24"
     }
   },
   "adset": {
-    "_todo": "xem rules/kidsplaza/adset.md"
+    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kidsplaza/adset.md",
+    "defaults": {
+      "_note": "S7, S9–S15. Áp dụng khi người dùng không nói khác",
+      "schedule": {
+        "timezone": "Asia/Saigon",
+        "evaluated_at": "apply",
+        "from_budget_sheet": false,
+        "start": "ngay, không gửi start_time",
+        "late_cutoff": "20:00",
+        "start_if_at_or_after_cutoff": "05:00 hôm sau",
+        "if_start_in_next_month": "dừng và hỏi",
+        "end_time": {
+          "AWO": null,
+          "PRM": {
+            "full_month": "23:59 ngày cuối tháng của campaign",
+            "date_range": "23:59 ngày cuối của khoảng",
+            "weekend": "23:59 Chủ nhật",
+            "unspecified": "hỏi người dùng",
+            "max": "ngày cuối tháng của campaign"
+          }
+        },
+        "activate_after_cutoff": "warn",
+        "_note": "S10, S16, S17"
+      },
+      "advantage_audience": 0,
+      "placements": "advantage_plus (không gửi danh sách placement)",
+      "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+      "locations": "theo region, xem targeting_within_region",
+      "detailed_targeting": "none",
+      "custom_audiences": "none",
+      "excluded_audiences": "none",
+      "frequency_control": {
+        "applies_to": "Reach + CPR",
+        "event": "IMPRESSIONS",
+        "max_frequency": 5,
+        "interval_days": 7
+      }
+    },
+    "category_post_budget": {
+      "base_daily_vnd": 100000,
+      "target_spend_per_post_vnd": 3000000,
+      "max_daily_vnd": 400000,
+      "facebook_warning_daily_vnd": 500000,
+      "round_to_vnd": 10000,
+      "catch_up": {
+        "gap": "số đã chi trung bình của các post đang chạy (trừ post có ngày dừng); chưa có post thì base × số ngày đã qua của tháng",
+        "milestones_daily_vnd": [400000, 200000, 100000],
+        "start_at_200k_if_gap_at_most_vnd": 700000,
+        "days_at_200k_only": "max(2, gap / 100000)",
+        "days_at_400k": "a >= 2",
+        "days_at_200k_after_400k": [2, 3],
+        "choose": "300000 × a + 100000 × b gần gap nhất, bằng nhau thì chi ít hơn",
+        "if_short_by_more_than_vnd": 100000,
+        "if_cannot_catch_up": "giữ 400000 đến hết tháng"
+      },
+      "adjustment": {
+        "decrease": "tự do, hạ lần lượt từng mốc",
+        "increase_max_pct": 20,
+        "min_days_between_changes": 2,
+        "preferred_days_between_changes": [2, 3],
+        "if_user_asks_sooner": "cảnh báo rồi làm theo"
+      },
+      "with_end_date": {
+        "applies_to": "ad set có end_time (thường là PRM), không xét số ngày",
+        "min_total_vnd": 1000000,
+        "daily": "min_total / số ngày, trong khoảng base..max_daily"
+      },
+      "if_over_campaign_total": "đưa 2 phương án cho người dùng chọn",
+      "user_can_override": true,
+      "_note": "S18–S20. Áp dụng camp branding (Reach, Engage) của Category"
+    },
+    "category_audience": {
+      "MeBau": {
+        "age_min": 18,
+        "age_max": 35,
+        "gender": "female",
+        "languages": "all"
+      },
+      "default": {
+        "age_min": 22,
+        "age_max": 44,
+        "gender": "all",
+        "languages": "all"
+      }
+    }
   },
   "ad": {
     "_todo": "xem rules/kidsplaza/ad.md",
