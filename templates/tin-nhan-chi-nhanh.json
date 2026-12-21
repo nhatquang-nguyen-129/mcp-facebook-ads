@@ -1,0 +1,71 @@
+{
+  "name": "tin-nhan-chi-nhanh",
+  "description": "Campaign Tin nhắn (Messenger) cho một chi nhánh: 1 campaign + 1 ad set nhắm bán kính quanh toạ độ chi nhánh + 1 ad chạy từ bài viết có sẵn của Page. Ngân sách đặt ở ad set (VNĐ/ngày). Mọi đối tượng tạo ở trạng thái PAUSED.",
+  "variables": {
+    "chi_nhanh": { "type": "string", "description": "Tên chi nhánh, dùng trong tên đối tượng" },
+    "lat": { "type": "number", "min": -90, "max": 90, "description": "Vĩ độ chi nhánh" },
+    "lng": { "type": "number", "min": -180, "max": 180, "description": "Kinh độ chi nhánh" },
+    "budget": { "type": "vnd", "description": "Ngân sách/ngày, VNĐ (số nguyên, vd 300000 hoặc \"300.000\")" },
+    "post_id": { "type": "digits", "description": "ID bài viết trên Page (phần sau dấu _), bài phải có sẵn" },
+    "ban_kinh_km": { "type": "number", "min": 1, "max": 80, "default": 3, "description": "Bán kính (km)" },
+    "tuoi_min": { "type": "integer", "min": 18, "max": 65, "default": 22 },
+    "tuoi_max": { "type": "integer", "min": 18, "max": 65, "default": 50 }
+  },
+  "ops": [
+    {
+      "ref": "campaign",
+      "edge": "campaigns",
+      "params": {
+        "name": "{{PREFIX}} Tin nhắn - {{chi_nhanh}}",
+        "objective": "OUTCOME_ENGAGEMENT",
+        "buying_type": "AUCTION",
+        "special_ad_categories": [],
+        "is_adset_budget_sharing_enabled": false,
+        "status": "PAUSED"
+      }
+    },
+    {
+      "ref": "adset",
+      "edge": "adsets",
+      "params": {
+        "name": "{{PREFIX}} {{chi_nhanh}} - {{ban_kinh_km}}km - {{tuoi_min}}-{{tuoi_max}}",
+        "campaign_id": "$ref:campaign",
+        "daily_budget": "{{budget}}",
+        "billing_event": "IMPRESSIONS",
+        "optimization_goal": "CONVERSATIONS",
+        "destination_type": "MESSENGER",
+        "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+        "promoted_object": { "page_id": "{{PAGE_ID}}" },
+        "targeting": {
+          "geo_locations": {
+            "custom_locations": [
+              { "latitude": "{{lat}}", "longitude": "{{lng}}", "radius": "{{ban_kinh_km}}", "distance_unit": "kilometer" }
+            ]
+          },
+          "age_min": "{{tuoi_min}}",
+          "age_max": "{{tuoi_max}}",
+          "targeting_automation": { "advantage_audience": 0 }
+        },
+        "status": "PAUSED"
+      }
+    },
+    {
+      "ref": "creative",
+      "edge": "adcreatives",
+      "params": {
+        "name": "{{PREFIX}} {{chi_nhanh}} - creative bài {{post_id}}",
+        "object_story_id": "{{PAGE_ID}}_{{post_id}}"
+      }
+    },
+    {
+      "ref": "ad",
+      "edge": "ads",
+      "params": {
+        "name": "{{PREFIX}} {{chi_nhanh}} - ad bài {{post_id}}",
+        "adset_id": "$ref:adset",
+        "creative": { "creative_id": "$ref:creative" },
+        "status": "PAUSED"
+      }
+    }
+  ]
+}

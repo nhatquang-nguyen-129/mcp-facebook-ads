@@ -1,0 +1,27 @@
+[
+  {
+    "chi_nhanh": "Quận 1",
+    "lat": 10.7769,
+    "lng": 106.7009,
+    "budget": 300000,
+    "post_id": "123456789012345",
+    "ban_kinh_km": 3
+  },
+  {
+    "chi_nhanh": "Thủ Đức",
+    "lat": 10.8494,
+    "lng": 106.7537,
+    "budget": "250.000",
+    "post_id": "123456789012345",
+    "ban_kinh_km": 5,
+    "tuoi_min": 20,
+    "tuoi_max": 45
+  },
+  {
+    "chi_nhanh": "Hà Nội - Cầu Giấy",
+    "lat": 21.0362,
+    "lng": 105.7906,
+    "budget": 400000,
+    "post_id": "123456789012345"
+  }
+]
