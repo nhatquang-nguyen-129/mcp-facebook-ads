@@ -1,0 +1,312 @@
+diff --git a/src/config.js b/src/config.js
+index c09edf3..24dc71e 100644
+--- a/src/config.js
++++ b/src/config.js
+@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import dotenv from 'dotenv';
+ import { registerSecret } from './redact.js';
++import { AGENT_SCOPE } from './guard/scope.js';
+ 
+ export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+ export const PATHS = {
+@@ -74,5 +75,6 @@ export function guardConfig(cfg) {
+     maxDailyBudget: cfg.maxDailyBudget,
+     maxStepPct: cfg.maxStepPct,
+     namePrefix: cfg.namePrefix,
++    scope: cfg.scope ?? AGENT_SCOPE, // loadConfig không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
+   };
+ }
+diff --git a/src/guard/index.js b/src/guard/index.js
+index ef557ba..e819962 100644
+--- a/src/guard/index.js
++++ b/src/guard/index.js
+@@ -2,6 +2,7 @@
+ export { GuardError, HaltError } from './errors.js';
+ export { checkHalt } from './halt.js';
+ export { parseVnd, toApiAmount, formatVnd } from './money.js';
++export { AGENT_SCOPE, campaignTrack } from './scope.js';
+ export { sha256, writePlan, verifyPlan } from './integrity.js';
+ export {
+   assertWriteAllowed,
+diff --git a/src/guard/rules.js b/src/guard/rules.js
+index 8cc4c9f..107eaa1 100644
+--- a/src/guard/rules.js
++++ b/src/guard/rules.js
+@@ -3,6 +3,7 @@
+ 
+ import { GuardError } from './errors.js';
+ import { parseVnd, formatVnd } from './money.js';
++import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, isEmergencyPause } from './scope.js';
+ 
+ export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
+ export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
+@@ -117,13 +118,15 @@ function checkGuardConfig(cfg) {
+   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
+   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
+   normalizeAccountDigits(cfg.accountId);
++  checkScopeConfig(cfg.scope);
+ }
+ 
+ /**
+  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
+  *
+  * req: { method, path, params, force? }
+- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix },
++ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, scope },
++ *        emergency?: true chỉ do panic truyền vào,
+  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
+  *        now?: ms }
+  */
+@@ -139,6 +142,7 @@ export function assertWriteAllowed(req, ctx) {
+   const ep = classifyEndpoint(path, cfg.accountId);
+ 
+   if (ep.kind === 'create') {
++    assertCreateInScope(cfg.scope, ep.edge);
+     for (const k of Object.keys(params)) {
+       if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
+     }
+@@ -169,6 +173,7 @@ export function assertWriteAllowed(req, ctx) {
+   if (normalizeAccountDigits(target.account_id) !== normalizeAccountDigits(cfg.accountId)) {
+     fail('FORBIDDEN_ENDPOINT', `POST ${path}: đối tượng thuộc tài khoản khác.`);
+   }
++  if (!isEmergencyPause(ctx, target, params)) assertUpdateInScope(cfg.scope, target, params);
+   const keys = Object.keys(params);
+   if (keys.length === 0) fail('INVALID_PARAMS', 'Không có field nào để cập nhật.');
+   for (const k of keys) {
+diff --git a/src/guard/scope.js b/src/guard/scope.js
+new file mode 100644
+index 0000000..93a44b5
+--- /dev/null
++++ b/src/guard/scope.js
+@@ -0,0 +1,71 @@
++// Phạm vi đối tượng agent được phép ghi. Mở dần theo từng giai đoạn; chỉ con người sửa file này.
++// Quy tắc: rules/kidsplaza/campaign.md C11. Không khớp rõ ràng => từ chối.
++
++import { GuardError } from './errors.js';
++
++/**
++ * Giai đoạn 1: chỉ campaign ngành hàng (track = Category), chưa cho tạo mới.
++ * Ngân sách luôn là ngân sách NGÀY đặt ở ad set (ABO) => không đổi ngân sách campaign, không dùng lifetime_budget.
++ */
++export const AGENT_SCOPE = Object.freeze({
++  tracks: Object.freeze(['Category']),
++  fields: Object.freeze({ campaign: Object.freeze(['status', 'name']), adset: Object.freeze(['daily_budget']) }),
++  create: false,
++});
++
++const AI_MARKER = 'AI';
++const SEGMENTS = 10; // objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
++const TRACK_INDEX = 7;
++
++/** Tách track từ tên campaign (có hoặc không có đuôi |AI). Tên sai cấu trúc => null. */
++export function campaignTrack(name) {
++  if (typeof name !== 'string') return null;
++  const parts = name.split('|');
++  if (parts.length === SEGMENTS + 1 && parts[SEGMENTS] === AI_MARKER) parts.pop();
++  if (parts.length !== SEGMENTS || parts.some((p) => !/^[A-Za-z0-9]+$/.test(p))) return null;
++  return parts[TRACK_INDEX];
++}
++
++export function checkScopeConfig(scope) {
++  const ok =
++    scope &&
++    (scope.tracks === null || (Array.isArray(scope.tracks) && scope.tracks.length > 0)) &&
++    (scope.fields === null || (typeof scope.fields === 'object' && scope.fields !== undefined)) &&
++    typeof scope.create === 'boolean';
++  if (!ok) throw new GuardError('CONFIG', 'Thiếu hoặc sai phạm vi (scope) của agent.');
++}
++
++export function assertCreateInScope(scope, edge) {
++  if (!scope.create) throw new GuardError('OUT_OF_SCOPE', `Tạo ${edge}: giai đoạn này agent chưa được tạo mới — làm thủ công trên Ads Manager.`);
++}
++
++function assertTrack(scope, name, where) {
++  if (scope.tracks === null) return; // không giới hạn track
++  const track = campaignTrack(name);
++  if (track === null) throw new GuardError('OUT_OF_SCOPE', `${where}: tên không đúng quy ước nên không xác định được track (${JSON.stringify(name)}).`);
++  if (!scope.tracks.includes(track)) {
++    throw new GuardError('OUT_OF_SCOPE', `${where}: track "${track}" ngoài phạm vi agent (chỉ ${scope.tracks.join(', ')}).`);
++  }
++}
++
++export function assertUpdateInScope(scope, target, params) {
++  if (scope.fields !== null) {
++    const allowed = Object.hasOwn(scope.fields, target.type) ? scope.fields[target.type] : [];
++    for (const k of Object.keys(params)) {
++      if (!allowed.includes(k)) {
++        throw new GuardError('OUT_OF_SCOPE', `Đổi ${k} của ${target.type}: ngoài phạm vi agent (${target.type} chỉ được: ${allowed.join(', ') || 'không có'}).`);
++      }
++    }
++  }
++  if (target.type === 'campaign') {
++    assertTrack(scope, target.name, `Campaign ${target.id}`);
++    if ('name' in params) assertTrack(scope, params.name, 'Tên mới');
++  } else {
++    assertTrack(scope, target.campaign_name, `Campaign chứa ${target.type} ${target.id}`);
++  }
++}
++
++/** Lệnh panic: chỉ được bỏ qua phạm vi để TẮT campaign, không gì khác. */
++export function isEmergencyPause(ctx, target, params) {
++  return ctx.emergency === true && target.type === 'campaign' && Object.keys(params).length === 1 && params.status === 'PAUSED';
++}
+diff --git a/src/meta.js b/src/meta.js
+index 474e5c9..7e16fef 100644
+--- a/src/meta.js
++++ b/src/meta.js
+@@ -79,17 +79,19 @@ export function createClient(cfg) {
+     if (type === 'campaign') {
+       extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,stop_time,bid_strategy' });
+     } else if (type === 'adset') {
+-      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,end_time,bid_amount,campaign_id' });
++      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,end_time,bid_amount,campaign_id,campaign{name}' });
+     } else if (type === 'ad') {
+       extra = await get(`/${id}`, { fields: 'status,effective_status,adset_id,campaign_id' });
+     }
++    if (extra.campaign) extra.campaign_name = extra.campaign.name; // guard dùng để xác định track
++    delete extra.campaign;
+     delete extra.id;
+     return { ...base, ...extra };
+   }
+ 
+   /** Lệnh ghi duy nhất. Guard chạy ngay trước khi gửi, không có đường vòng. */
+-  async function postGuarded(path, params, { target, force = false } = {}) {
+-    assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target });
++  async function postGuarded(path, params, { target, force = false, emergency = false } = {}) {
++    assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency });
+     return request('POST', path, params);
+   }
+ 
+diff --git a/src/panic.js b/src/panic.js
+index aa309dd..40f64ee 100644
+--- a/src/panic.js
++++ b/src/panic.js
+@@ -15,7 +15,7 @@ export async function panic(client, cfg) {
+   for (const c of targets) {
+     const target = { id: String(c.id), type: 'campaign', name: c.name, account_id: c.account_id || cfg.accountId };
+     try {
+-      const res = await client.postGuarded(`/${c.id}`, { status: 'PAUSED' }, { target });
++      const res = await client.postGuarded(`/${c.id}`, { status: 'PAUSED' }, { target, emergency: true }); // panic tắt được cả camp ngoài phạm vi agent
+       logAction(PATHS.actionsLog, { event: 'op', source: 'panic', method: 'POST', endpoint: `/${c.id}`, payload: { status: 'PAUSED' }, result: { ok: true, response: res } });
+       console.log(green(`✓ PAUSED ${c.name} (${c.id})`));
+     } catch (e) {
+diff --git a/src/plan.js b/src/plan.js
+index bbe1455..36e14d3 100644
+--- a/src/plan.js
++++ b/src/plan.js
+@@ -131,7 +131,7 @@ export async function planSetBudget(client, cfg, id, amountRaw, { lifetime = fal
+     field,
+     old: formatVnd(old || undefined),
+     new: formatVnd(amount),
+-    note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}`,
++    note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}${t.campaign_name ? ` · camp ${t.campaign_name}` : ''}`,
+   };
+   const plan = newPlan(cfg, 'set-budget', `${field} của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
+   plan.ops.push(op);
+diff --git a/test/guard.test.js b/test/guard.test.js
+index 20e8801..27821fa 100644
+--- a/test/guard.test.js
++++ b/test/guard.test.js
+@@ -16,7 +16,7 @@ import {
+   HaltError,
+ } from '../src/guard/index.js';
+ 
+-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' };
++const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+ const NOW = Date.parse('2026-12-15T03:00:00Z');
+ const ctx = (target) => ({ config: CFG, target, now: NOW });
+ const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
+diff --git a/test/scope.test.js b/test/scope.test.js
+new file mode 100644
+index 0000000..44de576
+--- /dev/null
++++ b/test/scope.test.js
+@@ -0,0 +1,74 @@
++// Phạm vi agent giai đoạn 1: chỉ campaign track = Category, ngân sách ngày ở ad set — KHÔNG gọi Meta API.
++import { test, describe } from 'node:test';
++import assert from 'node:assert/strict';
++import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../src/guard/index.js';
++import { guardConfig } from '../src/config.js';
++import { panic } from '../src/panic.js';
++import { createClient } from '../src/meta.js';
++
++const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
++const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
++const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
++const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });
++const adset = (campaign_name, over = {}) => camp('tên ad set bất kỳ', { type: 'adset', campaign_name, ...over });
++const update = (target, params, extra = {}) => assertWriteAllowed({ method: 'POST', path: '/555', params }, { config: CFG, target, ...extra });
++const rejects = (fn, code = 'OUT_OF_SCOPE') => assert.throws(fn, (e) => e instanceof GuardError && e.code === code);
++
++describe('Phạm vi agent', () => {
++  test('guardConfig mặc định dùng AGENT_SCOPE', () => assert.equal(CFG.scope, AGENT_SCOPE));
++  test('đọc track từ tên có / không có đuôi |AI', () => {
++    assert.equal(campaignTrack(CAT), 'Category');
++    assert.equal(campaignTrack(CAT + '|AI'), 'Category');
++    for (const n of [undefined, '', '[AI] ' + CAT, CAT + '|ai', CAT + '|AI|v2', CAT.replace('|Nutrition', ''), CAT.replaceAll('|', ' | ')]) assert.equal(campaignTrack(n), null);
++  });
++  test('camp Category: bật/tắt campaign, đổi ngân sách ngày của ad set được', () => {
++    for (const n of [CAT, CAT + '|AI']) {
++      assert.doesNotThrow(() => update(camp(n), { status: 'ACTIVE' }));
++      assert.doesNotThrow(() => update(adset(n), { daily_budget: 1_200_000 }));
++    }
++  });
++  test('ngân sách ở campaign và lifetime_budget bị chặn', () => {
++    rejects(() => update(camp(CAT), { daily_budget: 1_000_000 }));
++    rejects(() => update(adset(CAT), { lifetime_budget: 1_000_000 }));
++  });
++  test('ad set thuộc camp track khác, hoặc không rõ camp, bị chặn', () => {
++    for (const n of [LOCAL, 'Camp cũ', undefined]) rejects(() => update(adset(n), { daily_budget: 1_000_000 }));
++  });
++  test('trần và bước ngân sách vẫn áp dụng', () => {
++    rejects(() => update(adset(CAT), { daily_budget: 1_300_000 }), 'BUDGET_STEP');
++    rejects(() => update(adset(CAT, { daily_budget: '1900000' }), { daily_budget: 2_100_000 }), 'BUDGET_CAP');
++  });
++  test('fetchTarget trả tên campaign chứa ad set (fetch giả, không gọi mạng)', async (t) => {
++    t.mock.method(globalThis, 'fetch', async (url) => {
++      const meta = String(url).includes('metadata=1');
++      const body = meta ? { id: '555', name: 'x', account_id: '111222333', metadata: { type: 'adset' } } : { id: '555', status: 'ACTIVE', daily_budget: '1000000', campaign: { id: '9', name: CAT } };
++      return new Response(JSON.stringify(body));
++    });
++    const target = await createClient({ apiVersion: 'v24.0', token: 'gia' }).fetchTarget('555');
++    assert.equal(target.campaign_name, CAT);
++    assert.equal(target.campaign, undefined);
++  });
++  test('track khác, sai hoa thường, tên sai quy ước bị chặn', () => {
++    for (const n of [LOCAL, CAT.replace('Category', 'category'), 'Camp ngành hàng Category', undefined]) rejects(() => update(camp(n), { status: 'PAUSED' }));
++  });
++  test('Category nằm sai vị trí không được tính', () => rejects(() => update(camp('Engage|KIDS|NAT|Nutrition|2026|12|PPE|Local|Category|Category'), { status: 'PAUSED' })));
++  test('không đổi tên camp ra ngoài phạm vi', () => rejects(() => update(camp(CAT), { name: LOCAL })));
++  test('thao tác khác trên ad set và mọi thao tác trên ad chưa mở', () => {
++    for (const p of [{ status: 'PAUSED' }, { name: 'x' }, { targeting: {} }, { bid_amount: 1000 }]) rejects(() => update(adset(CAT), p));
++    rejects(() => update(adset(CAT, { type: 'ad' }), { status: 'PAUSED' }));
++  });
++  test('tạo mới chưa mở, kể cả camp Category', () => {
++    for (const edge of ['campaigns', 'adsets', 'ads', 'adcreatives']) {
++      rejects(() => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params: { name: '[AI] x', status: 'PAUSED' } }, { config: CFG }));
++    }
++  });
++  test('thiếu scope => từ chối', () => rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, { config: { ...CFG, scope: undefined }, target: camp(CAT) }), 'CONFIG'));
++  test('emergency chỉ mở cho việc TẮT campaign', () => {
++    const e = { emergency: true };
++    assert.doesNotThrow(() => update(camp('[AI] cũ'), { status: 'PAUSED' }, e));
++    rejects(() => update(camp(LOCAL), { status: 'ACTIVE' }, e));
++    rejects(() => update(camp(LOCAL), { status: 'PAUSED', daily_budget: 1_000_000 }, e));
++    rejects(() => update(camp(LOCAL, { type: 'adset' }), { status: 'PAUSED' }, e));
++  });
++  test('panic.js truyền cờ emergency', () => assert.match(panic.toString(), /emergency: true/));
++});
+diff --git a/test/tooling.test.js b/test/tooling.test.js
+index 48a58fd..7acb417 100644
+--- a/test/tooling.test.js
++++ b/test/tooling.test.js
+@@ -13,7 +13,7 @@ import { evaluateCheck } from '../src/check.js';
+ import { analyzeRows } from '../src/report.js';
+ 
+ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+-const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' };
++const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+ 
+ describe('Template tin-nhan-chi-nhanh', () => {
+   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
