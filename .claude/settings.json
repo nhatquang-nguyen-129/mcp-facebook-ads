@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Write(./.env)",
+      "Write(./.env.*)",
+      "Edit(./src/guard/**)",
+      "Write(./src/guard/**)",
+      "Edit(./src/**)",
+      "Write(./src/**)",
+      "Edit(./cli.js)",
+      "Write(./cli.js)",
+      "Edit(./test/**)",
+      "Write(./test/**)",
+      "Edit(./package.json)",
+      "Write(./package.json)",
+      "Edit(./package-lock.json)",
+      "Write(./package-lock.json)",
+      "Edit(./node_modules/**)",
+      "Write(./node_modules/**)",
+      "Edit(./plans/**)",
+      "Write(./plans/**)",
+      "Edit(./logs/**)",
+      "Write(./logs/**)",
+      "Edit(./.claude/**)",
+      "Write(./.claude/**)",
+      "Edit(./CLAUDE.md)",
+      "Write(./CLAUDE.md)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Bash(node -e:*)",
+      "Bash(node --eval:*)",
+      "Bash(node -p:*)",
+      "Bash(node --print:*)",
+      "Bash(python -c:*)",
+      "Bash(python3 -c:*)",
+      "Bash(node cli.js panic:*)",
+      "Bash(cat .env*)",
+      "Bash(rm .halt*)"
+    ],
+    "allow": [
+      "Bash(node cli.js check:*)",
+      "Bash(node cli.js report:*)",
+      "Bash(node cli.js analyze:*)",
+      "Bash(node cli.js plan:*)",
+      "Bash(npm test:*)"
+    ],
+    "ask": [
+      "Bash(node cli.js apply:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$CLAUDE_PROJECT_DIR/.halt\" ]; then echo 'ĐÃ DỪNG KHẨN CẤP: tồn tại file .halt ở gốc dự án. Mọi thao tác Bash/Edit/Write bị chặn. Dừng lại và báo người dùng; không tìm cách vượt. Chỉ con người được gỡ .halt.' >&2; exit 2; fi; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
