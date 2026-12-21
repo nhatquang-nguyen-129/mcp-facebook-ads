@@ -1,0 +1,56 @@
+# ============================================================
+# ops-facebook-ads — những thứ KHÔNG BAO GIỜ đưa lên git
+# ============================================================
+
+# --- Bí mật: token, khoá, thông tin đăng nhập ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.token
+*secret*
+*credentials*.json
+token*.txt
+
+# --- Dữ liệu vận hành (có ID tài khoản, ngân sách, lịch sử thao tác) ---
+plans/
+logs/
+*.jsonl
+vars/*
+!vars/.gitkeep
+.halt
+
+# --- Xuất báo cáo tạm ---
+exports/
+reports/
+*.csv
+*.xlsx
+
+# --- Cấu hình Claude Code cá nhân (cấu hình chung .claude/settings.json VẪN commit) ---
+.claude/settings.local.json
+CLAUDE.local.md
+
+# --- Node ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+coverage/
+*.log
+
+# --- Editor / hệ điều hành ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# --- Tạm ---
+tmp/
+*.tmp
