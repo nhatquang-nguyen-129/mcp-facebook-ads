@@ -5,7 +5,6 @@
 # --- Bí mật: token, khoá, thông tin đăng nhập ---
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 *.p12

@@ -54,7 +54,7 @@ Vì vậy **đừng bỏ qua lớp 1**.
 
 | Commit | Không commit (đã có trong `.gitignore`) |
 |---|---|
-| `cli.js`, `src/`, `test/`, `templates/`, `docs/` | `.env`, `.env.*` (trừ `.env.example`) |
-| `.env.example` (chỉ tên biến) | `plans/`, `logs/`, `*.jsonl`, `vars/*` |
+| `cli.js`, `src/`, `test/`, `templates/`, `docs/` | `.env`, `.env.*` (kể cả `.env.example`) |
+| `rules/` | `plans/`, `logs/`, `*.jsonl`, `vars/*` |
 | `CLAUDE.md`, `.claude/settings.json`, `.claude/agents/`, `.claude/skills/` | `.claude/settings.local.json`, `CLAUDE.local.md` |
 | `package.json`, `package-lock.json` | `node_modules/`, `.halt`, báo cáo xuất (`*.csv`, `*.xlsx`), file khoá (`*.pem`, `*.key`…) |
