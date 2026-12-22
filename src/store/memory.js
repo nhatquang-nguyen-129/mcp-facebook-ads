@@ -4,6 +4,7 @@
 //   createPlan(record)              ghi plan mới; trùng plan_id => lỗi
 //   getPlan(id)                     => record | null
 //   updatePlan(id, fn)              đọc → fn(record) trả record mới (hoặc ném lỗi) → ghi, NGUYÊN TỬ
+//   listPlans(status, limit)        plan theo trạng thái (lưu trong kho), mới nhất trước, tối đa limit
 //   countApplyStartsSince(iso)      số plan đã bắt đầu apply từ thời điểm iso
 //   appendAction(entry)             ghi audit log, chỉ thêm
 //   listActions(planId)             đọc audit log của một plan
@@ -45,6 +46,13 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
       } finally {
         release();
       }
+    },
+    async listPlans(status, limit = 50) {
+      return [...plans.values()]
+        .filter((p) => p.status === status)
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+        .slice(0, limit)
+        .map(clone);
     },
     async countApplyStartsSince(iso) {
       return [...plans.values()].filter((p) => p.apply_started_at && p.apply_started_at >= iso).length;

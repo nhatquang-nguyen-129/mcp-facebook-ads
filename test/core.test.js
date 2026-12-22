@@ -5,7 +5,7 @@ import { createMemoryStore } from '../src/store/memory.js';
 import { buildSetBudgetPlan, buildSetStatusPlan, savePlan, approvePlan, rejectPlan, planHash, STATUS } from '../src/core/plans.js';
 import { applyPlan } from '../src/core/apply.js';
 import { setHalt, pauseAiObjects } from '../src/core/emergency.js';
-import { planMarkdown } from '../src/core/render.js';
+import { planMarkdown, planSummary, planHtmlCards } from '../src/core/render.js';
 import { GuardError, HaltError } from '../src/guard/index.js';
 import { startOfDayVN } from '../src/format.js';
 import { testConfig, fakeClient } from './helpers.js';
@@ -187,5 +187,23 @@ describe('Định dạng', () => {
   test('00:00 hôm nay giờ Việt Nam', () => {
     assert.equal(startOfDayVN(Date.parse('2026-12-22T16:59:00Z')), '2026-12-21T17:00:00.000Z');
     assert.equal(startOfDayVN(Date.parse('2026-12-22T17:00:00Z')), '2026-12-22T17:00:00.000Z');
+  });
+});
+
+describe('Trình bày cho điện thoại', () => {
+  test('tóm tắt một dòng cộng chênh lệch ngân sách ngày; thẻ escape HTML', async () => {
+    const cfg = testConfig();
+    const client = fakeClient(cfg, {
+      '557': { id: '557', type: 'adset', name: '<b>x</b>', account_id: cfg.accountId, status: 'ACTIVE', daily_budget: '500000', campaign_name: 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot' },
+    });
+    const a = await buildSetBudgetPlan(client, cfg, '555', 1_100_000);
+    const b = await buildSetBudgetPlan(client, cfg, '557', 400_000);
+    const plan = { ...a, ops: [...a.ops, ...b.ops] };
+    assert.equal(planSummary(plan), 'Đổi ngân sách ngày ×2 · ngân sách ngày 0 ₫');
+    assert.equal(planSummary(a), 'Đổi ngân sách ngày · ngân sách ngày +100.000 ₫');
+    assert.equal(planSummary(b), 'Đổi ngân sách ngày · ngân sách ngày -100.000 ₫');
+    const html = planHtmlCards(b);
+    assert.ok(!html.includes('<b>x</b>'));
+    assert.match(html, /500\.000 ₫ → <b>400\.000 ₫<\/b>/);
   });
 });

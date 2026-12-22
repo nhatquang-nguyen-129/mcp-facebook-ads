@@ -25,7 +25,9 @@ Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trình bày bảng từ kết quả: đối tượng, trường, cũ → mới, tiền có dấu chấm ngàn, nêu rõ FORCE và cảnh báo.
 3. Đưa link duyệt cho người dùng. Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
-4. Khi người dùng báo đã duyệt, gọi apply_plan đúng plan_id đó. Server tự từ chối nếu chưa duyệt, plan bị đổi, hết hạn hoặc đang dừng khẩn cấp.
+   Người duyệt bấm "Duyệt và chạy" thì server gửi lên Meta ngay; bạn KHÔNG cần gọi apply_plan.
+4. Khi người dùng quay lại, gọi get_plan để đọc kết quả thật rồi báo lại. Chỉ gọi apply_plan khi người dùng yêu cầu chạy lại
+   một plan đã duyệt mà chưa chạy được (ví dụ do dừng khẩn cấp hoặc giới hạn/ngày).
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
 Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
@@ -220,7 +222,8 @@ export function createMcpServer({ store, client, cfg }) {
     {
       title: 'Apply plan đã được người duyệt',
       description:
-        'Gửi plan lên Meta. CHỈ gọi sau khi người dùng báo đã bấm Duyệt trên trang duyệt. ' +
+        'Chạy lại một plan ĐÃ DUYỆT mà chưa chạy được. Thường không cần: bấm "Duyệt và chạy" trên trang duyệt là server đã chạy; ' +
+        'xem kết quả bằng get_plan. Chỉ gọi khi người dùng yêu cầu chạy lại. ' +
         'Server từ chối nếu plan chưa duyệt, bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.',
       inputSchema: { plan_id: z.string() },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },

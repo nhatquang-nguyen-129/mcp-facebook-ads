@@ -30,6 +30,14 @@ export async function createFirestoreStore({ projectId, databaseId } = {}) {
         return next;
       });
     },
+    async listPlans(status, limit = 50) {
+      // Chỉ lọc một trường (không cần composite index); sắp xếp trong bộ nhớ.
+      const s = await plans.where('status', '==', status).limit(200).get();
+      return s.docs
+        .map((d) => d.data())
+        .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+        .slice(0, limit);
+    },
     async countApplyStartsSince(iso) {
       const s = await plans.where('apply_started_at', '>=', iso).count().get();
       return s.data().count;

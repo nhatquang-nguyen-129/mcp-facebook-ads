@@ -1,5 +1,5 @@
 // Luồng HTTP đầu cuối, không gọi Meta hay Google thật:
-// connector đăng ký → OAuth (Google giả) → tool MCP → người duyệt trên /approve → apply_plan; kèm kill switch.
+// connector đăng ký → OAuth (Google giả) → tool MCP → người bấm "Duyệt và chạy" trên /approve; kèm kill switch.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.js';
@@ -137,13 +137,80 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
 
     const badCsrf = await postForm(`/approve/${planId}`, { csrf: 'x', sha256: sha, decision: 'approve' }, { Cookie: cookie });
     assert.equal(badCsrf.status, 403);
+    // "Duyệt và chạy": server apply ngay, không cần Claude gọi apply_plan
     const ok = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
     assert.equal(ok.status, 303);
-
-    const applied = await callTool(t.access_token, 'apply_plan', { plan_id: planId });
-    assert.ok(!applied.isError, applied.content[0].text);
-    assert.match(applied.content[0].text, /Hoàn tất 1\/1/);
     assert.deepEqual(client.posts, [{ path: '/555', params: { daily_budget: '1100000' } }]);
+    const rec = await store.getPlan(planId);
+    assert.equal(rec.status, 'done');
+    assert.equal(rec.apply_by, OWNER);
+    assert.match(await (await get(`/approve/${planId}`, { Cookie: cookie })).text(), /Đã chạy xong 1\/1/);
+
+    // bấm hai lần (mạng chậm): không chạy lại
+    const again = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
+    assert.equal(again.status, 303);
+    assert.equal(client.posts.length, 1);
+
+    // Claude đọc kết quả bằng get_plan; apply_plan lần nữa bị từ chối
+    assert.match((await callTool(t.access_token, 'get_plan', { plan_id: planId })).content[0].text, /Xong/);
+    const replay = await callTool(t.access_token, 'apply_plan', { plan_id: planId });
+    assert.equal(replay.isError, true);
+    assert.match(replay.content[0].text, /PLAN_STATE/);
+    assert.equal(client.posts.length, 1);
+  });
+
+  test('duyệt lúc đang dừng khẩn cấp: plan được duyệt nhưng không chạy; tắt dừng rồi bấm Chạy', async () => {
+    const t = await connectorToken();
+    const { cookie } = await webSession();
+    const planned = await callTool(t.access_token, 'plan_set_budget', { adset_id: '556', amount_vnd: 550000 });
+    const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
+    const before = client.posts.length;
+    await store.setHalt({ on: true, by: OWNER, reason: 'test' });
+
+    const page = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
+    const csrf = page.match(/name="csrf" value="([^"]+)"/)[1];
+    const sha = page.match(/name="sha256" value="([0-9a-f]{64})"/)[1];
+    const r = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
+    assert.equal(r.status, 409);
+    assert.match(await r.text(), /Đã duyệt nhưng chưa chạy[\s\S]*DỪNG KHẨN CẤP/);
+    assert.equal(client.posts.length, before);
+    assert.equal((await store.getPlan(planId)).status, 'approved');
+
+    const p2 = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
+    assert.match(p2, /Đang DỪNG KHẨN CẤP/);
+    assert.match(p2, /value="apply">Chạy</);
+    assert.match(await (await get('/approve', { Cookie: cookie })).text(), /Đã duyệt, chưa chạy được \(1\)/);
+
+    await store.setHalt({ on: false, by: OWNER });
+    const run = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'apply' }, { Cookie: cookie });
+    assert.equal(run.status, 303);
+    assert.equal(client.posts.length, before + 1);
+    assert.equal((await store.getPlan(planId)).status, 'done');
+  });
+
+  test('trang plan chờ duyệt cho điện thoại, manifest và phiên 30 ngày', async () => {
+    const t = await connectorToken();
+    const { cookie } = await webSession();
+    const login = await get('/login?return=/approve');
+    const g = new URL(login.headers.get('location'));
+    const cb = await get(`/oauth/google/callback?state=${g.searchParams.get('state')}&code=${encodeURIComponent(`${OWNER}|${g.searchParams.get('nonce')}`)}`);
+    assert.match(cb.headers.get('set-cookie'), new RegExp(`Max-Age=${30 * 24 * 3600}`));
+
+    const planned = await callTool(t.access_token, 'plan_set_status', { status: 'ACTIVE', ids: ['777'] });
+    const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
+    const list = await (await get('/approve', { Cookie: cookie })).text();
+    assert.match(list, new RegExp(`/approve/${planId}`));
+    assert.match(list, /rel="manifest"/);
+    const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
+    assert.match(detail, /class="bar"/);
+    assert.match(detail, /Duyệt và chạy/);
+
+    assert.equal((await get('/approve')).status, 302); // chưa đăng nhập
+    const m = await get('/manifest.webmanifest');
+    assert.equal(m.status, 200);
+    assert.equal((await m.json()).start_url, '/approve');
+    assert.equal((await get('/icon.svg')).status, 200);
+    assert.equal((await get('/')).headers.get('location'), '/approve');
   });
 
   test('người không được phép không vào được trang duyệt', async () => {

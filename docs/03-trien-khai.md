@@ -112,7 +112,7 @@ Test hỏng thì không deploy.
 2. Claude mở trang đăng nhập Google: chọn email trong `ALLOWED_EMAILS`.
 3. Tạo **Project** "KidsPlaza Ads", phần hướng dẫn (instructions) ghi ngắn:
    > Dùng connector Meta Ads KidsPlaza. Trước khi lập plan, gọi get_rules. Mọi thay đổi: plan → trình bảng → đưa link duyệt →
-   > chờ tôi báo đã duyệt → apply_plan. Không tự đặt force.
+   > tôi bấm "Duyệt và chạy" trên trang duyệt → khi tôi quay lại, get_plan để báo kết quả. Không tự đặt force.
 4. Bật connector trong Project. Từ đây dùng được trên app điện thoại.
 
 Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho tới khi `check` không còn cảnh báo đỏ.

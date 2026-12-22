@@ -147,7 +147,8 @@ pending_approval ──duyệt──► approved ──apply──► applying �
 
 ### 4.3 Điều kiện để apply
 
-`apply_plan(plan_id)` chỉ gửi lên Meta khi **tất cả** đúng:
+Apply được kích hoạt khi người duyệt bấm **"Duyệt và chạy"** trên `/approve` (hoặc "Chạy" với plan đã duyệt mà chưa chạy được),
+hoặc khi Claude gọi `apply_plan(plan_id)` theo yêu cầu chạy lại. Cả hai chỉ gửi lên Meta khi **tất cả** đúng:
 
 1. `status = approved` và `approval.sha256` = `sha256` tính lại từ nội dung plan (plan không bị sửa sau khi duyệt).
 2. Chưa quá `expires_at`.
@@ -191,20 +192,21 @@ Không có tool cho: duyệt plan, `halt`/`panic`, đọc hay đổi secret, đ�
 2. Claude  : get_rules → read_post → list_campaigns → hỏi lại chỗ thiếu (ngành, camp nào…)
 3. Claude  : plan_… → server chạy guard + policy → lưu plan → trả bảng + link /approve/<plan_id>
 4. Claude  : trình bảng trong chat, nêu cảnh báo, nhắc bấm link duyệt
-5. Người   : mở link → đăng nhập Google → đọc bảng (do server dựng, không phải Claude) → bấm "Duyệt"
-6. Người   : nhắn "đã duyệt"
-7. Claude  : apply_plan(plan_id) → server kiểm tra 4.3 → gửi Meta → trả kết quả
-8. Claude  : báo kết quả trung thực, kể cả khi dừng giữa chừng
+5. Người   : chạm link (phiên đăng nhập giữ 30 ngày) → đọc tóm tắt và thẻ thay đổi (do server dựng, không phải Claude)
+             → chạm "Duyệt và chạy"
+6. Server  : duyệt → kiểm tra 4.3 → gửi Meta → trang hiện kết quả ngay
+7. Claude  : (khi người dùng quay lại chat) get_plan → báo kết quả trung thực, kể cả khi dừng giữa chừng
 ```
 
 Trang `/approve` dựng bảng **từ chính bản ghi trong Firestore**. Người duyệt cái server sẽ chạy, không phải lời Claude kể lại.
+`/approve` (không có plan_id) liệt kê các plan đang chờ duyệt; trang ghim được ra màn hình chính điện thoại (`/manifest.webmanifest`).
 
 ## 7. Đăng nhập
 
 - **Connector của Claude:** custom connector trên gói Pro dùng OAuth. Server đóng vai trò OAuth authorization server cho connector
   và ủy quyền đăng nhập cho Google. Chỉ email trong allowlist (biến môi trường) được cấp phiên.
   Không dùng connector không đăng nhập hoặc chỉ dựa vào URL bí mật.
-- **Trang `/approve`, `/halt`:** đăng nhập Google, cùng allowlist, bắt đăng nhập lại nếu phiên cũ hơn 12 giờ.
+- **Trang `/approve`, `/halt`:** đăng nhập Google, cùng allowlist, phiên giữ 30 ngày để duyệt nhanh trên điện thoại; mỗi lần duyệt vẫn kiểm CSRF và mã băm của plan.
 - Đây là phần tốn công nhất của giai đoạn 2. Cần thử sớm với connector thật trước khi làm các phần khác.
 
 ## 8. An toàn và khẩn cấp
