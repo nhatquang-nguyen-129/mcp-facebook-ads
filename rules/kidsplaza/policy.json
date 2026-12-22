@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 51,
+  "version": 57,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -108,12 +108,6 @@
           "regex": "^[A-Za-z0-9]+$",
           "must_match_budget_row": true,
           "status": "provisional"
-        },
-        {
-          "name": "ai_marker",
-          "const": "AI",
-          "position": "last",
-          "status": "final"
         }
       ],
       "case_sensitive": true,
@@ -126,17 +120,11 @@
         "new"
       ],
       "platform": "Facebook",
-      "data_segments_must_not_start_with": "AI",
       "no_prefix": true,
       "budget_match": {
         "at_creation": "khớp mọi thành phần, tab của year/month trong tên",
         "for_reporting": "tab của tháng phát sinh chi tiêu, bỏ qua year/month",
         "category_spend_outside_name_month": "bất thường, phải báo"
-      },
-      "ai_marker_scope": {
-        "agent_created": "11 thành phần, kết thúc |AI",
-        "manual": "10 thành phần, KHÔNG có |AI",
-        "agent_must_not_add_or_remove": true
       },
       "track_pillar_group": {
         "status": "hierarchy_final, values_provisional",
@@ -221,6 +209,11 @@
         "timezone": "Asia/Saigon",
         "keep_on_month_rollover": true,
         "duplicate_uses_own_start": true
+      },
+      "ai_tag": {
+        "campaign": false,
+        "adset": false,
+        "note": "tag AI chỉ ở tên ad (naming N14), đổi 2026-12-22"
       }
     },
     "adset": {
@@ -254,9 +247,9 @@
       ],
       "location": {
         "position": 1,
-        "VN": "mọi tỉnh thành có cửa hàng, KHÔNG chọn Vietnam (country)",
-        "MB": "mọi tỉnh miền Bắc có cửa hàng (NOR)",
-        "MN": "mọi tỉnh miền Nam có cửa hàng (SOU)",
+        "NAT": "mọi tỉnh thành có cửa hàng (hiện 12), KHÔNG chọn Vietnam (country)",
+        "NOR": "mọi tỉnh miền Bắc có cửa hàng",
+        "SOU": "mọi tỉnh miền Nam có cửa hàng",
         "provinces_note": "63 tỉnh thành theo tên trước sáp nhập 2025. Có mã không có nghĩa là được chạy: chỉ dùng tỉnh trong targeting_within_region",
         "provinces": {
           "north": {
@@ -330,12 +323,27 @@
           }
         },
         "default_by_region": {
-          "NAT": "VN",
-          "NOR": "MB",
-          "SOU": "MN"
+          "NAT": "NAT",
+          "NOR": "NOR",
+          "SOU": "SOU"
         },
         "must_be_within_campaign_region": true,
-        "_todo": "ad set gồm vài tỉnh lẻ"
+        "multi_province": {
+          "one_province": "mã tỉnh 3 ký tự",
+          "same_region_partial": "NOR hoặc SOU (người dùng xác nhận)",
+          "north_and_south_mixed": "NAT",
+          "plan_must_list_real_provinces_when_name_is_broader": true,
+          "rule": "naming AS3",
+          "frequency_category": "gần như không xảy ra"
+        },
+        "code_length": 3,
+        "international": "dùng tài khoản quảng cáo khác, không thêm mã quốc gia",
+        "legacy_codes": {
+          "VN": "NAT",
+          "MB": "NOR",
+          "MN": "SOU",
+          "rule": "chỉ đọc hiểu, không tự đổi tên ad set cũ"
+        }
       },
       "gender": {
         "position": 2,
@@ -1842,10 +1850,39 @@
       }
     },
     "ad": {
-      "status": "todo"
+      "status": "final",
+      "name": {
+        "prefix": "[AI] ",
+        "rest": "free",
+        "agent_suggests_from_post_hook": true,
+        "user_confirms_in_plan": true,
+        "duplicates_allowed": true,
+        "manual_ads_have_no_prefix": true
+      },
+      "pre_create_checks": {
+        "post_page_must_equal_META_PAGE_ID": {
+          "scope": "ít nhất track Category",
+          "object_story_id_prefix": "<META_PAGE_ID>_",
+          "on_mismatch": "dừng và báo"
+        },
+        "post_must_be_public": true,
+        "post_format_must_match_adset_format": true,
+        "status": "rule_final, code_todo"
+      },
+      "pending_defaults": [
+        "degrees_of_freedom_spec (Advantage+ creative)",
+        "contextual_multi_ads",
+        "instagram account",
+        "url_tags",
+        "tracking_specs",
+        "A4 CTA, A6 nội dung: đề xuất không áp dụng"
+      ]
     },
     "adcreative": {
-      "status": "todo"
+      "status": "final",
+      "name": {
+        "same_as_ad": true
+      }
     },
     "enums": {
       "objective": {
@@ -2713,7 +2750,8 @@
           "without_end_time": "cảnh báo chi tiêu + thời gian; cuối tháng tắt qua plan (campaign C17, C18)"
         },
         "activate_after_cutoff": "warn",
-        "_note": "S10, S16, S17"
+        "_note": "S10, S16, S17",
+        "promo_until_weekend": "chạy từ lúc set (S10) đến 23:59 Chủ nhật; ngân sách S18 (c) chia theo số ngày đó"
       },
       "advantage_audience": 0,
       "placements": "advantage_plus (không gửi danh sách placement)",
@@ -2727,6 +2765,12 @@
         "event": "IMPRESSIONS",
         "max_frequency": 5,
         "interval_days": 7
+      },
+      "billing_event": "IMPRESSIONS",
+      "destination_type": {
+        "Engage_PPE": "ON_POST",
+        "Reach": null,
+        "note": "Ads Manager: Conversion location = On your ad; kiểm lại ở lần tạo thật đầu tiên"
       }
     },
     "category_post_budget": {
@@ -2830,7 +2874,7 @@
         "final": [
           "campaign.structure",
           "campaign.separator",
-          "campaign.ai_marker",
+          "ad.ai_prefix",
           "campaign.objective",
           "campaign.budget_group (shared)",
           "campaign.region (shared)",
@@ -2843,7 +2887,9 @@
           "campaign.optimization.conversion_codes[CPA,Purchase,ROAS]",
           "campaign.optimization[Lead] (trừ Purchase)",
           "campaign.optimization[App]",
-          "campaign.optimization[Sales]"
+          "campaign.optimization[Sales]",
+          "ad.name",
+          "adcreative.name"
         ]
       },
       "Google": {
