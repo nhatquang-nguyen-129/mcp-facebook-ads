@@ -20,7 +20,6 @@
 | 7 | Mức tối thiểu của campaign spending limit | Người dùng kiểm tra trên Ads Manager | campaign C22 |
 | 8 | Pillar của các track ngoài `Category` và `SUP` | | naming |
 | 9 | **Cảnh báo chung của agent**: khi nào cảnh báo, nội dung, hiện ở đâu | Người dùng hẹn làm sau. Gom các cảnh báo đang rải rác: bật từ 20:00 (adset S16), chi tiêu và thời gian cuối tháng (campaign C18), dự kiến vượt ngân sách tổng (C14) | campaign, adset |
-| 10 | Bài `PRM` có thời gian giới hạn nhưng bắt đầu ở tương lai (vd. set thứ Tư cho bài chỉ chạy cuối tuần) | S10 đang cho chạy ngay; có đặt `start_time` = 00:00 ngày đầu đợt khuyến mại không? | adset S10, S17 |
 
 ## Việc của người dùng
 - Tạo `.env` theo `docs/01-cai-dat-env.md`, rồi chạy `node cli.js check`. Chưa có token nên chưa thử được gì với API thật.

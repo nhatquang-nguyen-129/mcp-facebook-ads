@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 34,
+  "version": 35,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -234,6 +234,11 @@
           "AWO",
           "PRM"
         ],
+        "meaning": {
+          "AWO": "không khuyến mại, không giới hạn thời gian, chạy lại được cho các tháng sau",
+          "PRM": "có khuyến mại hoặc giới hạn thời gian; loại a: chỉ trong tháng, trùng camp; loại b: kết thúc trước camp"
+        },
+        "scope": "nhãn nội dung toàn cục, không phải bước setup",
         "status": "final"
       },
       "segments": [
@@ -1215,6 +1220,7 @@
         "evaluated_at": "apply",
         "from_budget_sheet": false,
         "start": "ngay, không gửi start_time",
+        "start_exceptions": "không có — kể cả PRM, không đặt start_time theo ngày bắt đầu khuyến mại",
         "late_cutoff": "20:00",
         "start_if_at_or_after_cutoff": "00:00 hôm sau",
         "if_start_in_next_month": "dừng và hỏi",
@@ -1222,10 +1228,9 @@
           "default": "không gửi",
           "AWO": null,
           "PRM": {
-            "full_month": null,
-            "date_range": "23:59 ngày cuối của khoảng",
-            "weekend": "23:59 Chủ nhật",
-            "unspecified": "hỏi người dùng",
+            "a_within_month_same_as_campaign": null,
+            "b_ends_before_campaign": "23:59 ngày kết thúc của bài (vd. chỉ cuối tuần → Chủ nhật)",
+            "unspecified": "hỏi người dùng là loại a hay b",
             "max": "ngày cuối tháng của campaign"
           },
           "without_end_time": "cảnh báo chi tiêu + thời gian; cuối tháng tắt qua plan (campaign C17, C18)"

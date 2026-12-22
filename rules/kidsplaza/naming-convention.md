@@ -578,8 +578,8 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
-| AS1 | Thành phần 6 chỉ có 2 giá trị. **`AWO`** (always on): bài không liên quan khuyến mại, không giới hạn thời gian, hiển thị lúc nào cũng được. **`PRM`** (promotion): bài chỉ đúng trong một khoảng thời gian cụ thể. | ⏳ policy.json |
-| AS2 | `PRM` thì agent phải biết bài chạy cả tháng, một số ngày hay chỉ cuối tuần. Chỉ khi có thời gian chạy giới hạn mới đặt ngày dừng ([adset.md](adset.md) S17); chạy cả tháng thì không đặt. Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
+| AS1 | Thành phần 6 chỉ có 2 giá trị, là **nhãn nội dung của ad trong ad set, tính toàn cục**, không phải một bước của quy trình setup. **`AWO`** (always on): bài không khuyến mại, không giới hạn thời gian, **chạy lại được cho các tháng sau**. **`PRM`** (promotion): bài có nội dung khuyến mại hoặc giới hạn thời gian chạy. `PRM` có 2 loại: **(a)** chỉ đúng trong tháng đó, trùng thời gian chạy của cả campaign; **(b)** có ngày kết thúc **trước** thời gian chạy của cả campaign (vd. chỉ cuối tuần, một khoảng ngày). | ⏳ policy.json |
+| AS2 | Bài `PRM` thì agent phải biết thuộc loại (a) hay (b) ở AS1, vì chỉ loại (b) mới đặt `end_time` ([adset.md](adset.md) S17). Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
 | AS3 | `location` theo bảng dưới, phải khớp tỉnh thành thật của ad set và nằm trong `region` của campaign: `NAT` dùng được mọi mã, `NOR` chỉ `MB` và các tỉnh miền Bắc, `SOU` chỉ `MN` và các tỉnh miền Nam. `VN` là các tỉnh thành có cửa hàng (hiện 12), **không phải** Vietnam (country) ([adset.md](adset.md) S11). | ⏳ policy.json |
 | AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
@@ -698,3 +698,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS4: `gender`, `age`; AS5: agent chỉ thao tác ad set `Post`, `Video` | Các định dạng khác do người dùng tự làm |
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS6: `audience` mặc định của agent là `Broad` | Ngành hàng không chọn sở thích hay tệp |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS2: chỉ `PRM` có thời gian chạy giới hạn mới đặt ngày dừng | Khớp adset.md S17 |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS1: `AWO` / `PRM` là nhãn nội dung toàn cục, không phải bước setup; `AWO` chạy lại được cho các tháng sau; `PRM` có 2 loại: (a) chỉ trong tháng, trùng camp; (b) kết thúc trước camp. AS2: hỏi loại (a) hay (b) | Làm rõ nghĩa nhãn |
