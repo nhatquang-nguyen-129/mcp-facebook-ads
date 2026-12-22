@@ -2,9 +2,9 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Đang chuyển đổi (từ 2026-12-22, `branch_2x`, version 2.0.0)** theo `docs/02-kien-truc.md`: bỏ phần chạy local (CLI cho terminal,
-`.env`, hook `.halt`, skill và subagent Claude Code), giữ lõi (guard, tiền VND, client Meta, plan/apply, test) làm lõi cho MCP server.
-Claude gọi tool của server; server không gọi Claude API. Đến khi xong, các mục Quy trình và Lệnh bên dưới vẫn mô tả lõi v1.
+**Trạng thái (2026-12-22, `branch_2x`, version 2.0.0):** code MCP server (giai đoạn 0–2 của `docs/02-kien-truc.md`) đã có và có test,
+chưa deploy, chưa thử với Meta thật. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
+Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản v1 ở `branch_1x`).
 
 ## Phạm vi
 
@@ -50,71 +50,61 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Cài đặt theo `docs/01-cai-dat.md`: system user Meta, project GCP `ops-agents`, các secret trong Secret Manager (nhập qua Console).
-  Chưa có token nên chưa thử API thật.
-- [ ] Đổi tên repo trên GitHub thành `mcp-facebook-ads` (Settings → Rename) và đổi tên thư mục local; Claude cập nhật `git remote` sau.
-- [ ] Mở quyền trong `.claude/settings.json` để Claude sửa code (bỏ các dòng chặn `src/`, `cli.js`, `test/`, `package.json`,
-  `package-lock.json`), và tự xoá `.claude/skills`, `.claude/agents`, hook `.halt` khi muốn bỏ hẳn phần local.
+- [ ] Cài đặt và deploy theo `docs/01-cai-dat.md` và `docs/03-trien-khai.md`: system user Meta, project GCP `ops-agents`, 5 secret
+  (nhập qua Console), Google OAuth client, Cloud Run, thêm custom connector trên claude.ai. Chưa có token nên chưa thử API thật.
+- [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
+- [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
-**Chuyển sang MCP (docs/02-kien-truc.md mục 10):**
-- [ ] Giai đoạn 0: gỡ `cli.js`, `src/panic.js`, `dotenv`, `.env.example`; config đọc Secret Manager; đổi `name` trong `package.json`
-  thành `mcp-facebook-ads`, version `2.0.0`; tách lõi plan/apply khỏi terminal.
-- [ ] Giai đoạn 1–4: MCP tool chỉ đọc + OAuth + connector; plan Firestore + `/approve` + `apply_plan` + `/halt`; tool đọc bài, liệt kê camp,
-  sheet ngân sách; Cloud Scheduler.
-
 **Code còn thiếu:**
-- [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign.
-- [ ] Guard bắt tiền tố `[AI]` ở mọi đối tượng tạo mới; quy ước mới chỉ ở ad / creative. `panic` tắt campaign có `[AI]`; quy ước mới là tắt
-  ad có `[AI]` (naming mục 7). Guard chưa kiểm tra `object_story_id` thuộc `META_PAGE_ID`. Code chưa đọc `policy.json` (bản nháp).
-- [ ] Chưa có tool: đọc sheet ngân sách, liệt kê campaign, thêm ad set vào campaign có sẵn, đọc bài viết (định dạng), tra mã tỉnh, `audit`.
+- [ ] Guard chưa đọc `policy.json` (bản nháp): các quy tắc đã chốt (tên, UTM, không CTA, spending limit tối thiểu 2.000.000 ₫…) chưa được máy kiểm tra.
+- [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
+- [ ] Guard bắt tiền tố `[AI]` ở mọi đối tượng tạo mới; quy ước mới chỉ ở ad / creative. Guard chưa kiểm tra `object_story_id` thuộc Page ID
+  (tool `read_post` đã báo, nhưng chưa chặn).
+- [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
-- [ ] Windows: `npm test` không mở rộng `test/*.test.js` với Node 20; tạm chạy
-  `node --test test/guard.test.js test/scope.test.js test/tooling.test.js`. 3 test `.halt` / `panic` / `apply` lỗi `EPERM` (symlink).
+- [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
-## Quy trình bắt buộc cho MỌI thay đổi
+## Quy trình bắt buộc cho MỌI thay đổi (Claude dùng connector)
 
-1. `node cli.js plan <hành-động> …` — không ghi gì lên Meta.
-2. Trình bày **bảng** từ output của plan: đối tượng, trường, giá trị cũ → mới, tiền VNĐ có dấu chấm ngàn,
-   đường dẫn file plan, và nêu rõ nếu có `FORCE`.
-3. **Dừng và chờ người dùng duyệt rõ ràng** (ví dụ "duyệt", "ok apply"). Im lặng, câu hỏi khác hay "để xem" KHÔNG phải là duyệt.
-   Duyệt plan này không có nghĩa là duyệt plan khác.
-4. Chỉ sau đó mới `node cli.js apply plans/<file>.json` đúng file đã duyệt.
-5. Báo kết quả trung thực; nếu apply dừng giữa chừng, liệt kê cái đã làm/chưa làm, không tự chạy lại.
+Server thực thi các bước này bằng code; Claude vẫn phải làm đúng:
 
-Đọc báo cáo (`check`, `report`, `analyze`) không cần duyệt. `/bao-cao` để báo cáo, `/tao-camp` để tạo camp.
+1. `get_rules` trước khi lập plan tạo, đổi tên hay đổi ngân sách. Rồi gọi `plan_*`: không ghi gì lên Meta.
+2. Trình bày **bảng** từ kết quả plan: đối tượng, trường, cũ → mới, tiền VNĐ có dấu chấm ngàn, `plan_id`, nêu rõ `FORCE` và cảnh báo.
+3. Đưa **link duyệt**. Chỉ người duyệt được, trên trang `/approve` (đăng nhập Google). Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
+4. Khi người dùng báo đã duyệt: `apply_plan` đúng `plan_id` đó. Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày
+   hoặc đang dừng khẩn cấp.
+5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại.
+
+Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `get_plan`) không cần duyệt.
 
 ## Cấm với agent
 
-- Không gọi Marketing API trực tiếp (curl, wget, fetch, script tự viết, `node -e`…). Chỉ dùng `node cli.js`.
+- Không gọi Marketing API trực tiếp (curl, wget, fetch, script tự viết, `node -e`…). Chỉ qua tool của MCP server.
 - **Bí mật chỉ qua Secret Manager.** Token Meta, ID tài khoản quảng cáo (và các ID nhạy cảm khác như Page ID) không bao giờ được
   ghi vào repo, gõ vào terminal, dán vào chat hay đặt làm tham số lệnh. Con người tự đưa giá trị vào Google Secret Manager; code đọc
   từ đó lúc chạy. Claude không đọc, in, hỏi, nhờ dán hay tự tạo giá trị bí mật, không đọc `.env` dưới bất kỳ hình thức nào.
-  Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager (trong lúc v1 chưa chuyển xong: tự điền `.env`).
-- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `cli.js`, `test/`, `package.json`, `templates/`, `docs/`,
+  Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager.
+- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `templates/`, `docs/`,
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.
-- Vẫn không tự tạo hay sửa file plan trong `plans/`, không sửa `logs/`: plan chỉ được sinh bởi `node cli.js plan`, log là bằng chứng.
-- Không dùng `--force` nếu người dùng chưa yêu cầu rõ ràng việc vượt bước 20% cho đúng đối tượng đó.
-- Không chạy `node cli.js panic` — lệnh này chỉ dành cho con người.
+- Không tự tạo hay sửa bản ghi plan, audit log, kill switch trong Firestore: plan chỉ sinh bởi tool `plan_*`, log là bằng chứng.
+- Không đặt `force` nếu người dùng chưa yêu cầu rõ ràng việc vượt bước 20% cho đúng đối tượng đó.
+- Không bấm duyệt hay dừng khẩn cấp thay người dùng (kể cả qua trình duyệt): `/approve`, `/halt` chỉ dành cho con người.
+- Không viết code thêm tool MCP để duyệt plan, bật/tắt kill switch, đọc bí mật hay đổi trần.
 - Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ tăng ngân sách theo nhiều bước ≤ 20% qua nhiều ngày). Không tìm cách lách.
 
-## Khi bị `.halt` chặn
+## Khi bị dừng khẩn cấp
 
-Nếu lệnh bị chặn vì file `.halt` (CLI thoát mã 3 hoặc hook chặn): **dừng mọi việc và báo người dùng**.
-Không xoá/đổi tên `.halt`, không tìm cách vượt, không thử lệnh khác để "kiểm tra". Chỉ con người gỡ `.halt`.
+Nếu tool báo **ĐÃ DỪNG KHẨN CẤP**: dừng mọi việc và báo người dùng. Không tìm cách vượt, không thử tool khác để "kiểm tra".
+Chỉ con người tắt được trên trang `/halt`.
 
-## Lệnh (lõi v1, sẽ thay bằng MCP tool ở docs/02-kien-truc.md mục 5)
+## Lệnh phát triển
 
 ```
-node cli.js check
-node cli.js report  [--level campaign|adset|ad] [--days N | --since YYYY-MM-DD --until YYYY-MM-DD]
-node cli.js analyze [--days N | --since … --until …]
-node cli.js plan create-from-template <tên> --vars vars/<file>.json
-node cli.js plan set-status <ACTIVE|PAUSED> <id> [id…]
-node cli.js plan set-budget <id> <VNĐ> [--lifetime] [--force]
-node cli.js apply plans/<file>.json        # chỉ sau khi người dùng duyệt; Claude Code sẽ hỏi xác nhận
-npm test
+npm install
+npm test                # node --test, không gọi Meta hay Google thật
+gcloud builds submit --config=deploy/cloudbuild.yaml --substitutions=SHORT_SHA=$(git rev-parse --short HEAD)   # chỉ khi người dùng yêu cầu deploy
 ```
 
 ## Git, versioning & commit

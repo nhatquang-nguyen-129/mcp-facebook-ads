@@ -8,11 +8,11 @@ Nguyên tắc: **an toàn hơn tiện lợi**.
 - Múi giờ **Asia/Saigon**.
 - Token, ID tài khoản quảng cáo, Page ID chỉ nằm trong **Secret Manager**.
 
-> **Đang chuyển đổi (2026-12-22, `branch_2x`, version 2.0.0).** Code trong `src/` vẫn là lõi của bản v1 chạy trên laptop
-> (guard, tiền VND, client Meta, plan/apply). Phần chạy local đang được gỡ và MCP server đang được dựng theo
-> [docs/02-kien-truc.md](docs/02-kien-truc.md). Bản v1 nằm ở `branch_1x`.
+> **Trạng thái (2026-12-22, `branch_2x`, version 2.0.0):** code MCP server đã có và có test, chưa deploy, chưa thử với
+> Meta thật. Triển khai theo [docs/03-trien-khai.md](docs/03-trien-khai.md). Bản v1 chạy trên laptop nằm ở `branch_1x`.
 
 📚 **Tài liệu: [docs/](docs/README.md)**: [cài đặt Meta và GCP](docs/01-cai-dat.md) · [kiến trúc](docs/02-kien-truc.md) ·
+[triển khai](docs/03-trien-khai.md) ·
 [quy tắc KidsPlaza](rules/kidsplaza/README.md)
 
 ## Sơ đồ
@@ -40,10 +40,21 @@ trong code ở [src/guard/](src/guard/) và chạy trên server, không dựa v�
 ## Cấu trúc
 
 ```
-src/guard/      Lớp chặn: allowlist endpoint và field, PAUSED, trần, bước %, phạm vi track, hash plan
-src/            Lõi: tiền VND, client Meta, plan, apply, report (đang chuyển sang MCP server)
-rules/<biz>/    Quy tắc từng business: markdown cho Claude đọc, policy.json cho guard
-templates/      Template tạo đối tượng
-test/           node:test, không gọi Meta
-docs/           Tài liệu
+src/server.js     Điểm vào Cloud Run: Secret Manager → Firestore → mở cổng
+src/app.js        Express: OAuth cho connector, /mcp, đăng nhập Google, trang duyệt, /halt
+src/mcp/          Tool MCP cho Claude
+src/core/         Lập plan, duyệt, apply, dừng khẩn cấp, đọc campaign / bài viết / quy tắc
+src/guard/        Lớp chặn: allowlist endpoint và field, PAUSED, trần, bước %, phạm vi track
+src/auth/         OAuth provider, đăng nhập Google, token có chữ ký
+src/web/          Trang /approve và /halt
+src/store/        Kho: Firestore (thật), bộ nhớ (test)
+rules/<biz>/      Quy tắc từng business: markdown cho Claude đọc, policy.json (bản nháp, code chưa đọc)
+templates/        Template tạo đối tượng
+deploy/           Cloud Build, Firestore rules
+test/             node:test, không gọi Meta hay Google thật
+```
+
+```bash
+npm install
+npm test
 ```

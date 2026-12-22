@@ -677,7 +677,7 @@ chỉ cho tạo campaign `OUTCOME_AWARENESS` / `OUTCOME_ENGAGEMENT`; từ chối
 
 Sau khi sửa, `panic` chỉ chạm ad agent tạo, không chạm phần người dựng.
 
-**Lệnh kiểm tra sau khi tạo tay (chưa có):** thêm một lệnh CLI chỉ đọc, ví dụ `node cli.js audit`, rà các camp (gồm camp tạo tay)
+**Lệnh kiểm tra sau khi tạo tay (chưa có):** thêm một tool MCP chỉ đọc, ví dụ `audit`, rà các camp (gồm camp tạo tay)
 và báo: tên sai quy ước; không khớp dòng ngân sách nào; `optimization` trong tên lệch `optimization_goal` / sự kiện thật của ad set
 (ví dụ tên `Purchase` mà ad set tối ưu sự kiện khác); campaign hoặc ad set có tag AI; ad agent tạo (thấy trong log) mà thiếu tiền tố `[AI] `. Chỉ đọc, không sửa gì.
 Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.

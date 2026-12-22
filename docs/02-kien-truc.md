@@ -1,6 +1,6 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
-> Trạng thái: **đã chốt hướng, đang triển khai** (2026-12-22). Code trong repo vẫn là lõi v1, đang được chuyển sang MCP server.
+> Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_2x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
 > Làm trên `branch_2x`, version `2.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
@@ -64,7 +64,8 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 | `meta-ad-account-id` | ID tài khoản quảng cáo (như `META_AD_ACCOUNT_ID` của v1) | Chỉ `meta-ads-runtime` |
 | `meta-page-id` | Page ID của KidsPlaza (như `META_PAGE_ID` của v1) | Chỉ `meta-ads-runtime` |
 | `meta-app-secret` | App secret, nếu bật `appsecret_proof` | Chỉ `meta-ads-runtime` |
-| `oauth-client-secret` | Google OAuth client cho đăng nhập connector và trang duyệt | Chỉ `meta-ads-runtime` |
+| `google-oauth-client-secret` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | Chỉ `meta-ads-runtime` |
+| `oauth-signing-key` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | Chỉ `meta-ads-runtime` |
 
 - **Con người tự tạo secret và dán giá trị** trên Console hoặc `gcloud secrets versions add`. Claude không tạo, không đọc, không được hỏi giá trị.
 - Cloud Run gắn secret theo **số version cố định**, không dùng `latest`. Xoay token: thêm version mới, đổi số version, deploy lại,
@@ -171,12 +172,13 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | Tool | Ghi lên Meta? | Mô tả |
 |---|---|---|
 | `get_rules(business, topic?)` | Không | Trả rule markdown và policy của business. Nguồn duy nhất, không copy rule vào Project |
-| `check()` | Không | Kiểm tra quyền token, như `node cli.js check` |
+| `check()` | Không | Kiểm tra quyền token và tài khoản, báo đỏ nếu quyền nguy hiểm |
 | `report(...)`, `analyze(...)` | Không | Như v1 |
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
 | `read_post(url_or_id)` | Không | Định dạng, công khai, thuộc Page nào (ad.md A8–A10) |
 | `plan_set_status`, `plan_set_budget`, `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
-| `plan_create_post_ads(...)` | Không | Khi rule cho phép tạo mới (sau giai đoạn 1) |
+| `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
+| `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |
 | `get_plan(plan_id)` | Không | Xem bảng và trạng thái |
 | `apply_plan(plan_id)` | **Có** | Chỉ chạy khi đủ điều kiện mục 4.3 |
 
@@ -236,14 +238,15 @@ Lệnh `panic` (tắt mọi ad `[AI]`) chuyển thành nút trên `/halt`, chỉ
 
 | Giai đoạn | Làm gì | Ghi lên Meta? | Xong khi |
 |---|---|---|---|
-| 0 | Bỏ phần local; guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo `ops-agents` + secret; config đọc Secret Manager | Không | `npm test` đạt hết, lõi chạy được không cần `.env` |
-| 1 | Service account Cloud Run; MCP server chỉ có tool đọc; OAuth; thêm connector | **Không** | Gọi `report` từ app Claude trên điện thoại |
-| 2 | Bản ghi plan Firestore, `/approve`, `apply_plan`, `/halt`, audit log | Có | Đổi ngân sách 1 ad set thử từ điện thoại, có duyệt |
-| 3 | `list_campaigns`, `read_post`, tra mã tỉnh, đọc sheet ngân sách | Không | Lập được plan set ads 1 bài từ link |
+| 0 ✅ (trừ policy) | Bỏ phần local; guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo `ops-agents` + secret; config đọc Secret Manager | Không | `npm test` đạt hết, lõi chạy được không cần `.env` |
+| 1 ✅ code, chờ deploy | Service account Cloud Run; MCP server chỉ có tool đọc; OAuth; thêm connector | **Không** | Gọi `report` từ app Claude trên điện thoại |
+| 2 ✅ code, chờ deploy | Bản ghi plan Firestore, `/approve`, `apply_plan`, `/halt`, audit log | Có | Đổi ngân sách 1 ad set thử từ điện thoại, có duyệt |
+| 3 ⏳ có `list_campaigns`, `read_post` | `list_campaigns`, `read_post`, tra mã tỉnh, đọc sheet ngân sách | Không | Lập được plan set ads 1 bài từ link |
 | 4 | Cloud Scheduler: cảnh báo cuối tháng, vượt ngân sách, bật sau 20:00 | Không | Cảnh báo tới đúng kênh |
 
 Mỗi giai đoạn merge vào `branch_2x` khi đạt; chỉ lên `main` khi giai đoạn 2 chạy ổn trên tài khoản thật.
-Trong lúc chuyển đổi (giai đoạn 0–2) chưa có đường nào để ra lệnh thật: phần local đã bỏ, MCP chưa có `apply`.
+Giai đoạn 0 còn thiếu: guard chưa đọc `policy.json` (bản nháp). Giới hạn của giai đoạn 1 KidsPlaza vẫn do `src/guard/scope.js` thực thi.
+Khi có kill switch, tool chỉ đọc (`report`, `check`, `get_rules`…) vẫn chạy để xem tình hình; tool lập plan và `apply_plan` bị chặn.
 
 ## 11. Chi phí ước tính
 
