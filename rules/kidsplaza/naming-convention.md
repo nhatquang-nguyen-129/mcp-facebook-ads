@@ -15,7 +15,7 @@ tạm theo Taxonomy / file ngân sách và có thể còn thay đổi.
 | Nền tảng | Trạng thái |
 |---|---|
 | **Dùng chung mọi nền tảng** | Đã chốt: `budget_group` (mục A.1), `region` (mục A.2), `category_level_1` (mục A.3) |
-| **Facebook** | **Đang chốt.** `optimization` đã chốt đủ 6 objective. Đã chốt: cấu trúc tên campaign, dấu ngăn `|`, đuôi `|AI`, `objective`, `budget_group`, `region`, `category_level_1` (dùng chung), `year`, `month`, `optimization` của `Reach`, `Engage`, `Traffic`, `Lead`, `App`, `Sales` (toàn bộ `optimization` của Facebook). Các thành phần còn lại: tạm theo Taxonomy |
+| **Facebook** | **Đang chốt.** `optimization` đã chốt đủ 6 objective. Đã chốt: cấu trúc tên campaign, dấu ngăn `|`, tag `[AI]` ở tên ad (mục 3), `objective`, `budget_group`, `region`, `category_level_1` (dùng chung), `year`, `month`, `optimization` của `Reach`, `Engage`, `Traffic`, `Lead`, `App`, `Sales` (toàn bộ `optimization` của Facebook). Các thành phần còn lại: tạm theo Taxonomy |
 | Google | Chưa bắt đầu |
 | TikTok | Chưa bắt đầu |
 | Zalo | Chưa bắt đầu |
@@ -107,16 +107,14 @@ Mã **ngành hàng cấp 1**. Đúng 8 giá trị, viết đúng chữ hoa / th�
 ### 1.1 Cấu trúc ✅
 
 ```
-Camp do agent tạo:  objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group|AI
-Camp tạo thủ công:  objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
+objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
 ```
 
 - **10 thành phần dữ liệu**, đúng thứ tự trên, ngăn cách bằng **một dấu `|`**, không có dấu cách hai bên.
-  Camp do agent tạo có thêm thành phần cố định **`AI`** ở cuối (11 thành phần).
-- Camp **tạo thủ công** (gồm mọi camp `Lead`, `Traffic`, `Sales`, `App` và camp `Engage` ngoài phạm vi agent, campaign.md C7–C8)
-  **không** gắn `|AI`. Nhờ vậy lệnh dừng khẩn cấp chỉ tắt đúng camp agent tạo, và nhìn tên là biết camp nào do người dựng (N14).
-- Đuôi **`|AI`** đánh dấu campaign do công cụ tạo. Dùng nó để lọc camp AI trên Ads Manager (lọc tên chứa `|AI`),
-  và lệnh dừng khẩn cấp cũng dựa vào nó. Đuôi này **không** dùng tiền tố `[AI]`, vì dấu `[` `]` sai quy tắc ký tự của bộ lọc.
+- Áp dụng như nhau cho camp agent tạo và camp **tạo thủ công** (gồm mọi camp `Lead`, `Traffic`, `Sales`, `App` và camp `Engage`
+  ngoài phạm vi agent, campaign.md C7–C8). Tên campaign và tên ad set **không** gắn tag AI (N14).
+- Dấu hiệu "do agent tạo" chỉ nằm ở **tên ad**: tiền tố `[AI] ` (mục 3). Lý do: phần lớn việc của agent là thêm ad set / ad
+  vào camp người tạo sẵn, nên chỉ tag ở ad mới phân biệt được phần agent làm. Lọc trên Ads Manager: tên ad chứa `[AI]`.
 - Platform luôn là **Facebook** nên **không** có trong tên. Chỉ dòng ngân sách có `platform = Facebook` mới được
   dùng để đặt tên campaign trong công cụ này.
 
@@ -451,80 +449,77 @@ Quy tắc riêng của `Sales`:
 
 | # | Quy tắc | Trạng thái |
 |---|---|---|
-| N1 | Camp agent tạo: đúng 11 thành phần (10 dữ liệu + `AI`). Camp tạo tay: đúng 10 thành phần dữ liệu. Đúng thứ tự, ngăn bằng `|`, không dấu cách quanh `|`. | ✅ |
-| N2 | Camp agent tạo: thành phần cuối luôn là `AI`. Không có tiền tố nào trước `objective`. | ✅ |
-| N3 | Không thành phần dữ liệu nào được là `AI` hay bắt đầu bằng `AI`, để bộ lọc `|AI` không bắt nhầm. | ✅ |
+| N1 | Đúng 10 thành phần dữ liệu, cả camp agent tạo lẫn camp tạo tay. Đúng thứ tự, ngăn bằng `|`, không dấu cách quanh `|`. | ✅ |
+| N2 | Không tiền tố trước `objective`, không gì sau `group`: không `[AI]`, không `|AI`. Tag AI chỉ ở tên ad (mục 3). | ✅ |
+| N3 | ~~Không thành phần dữ liệu nào bắt đầu bằng `AI`~~. Bỏ ngày 2026-12-22 vì campaign không còn đuôi `|AI`. | – |
 | N4 | `objective` thuộc 6 giá trị ở bảng 1.2 và khớp objective thực của campaign. | ✅ |
 | N5 | Giá trị phân biệt hoa thường, viết **đúng như Taxonomy / sheet** (`Engage`, không viết `engage` hay `ENGAGE`). | 🟡 |
 | N6 | Không thành phần nào được rỗng hoặc chứa `|`. | ✅ |
 | N7 | Mỗi tên campaign ứng với **đúng một dòng** `platform = Facebook` trong tab ngân sách. Lúc tạo, dòng đó khớp **mọi** thành phần, trong tab của tháng ghi ở `year`/`month` (Y5). Không có dòng khớp thì không được tạo campaign. Phải thêm dòng vào ngân sách trước. | 🟡 |
 | N8 | Thành phần `category_level_1` là bắt buộc: có dòng ngân sách chỉ khác nhau ở thành phần này. | ✅ |
-| N9 | Không thêm hậu tố tự do (`Copy`, `test`, `new`, `v2`, ngày…) ở bất cứ đâu, kể cả sau `|AI`. | 🟡 |
+| N9 | Không thêm hậu tố tự do (`Copy`, `test`, `new`, `v2`, ngày…) ở bất cứ đâu trong tên campaign / ad set. Tên ad không áp quy tắc này (mục 3). | 🟡 |
 | N10 | Không đổi tên campaign đã có chi tiêu, trừ khi sửa lỗi. Lý do phải ghi trong plan. | 🟡 |
 | N11 | `budget_group` theo mục A.1 (B1–B4), kể cả điều kiện `FES` chỉ tháng 08–11. | ✅ |
 | N12 | `region` theo mục A.2 (R1–R5): `STORE` + `NAT` phải hỏi lại; không tự dùng mã vùng mới. | ✅ |
 | N13 | `category_level_1` theo mục A.3 (K1–K3): 8 giá trị, chép nguyên từ dòng ngân sách. | ✅ |
-| N14 | **Camp tạo thủ công không gắn `|AI`.** Agent không gắn `|AI` khi đề xuất tên cho camp tạo tay, và không thêm / bỏ `|AI` trên camp đang có (camp agent tạo luôn giữ `|AI`, camp người tạo không bao giờ có). | ✅ |
-| N15 | **Các camp `Category` chung một dòng ngân sách dùng cùng tên** (10 thành phần giống nhau, chỉ khác đuôi `|AI` theo N14). Không thêm chữ để phân biệt; khác biệt như store location xem ở ad set. Khi thao tác, agent xác định camp bằng **ID**; có nhiều camp trùng tên thì liệt kê kèm ID và hỏi người dùng chọn. | ✅ |
+| N14 | **Campaign không gắn tag AI** (đổi ngày 2026-12-22, trước đây camp agent tạo có đuôi `|AI`). Camp agent tạo và camp tạo tay cùng một dạng tên; muốn biết phần nào do agent làm thì xem ad có tiền tố `[AI] `. | ✅ |
+| N15 | **Các camp `Category` chung một dòng ngân sách dùng cùng tên** (10 thành phần giống nhau). Không thêm chữ để phân biệt; khác biệt như store location xem ở ad set. Khi thao tác, agent xác định camp bằng **ID**; có nhiều camp trùng tên thì liệt kê kèm ID và hỏi người dùng chọn. | ✅ |
 
 ### 1.6 Ví dụ (theo ngân sách tháng 12/2026)
 
-Camp `Sales`, `Lead`, `Traffic`, `App` chỉ tạo tay nên không có `|AI` (N14).
+Camp agent tạo và camp tạo tay cùng một dạng tên, không có tag AI (N14).
 
 | Dòng ngân sách | Tên campaign |
 |---|---|
-| 02. Ngành hàng Sữa bột · Facebook · Engage · PPE | `Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI` |
-| 11. Khu vực HCM · SuaBot · Facebook · Reach · CPR | `Reach|KIDS|SOU|Nutrition|2026|Dec|CPR|Local|HoChiMinh|SuaBot|AI` |
+| 02. Ngành hàng Sữa bột · Facebook · Engage · PPE | `Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot` |
+| 11. Khu vực HCM · SuaBot · Facebook · Reach · CPR | `Reach|KIDS|SOU|Nutrition|2026|Dec|CPR|Local|HoChiMinh|SuaBot` |
 | 25. Shopping Funnel · Moony · Facebook · Sales · ROAS | `Sales|KIDS|NAT|Diaper|2026|Dec|ROAS|Funnel|BimTa|Moony` |
 | Matilia (Prenatal) · Facebook · Sales · ROAS | `Sales|KIDS|NAT|Prenatal|2026|Dec|ROAS|Funnel|MeBau|Matilia` |
 | Matilia (Infant) · Facebook · Sales · ROAS | `Sales|KIDS|NAT|Infant|2026|Dec|ROAS|Funnel|MeBau|Matilia` |
-| 30. Khai trương số 10 · Livestream · ThruPlay | `Engage|STORE|NOR|Other|2026|Dec|ThruPlay|Opening|So10ChoCoDienHanoi|Livestream|AI` |
+| 30. Khai trương số 10 · Livestream · ThruPlay | `Engage|STORE|NOR|Other|2026|Dec|ThruPlay|Opening|So10ChoCoDienHanoi|Livestream` |
 | 31. Sinh nhật HP · Lead | `Lead|STORE|NOR|Other|2026|Dec|Lead|Birthday|HaiPhong|HaiPhong` |
 | CDP Enfa T12 · Traffic · LDP | `Traffic|SUP|NAT|Nutrition|2026|Dec|LDP|Enfa|CDPEnfaT122026|CDPEnfaT122026` |
 
 Ví dụ **sai**:
 
 ```
-[AI] Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot        ← tiền tố [AI] sai ký tự, thiếu đuôi |AI
-Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot             ← camp agent tạo mà thiếu đuôi |AI (đúng nếu là camp tạo tay)
-Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|ai          ← đuôi phải là AI viết hoa
-Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI|v2       ← có thành phần sau AI
-Engage | KIDS | NAT | Nutrition | 2026 | 12 | PPE | Category | SuaBot | SuaBot | AI   ← có dấu cách quanh |
-Engagement|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI      ← objective không thuộc 6 giá trị
-Video|KIDS|NAT|Nutrition|2026|Dec|TrueView|Category|SuaBot|SuaBot|AI       ← objective của nền tảng khác
-Engage|KIDS|NAT|2026|Dec|PPE|Category|SuaBot|SuaBot|AI                     ← thiếu category_level_1
-Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot|AI           ← month phải là Dec, không viết số (Y1)
-Engage|KIDS|NAT|Nutrition|2026|December|PPE|Category|SuaBot|SuaBot|AI     ← month chỉ 3 chữ cái: Dec (Y1)
-Engage|KIDS|NAT|Nutrition|2026|2026-12|PPE|Category|SuaBot|SuaBot|AI      ← month sai định dạng
-Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|Sữa Bột|SuaBot|AI          ← có dấu, có dấu cách
-Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|AIPromo|AI         ← thành phần dữ liệu bắt đầu bằng AI (N3)
-Engage|Kids|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI          ← budget_group phải viết IN HOA (B1)
-Engage|FES|NAT|Other|2026|Dec|PPE|Festival|Festival|Festival|AI           ← FES chỉ tháng 08–11 (B2)
-Engage|MKT|NAT|Other|2026|Dec|PPE|Category|SuaBot|SuaBot|AI              ← budget_group không thuộc 7 giá trị (B1)
-Engage|KIDS|CEN|Nutrition|2026|Dec|PPE|Local|DaNang|SuaBot|AI             ← mã vùng mới chưa có trong quy tắc, phải hỏi (R4)
-Engage|KIDS|Nor|Nutrition|2026|Dec|PPE|Local|HaiPhong|SuaBot|AI           ← region phải viết IN HOA (R1)
-Engage|KIDS|NAT|Milk|2026|Dec|PPE|Category|SuaBot|SuaBot|AI               ← category_level_1 không thuộc 8 giá trị (K1)
-Engage|KIDS|NAT|nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI          ← sai chữ hoa/thường (K1)
-Reach|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI           ← Reach không có performance goal PPE (1.3.1)
-Reach|KIDS|NAT|Nutrition|2026|Dec|6sView|Category|SuaBot|SuaBot|AI        ← 6sView là của TikTok; Facebook dùng 2sView/ThruPlay (1.3.1)
-Engage|KIDS|NAT|Nutrition|2026|Dec|CPR|Category|SuaBot|SuaBot|AI          ← Engagement không còn tối ưu reach/impression (E5)
-Engage|KIDS|NAT|Other|2026|Dec|Follow|Category|Fanpage|Fanpage|AI         ← Facebook không có goal Follow; dùng ProfileLike / ProfileVisit (E2)
-Sales|KIDS|NAT|Diaper|2026|Dec|Event|Funnel|BimTa|Moony|AI               ← Event chỉ là phản hồi sự kiện Page trong Engage; conversion dùng CPA/Purchase (E1)
-Engage|KIDS|NAT|Nutrition|2026|Dec|Install|Category|SuaBot|SuaBot|AI      ← Install thuộc objective App, Engage không có goal cài app (E4)
-Traffic|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI         ← Traffic không có goal post engagement (T3)
+[AI] Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot        ← tag [AI] chỉ đặt ở tên ad (mục 3), không ở campaign
+Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot|AI          ← campaign không gắn đuôi |AI, kể cả camp agent tạo (N2)
+Engage | KIDS | NAT | Nutrition | 2026 | 12 | PPE | Category | SuaBot | SuaBot   ← có dấu cách quanh |
+Engagement|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot      ← objective không thuộc 6 giá trị
+Video|KIDS|NAT|Nutrition|2026|Dec|TrueView|Category|SuaBot|SuaBot       ← objective của nền tảng khác
+Engage|KIDS|NAT|2026|Dec|PPE|Category|SuaBot|SuaBot                     ← thiếu category_level_1
+Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot           ← month phải là Dec, không viết số (Y1)
+Engage|KIDS|NAT|Nutrition|2026|December|PPE|Category|SuaBot|SuaBot     ← month chỉ 3 chữ cái: Dec (Y1)
+Engage|KIDS|NAT|Nutrition|2026|2026-12|PPE|Category|SuaBot|SuaBot      ← month sai định dạng
+Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|Sữa Bột|SuaBot          ← có dấu, có dấu cách
+Engage|Kids|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot          ← budget_group phải viết IN HOA (B1)
+Engage|FES|NAT|Other|2026|Dec|PPE|Festival|Festival|Festival           ← FES chỉ tháng 08–11 (B2)
+Engage|MKT|NAT|Other|2026|Dec|PPE|Category|SuaBot|SuaBot              ← budget_group không thuộc 7 giá trị (B1)
+Engage|KIDS|CEN|Nutrition|2026|Dec|PPE|Local|DaNang|SuaBot             ← mã vùng mới chưa có trong quy tắc, phải hỏi (R4)
+Engage|KIDS|Nor|Nutrition|2026|Dec|PPE|Local|HaiPhong|SuaBot           ← region phải viết IN HOA (R1)
+Engage|KIDS|NAT|Milk|2026|Dec|PPE|Category|SuaBot|SuaBot               ← category_level_1 không thuộc 8 giá trị (K1)
+Engage|KIDS|NAT|nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot          ← sai chữ hoa/thường (K1)
+Reach|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot           ← Reach không có performance goal PPE (1.3.1)
+Reach|KIDS|NAT|Nutrition|2026|Dec|6sView|Category|SuaBot|SuaBot        ← 6sView là của TikTok; Facebook dùng 2sView/ThruPlay (1.3.1)
+Engage|KIDS|NAT|Nutrition|2026|Dec|CPR|Category|SuaBot|SuaBot          ← Engagement không còn tối ưu reach/impression (E5)
+Engage|KIDS|NAT|Other|2026|Dec|Follow|Category|Fanpage|Fanpage         ← Facebook không có goal Follow; dùng ProfileLike / ProfileVisit (E2)
+Sales|KIDS|NAT|Diaper|2026|Dec|Event|Funnel|BimTa|Moony               ← Event chỉ là phản hồi sự kiện Page trong Engage; conversion dùng CPA/Purchase (E1)
+Engage|KIDS|NAT|Nutrition|2026|Dec|Install|Category|SuaBot|SuaBot      ← Install thuộc objective App, Engage không có goal cài app (E4)
+Traffic|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot         ← Traffic không có goal post engagement (T3)
 Sales|ECOM|NAT|All|2026|Dec|Install|Funnel|App|App                       ← Install chỉ dùng cho objective App (AP3)
-Lead|KIDS|NAT|Prenatal|2026|Dec|QualityLead|Category|MeBau|MeBau|AI       ← conversion leads vẫn là Lead (O2, L1)
+Lead|KIDS|NAT|Prenatal|2026|Dec|QualityLead|Category|MeBau|MeBau       ← conversion leads vẫn là Lead (O2, L1)
 ```
 
 Ví dụ **phải hỏi lại** (không sai cú pháp, nhưng chưa được làm ngay):
 
 ```
-Engage|STORE|NAT|Other|2026|Dec|PPE|Opening|KhaiTruongMoi|KhaiTruongMoi|AI   ← STORE chạy toàn quốc (R3)
+Engage|STORE|NAT|Other|2026|Dec|PPE|Opening|KhaiTruongMoi|KhaiTruongMoi   ← STORE chạy toàn quốc (R3)
 ```
 
 ### 1.7 Dùng tên trong báo cáo
 
-1. Nếu tên kết thúc bằng `|AI` thì đánh dấu **camp agent tạo** và bỏ đuôi này; nếu không thì là **camp tạo tay**.
+1. Tên campaign không cho biết camp do ai tạo. Muốn biết phần nào agent làm thì xem ad có tiền tố `[AI] ` (mục 3). Tên cũ lỡ có đuôi `|AI` thì bỏ đuôi này trước khi tách.
 2. Tách phần còn lại theo `|` thành đúng 10 cột, trùng tên với cột của file ngân sách. Khác 10 cột là tên sai quy ước.
 3. Ghép với dòng ngân sách theo `objective, budget_group, region, category_level_1, optimization, track, pillar, group`
    và `platform = Facebook`, trong **tab của tháng phát sinh chi tiêu**. **Không** ghép theo `year`/`month` trong tên,
@@ -557,16 +552,16 @@ Ví dụ set trước camp cho tháng sau (cách làm chuẩn vào cuối tháng
 |---|---|
 | Ngày set (apply) | 28/12/2026 |
 | `start_time` của ad set | 01/01/2027 00:00 (giờ VN) |
-| Tên campaign | `Engage|KIDS|NAT|Nutrition|2027|Jan|PPE|Category|SuaBot|SuaBot|AI` |
+| Tên campaign | `Engage|KIDS|NAT|Nutrition|2027|Jan|PPE|Category|SuaBot|SuaBot` |
 | Dòng ngân sách đối chiếu | tab **`m012027`** |
 
 ## 2. Ad set Facebook 🟡
 
-Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 9 thành phần, ngăn bằng `|`.
+Ví dụ (theo mã mới; ad set thật cũ ghi `VN|…`): `NAT|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 9 thành phần, ngăn bằng `|`.
 
 | # | Tên (cột trong `etl-facebook-ads`) | Ví dụ | Ý nghĩa | Trạng thái |
 |---|---|---|---|---|
-| 1 | `location` | `VN` | Nơi ad set chạy: cả vùng, một miền hoặc một tỉnh (AS3) | ✅ |
+| 1 | `location` | `NAT` | Nơi ad set chạy: cả vùng, một miền hoặc một tỉnh; mã 3 ký tự, vùng dùng chung mã với `region` của campaign (AS3) | ✅ |
 | 2 | `gender` | `All` | Giới tính: `All`, `Female`, `Male` (AS4) | ✅ |
 | 3 | `age` | `2244` | Tuổi đầu và tuổi cuối viết liền: `2244`, `1835` (AS4) | ✅ |
 | 4 | `audience` | `Broad` | Đối tượng rộng, không chọn sở thích hay tệp; mặc định của agent (AS6) | ✅ |
@@ -580,7 +575,7 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 |---|---|---|
 | AS1 | Thành phần 6 chỉ có 2 giá trị, là **nhãn nội dung của ad trong ad set, tính toàn cục**, không phải một bước của quy trình setup. **`AWO`** (always on): bài không khuyến mại, không giới hạn thời gian, **chạy lại được cho các tháng sau**. **`PRM`** (promotion): bài có nội dung khuyến mại hoặc giới hạn thời gian chạy. `PRM` có 2 loại: **(a)** chỉ đúng trong tháng đó, trùng thời gian chạy của cả campaign; **(b)** có ngày kết thúc **trước** thời gian chạy của cả campaign (vd. chỉ cuối tuần, một khoảng ngày). | ⏳ policy.json |
 | AS2 | Bài `PRM` thì agent phải biết thuộc loại (a) hay (b) ở AS1, vì chỉ loại (b) mới đặt `end_time` ([adset.md](adset.md) S17). Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
-| AS3 | `location` theo bảng dưới, phải khớp tỉnh thành thật của ad set và nằm trong `region` của campaign: `NAT` dùng được mọi mã, `NOR` chỉ `MB` và các tỉnh miền Bắc, `SOU` chỉ `MN` và các tỉnh miền Nam. `VN` là các tỉnh thành có cửa hàng (hiện 12), **không phải** Vietnam (country) ([adset.md](adset.md) S11). | ⏳ policy.json |
+| AS3 | `location` theo bảng dưới, phải khớp tỉnh thành thật của ad set và nằm trong `region` của campaign: camp `NAT` dùng được mọi mã, camp `NOR` chỉ `NOR` và các tỉnh miền Bắc, camp `SOU` chỉ `SOU` và các tỉnh miền Nam. Mã vùng của `location` dùng chung mã với `region` (`NAT`, `NOR`, `SOU`), mọi mã `location` đều 3 ký tự. `NAT` ở ad set là các tỉnh thành có cửa hàng (hiện 12), **không phải** Vietnam (country) ([adset.md](adset.md) S11). **Ghi theo phạm vi tỉnh thật:** đúng 1 tỉnh → mã tỉnh 3 ký tự; nhiều tỉnh cùng miền → mã miền (`NOR` / `SOU`); tỉnh Bắc và Nam đan xen → `NAT`. Khi tên rộng hơn targeting thật (nhiều tỉnh nhưng chưa đủ cả miền hoặc cả 12 tỉnh), bảng plan phải liệt kê các tỉnh thật. Với camp `Category`, trường hợp này gần như không xảy ra. Ad set tạo trước 2026-12-22 có thể mang mã cũ `VN` / `MB` / `MN`: agent đọc hiểu là `NAT` / `NOR` / `SOU`, không tự đổi tên. | ✅ |
 | AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
 | AS6 | `audience`: agent mặc định ghi `Broad`, khớp với cài đặt không chọn sở thích hay tệp ([adset.md](adset.md) S13). Người dùng yêu cầu chọn sở thích hoặc tệp thì không được ghi `Broad`; agent hỏi mã cần dùng. | ⏳ policy.json |
@@ -601,12 +596,12 @@ Bài thu lead trong camp `Category` → `Acquisition|Other|Participants`; bài t
 
 | `location` | Ad set chạy |
 |---|---|
-| `VN` | Mọi tỉnh thành **có cửa hàng** (hiện 12) |
-| `MB` | Mọi tỉnh miền Bắc **có cửa hàng** (hiện 9) |
-| `MN` | Mọi tỉnh miền Nam **có cửa hàng** (hiện 3) |
+| `NAT` | Mọi tỉnh thành **có cửa hàng** (hiện 12) |
+| `NOR` | Mọi tỉnh miền Bắc **có cửa hàng** (hiện 9) |
+| `SOU` | Mọi tỉnh miền Nam **có cửa hàng** (hiện 3) |
 | Mã 3 ký tự | Riêng một tỉnh, theo bảng mã dưới |
 
-**Mã 63 tỉnh thành** (tên theo Ads Manager, trước sáp nhập 2025). **In đậm** = đang có cửa hàng, dùng được ngay:
+**Mã 63 tỉnh thành** (tên theo Ads Manager, trước sáp nhập 2025). Bản để người dùng theo dõi: tab Location của file kế hoạch Digital; hai nơi phải khớp. **In đậm** = đang có cửa hàng, dùng được ngay:
 
 | Miền | Mã |
 |---|---|
@@ -614,29 +609,40 @@ Bài thu lead trong camp `Category` → `Acquisition|Other|Participants`; bài t
 | Trung (19) | `THA` Thanh Hóa · `NAN` Nghệ An · `HTH` Hà Tĩnh · `QBH` Quảng Bình · `QTI` Quảng Trị · `HUE` Thừa Thiên Huế · `DNG` Đà Nẵng · `QNM` Quảng Nam · `QNI` Quảng Ngãi · `BDH` Bình Định · `PYN` Phú Yên · `KHA` Khánh Hòa · `NTN` Ninh Thuận · `BTN` Bình Thuận · `KTM` Kon Tum · `GLI` Gia Lai · `DLK` Đắk Lắk · `DNO` Đắk Nông · `LDG` Lâm Đồng |
 | Nam (19) | **`HCM` TP. Hồ Chí Minh** · **`DNI` Đồng Nai** · **`BDG` Bình Dương** · `VTU` Bà Rịa - Vũng Tàu · `BPC` Bình Phước · `TNH` Tây Ninh · `LAN` Long An · `TGG` Tiền Giang · `BTE` Bến Tre · `TVH` Trà Vinh · `VLG` Vĩnh Long · `DTP` Đồng Tháp · `AGG` An Giang · `KGG` Kiên Giang · `CTO` Cần Thơ · `HUG` Hậu Giang · `STG` Sóc Trăng · `BLU` Bạc Liêu · `CMU` Cà Mau |
 
-Mã tỉnh luôn đúng 3 ký tự IN HOA, không trùng nhau; vùng rộng hơn (`VN`, `MB`, `MN`) luôn 2 ký tự. Ad set gồm vài tỉnh lẻ
-(không đủ một miền): chưa có mã, agent phải hỏi.
+Mọi mã `location` đúng 3 ký tự IN HOA, không trùng nhau; vùng rộng hơn dùng chung mã với `region` (`NAT`, `NOR`, `SOU`), không trùng mã tỉnh nào. Ad set gồm nhiều tỉnh
+nhưng chưa đủ một miền: ghi mã miền (`NOR` / `SOU`); tỉnh Bắc và Nam đan xen: ghi `NAT` (AS3). Chạy quốc tế thì dùng tài khoản quảng cáo khác, không thêm mã quốc gia.
 
 **Có mã không có nghĩa là được chạy.** Tỉnh chưa có cửa hàng thì agent không tự đưa vào ad set. Khi mở cửa hàng ở tỉnh mới, người dùng
-báo để thêm tỉnh đó vào danh sách ở [adset.md](adset.md) S11; `VN`, `MB`, `MN` tự gồm thêm tỉnh đó cho các ad set tạo **sau** ngày thêm.
+báo để thêm tỉnh đó vào danh sách ở [adset.md](adset.md) S11; `NAT`, `NOR`, `SOU` tự gồm thêm tỉnh đó cho các ad set tạo **sau** ngày thêm.
 Tỉnh miền Trung chưa thuộc `region` nào (A.2 R4): mở cửa hàng ở miền Trung thì phải chốt `region` trước.
 
-## 3. Ad Facebook ⏳
+## 3. Ad Facebook ✅
 
-_(chờ quy tắc)_
+```
+[AI] <tên tự do>
+```
 
-## 4. Ad creative Facebook ⏳
+| # | Quy tắc | Trạng thái |
+|---|---|---|
+| AD1 | Ad do agent tạo **bắt đầu bằng `[AI] `** (có một dấu cách sau `]`). Đây là dấu hiệu duy nhất cho biết phần do agent làm (N14). Agent không thêm / bỏ tiền tố này trên ad đang có. | ✅ |
+| AD2 | Phần sau tiền tố **tự do, không ràng buộc**. Agent gợi ý một tên theo dòng hook của bài viết (bỏ dấu, viết hoa chữ đầu mỗi từ, viết liền), người dùng sửa hoặc chốt trên bảng plan. Gợi ý không phải quy tắc. | ✅ |
+| AD3 | **Trùng tên ad cũ không sao**, không cần kiểm tra. Người dùng tự xử lý tay nếu cần. | ✅ |
+| AD4 | Ad tạo tay không có `[AI] `. Tên ad không dùng để ghép ngân sách hay báo cáo theo dòng. | ✅ |
 
-_(chờ quy tắc)_
+Ví dụ: bài có hook "😱 GIẢM GẦN 100K/LON 😱 / SỮA HEALTHY CARE GIẢM GIÁ CHẤN ĐỘNG CHỈ TỪ 459K/LON" →
+`[AI] GiamGan100K/LonSuaHealthyCareGiamGiaChanDongChiTu459K/Lon`.
+
+## 4. Ad creative Facebook ✅
+
+Tên creative **giống tên ad**, kể cả tiền tố `[AI] `. Không có quy tắc riêng.
 
 ## 5. Checklist cho Claude trước khi lập plan tạo / đổi tên campaign
 
-- [ ] Camp agent tạo: tên kết thúc bằng `|AI`, không có tiền tố, không có gì sau `AI` (N1, N2). Camp tạo tay (chỉ đề xuất tên): 10 thành phần, **không** `|AI` (N14).
+- [ ] Tên campaign đúng 10 thành phần, không tiền tố, không đuôi `|AI` (N1, N2, N14). Tag `[AI] ` chỉ đặt ở tên ad (mục 3).
 - [ ] `objective` thuộc 6 giá trị và khớp objective của campaign (bảng 1.2, N4).
 - [ ] `optimization` hợp lệ với cặp Facebook + `objective` (1.3) và khớp performance goal (`optimization_goal`) của ad set. `Reach` chỉ nhận `CPR` `CPM` `AdLift` `ThruPlay` `2sView`. `Engage` chỉ nhận `PPE` `ThruPlay` `2sView` `Event` `Remind` `Mess` `ProfileLike` `ProfileVisit` `Call` `LDP` `CPC` `CPA` (+ `Purchase` 🟡) (`CPC`/`CPA`/`Purchase` chỉ location Website, E4, CV4), và conversion location / engagement type của ad set phải đúng bảng 1.3.2. `Traffic` nhận `LDP` `CPC` `CPR` `CPM` `ProfileVisit` `Call`; `CPC`/`CPR`/`CPM` chỉ với location Website (T1). `Lead` nhận `Lead` (Instant forms, hỏi goal L1) `CPA` `Call` `Mess` (+ `Purchase` 🟡); lead trên website là `CPA` (L2).
 - [ ] Có dòng ngân sách `platform = Facebook` khớp đủ các thành phần (N7), trong tab của **tháng bắt đầu chạy** (Y5). Không có thì dừng và báo.
-- [ ] Đúng số thành phần (11 nếu agent tạo, 10 nếu tạo tay), ngăn bằng `|`, không dấu cách, không thành phần rỗng (N1, N6).
-- [ ] Không thành phần dữ liệu nào bắt đầu bằng `AI` (N3).
+- [ ] Đúng 10 thành phần, ngăn bằng `|`, không dấu cách, không thành phần rỗng (N1, N6).
 - [ ] `budget_group` đúng nguồn tiền (A.1). Nếu là `FES` thì `month` phải từ `Aug` đến `Nov`. Không rõ nguồn thì hỏi.
 - [ ] `region` là `NAT`, `NOR` hoặc `SOU` (A.2). Nếu `STORE` + `NAT` thì dừng và hỏi lại. Nếu gặp địa bàn hay vùng mới thì dừng, đề xuất và hỏi.
 - [ ] `category_level_1` thuộc 8 giá trị (A.3) và chép nguyên từ dòng ngân sách. Không tự sửa ngành, bất thường thì chỉ ghi chú.
@@ -654,20 +660,26 @@ _(chờ quy tắc)_
 
 ## 7. Ảnh hưởng tới code (chưa làm)
 
-Guard và lệnh `panic` hiện vẫn nhận diện camp AI bằng **tiền tố** `META_NAME_PREFIX` (`[AI]`). Để dùng đuôi `|AI`
-cần sửa `src/guard/rules.js`, `src/panic.js`, template, test và `.env` (`META_NAME_PREFIX`). Claude không được tự sửa
-các file này. Cho tới khi sửa xong, guard sẽ **chặn** mọi tên theo quy ước mới.
+Tag AI chuyển xuống tên ad (2026-12-22). Code hiện tại lệch quy ước ở hai chỗ:
+
+- **Guard** (`src/guard/rules.js`, `checkName`) bắt **mọi** đối tượng tạo mới (campaign, ad set, ad) có tên bắt đầu bằng
+  `META_NAME_PREFIX` (`[AI]`). Cần sửa để chỉ bắt tiền tố ở **ad** (và creative); tên campaign / ad set theo quy ước 10 và 9 thành phần.
+  Cho tới khi sửa, guard sẽ **chặn** tên campaign / ad set đúng quy ước.
+- **`panic`** (`src/panic.js`) tạm dừng **campaign** có tên bắt đầu bằng `[AI]`. Theo quy ước mới phải tạm dừng **ad** có tiền tố `[AI]`
+  (không tắt camp người tạo đang chứa ad đó). Trước khi sửa, `panic` sẽ không tìm thấy gì để dừng.
+
+Giá trị `META_NAME_PREFIX` mặc định `[AI]` vẫn dùng được. Claude không được tự sửa `src/`, template, test hay `.env`.
 
 Guard hiện **chưa giới hạn objective** khi tạo ([campaign.md](campaign.md) C7–C8). Cần thêm vào `src/guard/rules.js`:
 chỉ cho tạo campaign `OUTCOME_AWARENESS` / `OUTCOME_ENGAGEMENT`; từ chối `OUTCOME_LEADS`, `OUTCOME_TRAFFIC`, `OUTCOME_SALES`,
 `OUTCOME_APP_PROMOTION`; với `OUTCOME_ENGAGEMENT` chỉ cho `optimization_goal` của 8 mã dùng bài có sẵn; adcreative chỉ nhận
 `object_story_id`. Bật/tắt và đổi ngân sách giữ nguyên cho mọi camp (C9).
 
-Đuôi `|AI` chỉ có ở camp agent tạo (N14). Guard và `panic` sau khi chuyển sang đuôi `|AI` sẽ chỉ chạm camp agent tạo.
+Sau khi sửa, `panic` chỉ chạm ad agent tạo, không chạm phần người dựng.
 
 **Lệnh kiểm tra sau khi tạo tay (chưa có):** thêm một lệnh CLI chỉ đọc, ví dụ `node cli.js audit`, rà các camp (gồm camp tạo tay)
 và báo: tên sai quy ước; không khớp dòng ngân sách nào; `optimization` trong tên lệch `optimization_goal` / sự kiện thật của ad set
-(ví dụ tên `Purchase` mà ad set tối ưu sự kiện khác); camp tạo tay mà có `|AI` hoặc ngược lại. Chỉ đọc, không sửa gì.
+(ví dụ tên `Purchase` mà ad set tối ưu sự kiện khác); campaign hoặc ad set có tag AI; ad agent tạo (thấy trong log) mà thiếu tiền tố `[AI] `. Chỉ đọc, không sửa gì.
 Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 
 ## Lịch sử thay đổi
@@ -725,3 +737,7 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS10, AS11: `Announcement` → `content` luôn `Other`, `type` là `HotDeal` / `Gift` / `Minigame`; bài nhiều nhóm sản phẩm không gộp được thì là `HotDeal` | Chốt phần tên ad set cho bài ngoài sản phẩm |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS12, AS13: `Acquisition` → `content` luôn `Other`, `type` là `Participants` (chính) hoặc `Employee` (tuyển dụng, agent không xử lý) | Chốt phần tên ad set cho bài thu lead |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS10: ghi tỷ lệ, `Catalog` phổ biến nhất toàn cục; trong `Announcement`, `HotDeal` khoảng 90% | Người dùng làm rõ con số 90% |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS3: `location` theo phạm vi tỉnh thật. 1 tỉnh ghi mã tỉnh, nhiều tỉnh cùng miền ghi `MB` / `MN`, Bắc và Nam đan xen ghi `VN`. Plan liệt kê tỉnh thật khi tên rộng hơn targeting | Với camp Category, ad set vài tỉnh lẻ gần như không xảy ra |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS3: mã vùng của `location` đổi `VN` / `MB` / `MN` → `NAT` / `NOR` / `SOU`, dùng chung với `region` của campaign; mọi mã `location` 3 ký tự. Chạy quốc tế thì dùng tài khoản khác | Đồng bộ với mã tỉnh 3 ký tự |
+| 2026-12-22 | Người dùng xác nhận | AS3: ad set chạy vài tỉnh cùng miền dùng chung mã miền `NOR` / `SOU` | Xác nhận đề xuất của Claude |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ đuôi `|AI` ở tên campaign (mọi camp 10 thành phần); tag AI chuyển xuống tên ad dạng tiền tố `[AI] `; bỏ N3; sửa 1.1, N1, N2, N9, N14, N15, ví dụ, 1.7, checklist, mục 7. Chốt mục 3 (AD1–AD4: phần sau tiền tố tự do, trùng tên không sao) và mục 4 (creative giống tên ad) | Agent chủ yếu thêm ad set / ad vào camp người tạo, chỉ tag ở ad mới phân biệt được; tên ad khó ràng buộc bằng rule và ít ảnh hưởng hơn tên camp / ad set |

@@ -15,7 +15,7 @@ Nguyên tắc: điều gì viết được thành điều kiện cụ thể (reg
 
 > ⚠️ **Trạng thái hiện tại:** `policy.json` mới là bản nháp, **code chưa đọc và chưa thực thi**
 > (`"_status": "draft"`). Cho tới khi phần kiểm tra được cài vào `src/guard/`, mọi quy tắc ở đây chỉ dựa vào Claude
-> tự tuân thủ và người duyệt đọc kỹ bảng plan. Guard hiện tại chỉ bắt buộc tên **bắt đầu** bằng `[AI]`, trái với quy ước mới (đuôi `|AI`).
+> tự tuân thủ và người duyệt đọc kỹ bảng plan. Guard hiện tại bắt **mọi** đối tượng tạo mới có tên bắt đầu bằng `[AI]`, trong khi quy ước mới chỉ đặt `[AI] ` ở tên ad.
 
 ## Lộ trình chốt quy tắc
 
@@ -57,11 +57,11 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 **Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được); thời hạn của bài `PRM`;
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
 
-## Đánh dấu camp do công cụ tạo
+## Đánh dấu phần do công cụ tạo
 
-Tên campaign do công cụ tạo **kết thúc bằng `|AI`**, không dùng tiền tố `[AI]`, vì dấu `[` `]` sai quy tắc ký tự
-của bộ lọc camp. Lưu ý: guard và lệnh `panic` trong code **vẫn đang dùng tiền tố** `META_NAME_PREFIX`. Cần sửa code
-mới chạy được theo quy ước mới (xem `naming-convention.md` mục 7).
+Chỉ **tên ad** do công cụ tạo mới gắn tag: tiền tố `[AI] ` (naming mục 3). Tên campaign và ad set **không** gắn tag AI, vì agent
+chủ yếu thêm ad set / ad vào camp người tạo sẵn. Lưu ý: guard bắt tiền tố `META_NAME_PREFIX` ở mọi đối tượng tạo mới và `panic` tắt
+theo campaign. Cần sửa code mới chạy được theo quy ước mới (xem `naming-convention.md` mục 7).
 
 ## Mục lục
 
