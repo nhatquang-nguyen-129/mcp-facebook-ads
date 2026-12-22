@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 41,
+  "version": 42,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -386,19 +386,22 @@
                   "group": "31111",
                   "level2": "Bỉm, tã cho bé",
                   "en": "Insert",
-                  "vi": "Miếng lót"
+                  "vi": "Miếng lót",
+                  "ad_code": "INS"
                 },
                 "PDP": {
                   "group": "31112",
                   "level2": "Bỉm, tã cho bé",
                   "en": "Pant Diaper",
-                  "vi": "Tã quần"
+                  "vi": "Tã quần",
+                  "ad_code": "DPR"
                 },
                 "TDP": {
                   "group": "31113",
                   "level2": "Bỉm, tã cho bé",
                   "en": "Tape Diaper",
-                  "vi": "Tã dán"
+                  "vi": "Tã dán",
+                  "ad_code": "DPR"
                 }
               },
               "Fashion": {
@@ -406,247 +409,288 @@
                   "group": "61111",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Top Long Spring Summer",
-                  "vi": "Áo thời trang dài tay Xuân - Hè BT"
+                  "vi": "Áo thời trang dài tay Xuân - Hè BT",
+                  "ad_code": "APR"
                 },
                 "MTW": {
                   "group": "61112",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Top Long Autumn Winter",
-                  "vi": "Áo thời trang dài tay Thu - Đông BT"
+                  "vi": "Áo thời trang dài tay Thu - Đông BT",
+                  "ad_code": "APR"
                 },
                 "MTH": {
                   "group": "61113",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Top Short Sleeve",
-                  "vi": "Áo thời trang cộc tay BT"
+                  "vi": "Áo thời trang cộc tay BT",
+                  "ad_code": "APR"
                 },
                 "MTN": {
                   "group": "61114",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Top Sleeveless",
-                  "vi": "Áo thời trang 3 lỗ BT"
+                  "vi": "Áo thời trang 3 lỗ BT",
+                  "ad_code": "APR"
                 },
                 "MPS": {
                   "group": "61115",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Pants Long Spring Summer",
-                  "vi": "Quần thời trang dài Xuân - Hè BT"
+                  "vi": "Quần thời trang dài Xuân - Hè BT",
+                  "ad_code": "APR"
                 },
                 "MPW": {
                   "group": "61116",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Pants Long Autumn Winter",
-                  "vi": "Quần thời trang dài Thu - Đông BT"
+                  "vi": "Quần thời trang dài Thu - Đông BT",
+                  "ad_code": "APR"
                 },
                 "MPH": {
                   "group": "61117",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Pants Short",
-                  "vi": "Quần thời trang cộc BT"
+                  "vi": "Quần thời trang cộc BT",
+                  "ad_code": "APR"
                 },
                 "MSS": {
                   "group": "61118",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Set Long Spring Summer",
-                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BT"
+                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BT",
+                  "ad_code": "APR"
                 },
                 "MSW": {
                   "group": "61119",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Set Long Autumn Winter",
-                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BT"
+                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BT",
+                  "ad_code": "APR"
                 },
                 "MSH": {
                   "group": "61120",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Set Short Sleeve",
-                  "vi": "Bộ quần áo thời trang cộc tay BT"
+                  "vi": "Bộ quần áo thời trang cộc tay BT",
+                  "ad_code": "APR"
                 },
                 "MSN": {
                   "group": "61121",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Set Sleeveless",
-                  "vi": "Bộ quần áo thời trang 3 lỗ BT"
+                  "vi": "Bộ quần áo thời trang 3 lỗ BT",
+                  "ad_code": "APR"
                 },
                 "MOV": {
                   "group": "61122",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Overalls",
-                  "vi": "Quần yếm thời trang BT"
+                  "vi": "Quần yếm thời trang BT",
+                  "ad_code": "APR"
                 },
                 "MJK": {
                   "group": "61123",
                   "level2": "Thời trang bé trai",
                   "en": "Boy Outerwear",
-                  "vi": "Áo khoác, áo phao, gile, len thời trang BT"
+                  "vi": "Áo khoác, áo phao, gile, len thời trang BT",
+                  "ad_code": "APR"
                 },
                 "FTS": {
                   "group": "61211",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Top Long Spring Summer",
-                  "vi": "Áo thời trang dài tay Xuân - Hè BG"
+                  "vi": "Áo thời trang dài tay Xuân - Hè BG",
+                  "ad_code": "APR"
                 },
                 "FTW": {
                   "group": "61212",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Top Long Autumn Winter",
-                  "vi": "Áo thời trang dài tay Thu - Đông BG"
+                  "vi": "Áo thời trang dài tay Thu - Đông BG",
+                  "ad_code": "APR"
                 },
                 "FTH": {
                   "group": "61213",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Top Short Sleeve",
-                  "vi": "Áo thời trang cộc tay BG"
+                  "vi": "Áo thời trang cộc tay BG",
+                  "ad_code": "APR"
                 },
                 "FTN": {
                   "group": "61214",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Top Sleeveless",
-                  "vi": "Áo thời trang 3 lỗ BG"
+                  "vi": "Áo thời trang 3 lỗ BG",
+                  "ad_code": "APR"
                 },
                 "FPS": {
                   "group": "61215",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Pants Long Spring Summer",
-                  "vi": "Quần thời trang dài Xuân - Hè BG"
+                  "vi": "Quần thời trang dài Xuân - Hè BG",
+                  "ad_code": "APR"
                 },
                 "FPW": {
                   "group": "61216",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Pants Long Autumn Winter",
-                  "vi": "Quần thời trang dài Thu - Đông BG"
+                  "vi": "Quần thời trang dài Thu - Đông BG",
+                  "ad_code": "APR"
                 },
                 "FPH": {
                   "group": "61217",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Pants Short",
-                  "vi": "Quần thời trang cộc BG"
+                  "vi": "Quần thời trang cộc BG",
+                  "ad_code": "APR"
                 },
                 "FSS": {
                   "group": "61218",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Set Long Spring Summer",
-                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BG"
+                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BG",
+                  "ad_code": "APR"
                 },
                 "FSW": {
                   "group": "61219",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Set Long Autumn Winter",
-                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BG"
+                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BG",
+                  "ad_code": "APR"
                 },
                 "FSH": {
                   "group": "61220",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Set Short Sleeve",
-                  "vi": "Bộ quần áo thời trang cộc tay BG"
+                  "vi": "Bộ quần áo thời trang cộc tay BG",
+                  "ad_code": "APR"
                 },
                 "FSN": {
                   "group": "61221",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Set Sleeveless",
-                  "vi": "Bộ quần áo thời trang 3 lỗ BG"
+                  "vi": "Bộ quần áo thời trang 3 lỗ BG",
+                  "ad_code": "APR"
                 },
                 "FDS": {
                   "group": "61222",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Dress Long Spring Summer",
-                  "vi": "Váy, đầm thời trang dài Xuân - Hè BG"
+                  "vi": "Váy, đầm thời trang dài Xuân - Hè BG",
+                  "ad_code": "APR"
                 },
                 "FDW": {
                   "group": "61223",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Dress Long Autumn Winter",
-                  "vi": "Váy, đầm thời trang dài Thu - Đông BG"
+                  "vi": "Váy, đầm thời trang dài Thu - Đông BG",
+                  "ad_code": "APR"
                 },
                 "FDH": {
                   "group": "61224",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Dress Short",
-                  "vi": "Váy, đầm thời trang cộc BG"
+                  "vi": "Váy, đầm thời trang cộc BG",
+                  "ad_code": "APR"
                 },
                 "FOV": {
                   "group": "61225",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Overalls",
-                  "vi": "Quần, đầm yếm thời trang BG"
+                  "vi": "Quần, đầm yếm thời trang BG",
+                  "ad_code": "APR"
                 },
                 "FJK": {
                   "group": "61226",
                   "level2": "Thời trang bé gái",
                   "en": "Girl Outerwear",
-                  "vi": "Áo khoác, áo phao, gile, len thời trang BG"
+                  "vi": "Áo khoác, áo phao, gile, len thời trang BG",
+                  "ad_code": "APR"
                 },
                 "MZS": {
                   "group": "61311",
                   "level2": "Giày, dép",
                   "en": "Boy Shoes Spring Summer",
-                  "vi": "Giày xuân hè bé trai"
+                  "vi": "Giày xuân hè bé trai",
+                  "ad_code": "FWR"
                 },
                 "FZS": {
                   "group": "61312",
                   "level2": "Giày, dép",
                   "en": "Girl Shoes Spring Summer",
-                  "vi": "Giày xuân hè bé gái"
+                  "vi": "Giày xuân hè bé gái",
+                  "ad_code": "FWR"
                 },
                 "MZW": {
                   "group": "61313",
                   "level2": "Giày, dép",
                   "en": "Boy Shoes Autumn Winter",
-                  "vi": "Giày thu đông bé trai"
+                  "vi": "Giày thu đông bé trai",
+                  "ad_code": "FWR"
                 },
                 "FZW": {
                   "group": "61314",
                   "level2": "Giày, dép",
                   "en": "Girl Shoes Autumn Winter",
-                  "vi": "Giày thu đông bé gái"
+                  "vi": "Giày thu đông bé gái",
+                  "ad_code": "FWR"
                 },
                 "MLS": {
                   "group": "61315",
                   "level2": "Giày, dép",
                   "en": "Boy Sandals Spring Summer",
-                  "vi": "Dép, sandal xuân hè bé trai"
+                  "vi": "Dép, sandal xuân hè bé trai",
+                  "ad_code": "FWR"
                 },
                 "FLS": {
                   "group": "61316",
                   "level2": "Giày, dép",
                   "en": "Girl Sandals Spring Summer",
-                  "vi": "Dép, sandal xuân hè bé gái"
+                  "vi": "Dép, sandal xuân hè bé gái",
+                  "ad_code": "FWR"
                 },
                 "MHT": {
                   "group": "61411",
                   "level2": "Phụ kiện thời trang",
                   "en": "Boy Hat",
-                  "vi": "Nón, mũ bé trai"
+                  "vi": "Nón, mũ bé trai",
+                  "ad_code": "HAT"
                 },
                 "FHT": {
                   "group": "61412",
                   "level2": "Phụ kiện thời trang",
                   "en": "Girl Hat",
-                  "vi": "Nón, mũ bé gái"
+                  "vi": "Nón, mũ bé gái",
+                  "ad_code": "HAT"
                 },
                 "SGL": {
                   "group": "61413",
                   "level2": "Phụ kiện thời trang",
                   "en": "Sunglasses",
-                  "vi": "Kính thời trang"
+                  "vi": "Kính thời trang",
+                  "ad_code": "ACS"
                 },
                 "WAC": {
                   "group": "61414",
                   "level2": "Phụ kiện thời trang",
                   "en": "Winter Accessories",
-                  "vi": "Khăn, tất, găng tay, mũ len"
+                  "vi": "Khăn, tất, găng tay, mũ len",
+                  "ad_code": "ACS"
                 },
                 "HAC": {
                   "group": "61415",
                   "level2": "Phụ kiện thời trang",
                   "en": "Hair Accessories",
-                  "vi": "Băng đô, nơ, kẹp, vòng"
+                  "vi": "Băng đô, nơ, kẹp, vòng",
+                  "ad_code": "ACS"
                 },
                 "BPK": {
                   "group": "61416",
                   "level2": "Phụ kiện thời trang",
                   "en": "Backpack",
-                  "vi": "Balo, túi xách cho bé"
+                  "vi": "Balo, túi xách cho bé",
+                  "ad_code": "BPK"
                 }
               },
               "Gear": {
@@ -654,109 +698,127 @@
                   "group": "51111",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Training Cup",
-                  "vi": "Bình, ly uống nước"
+                  "vi": "Bình, ly uống nước",
+                  "ad_code": "TCP"
                 },
                 "HCH": {
                   "group": "51112",
                   "level2": "Đồ dùng bé ăn",
                   "en": "High Chair",
-                  "vi": "Ghế ăn"
+                  "vi": "Ghế ăn",
+                  "ad_code": "FED"
                 },
                 "FDB": {
                   "group": "51113",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Feeding Bottle",
-                  "vi": "Bình tập ăn"
+                  "vi": "Bình tập ăn",
+                  "ad_code": "FED"
                 },
                 "BIB": {
                   "group": "51114",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Bib",
-                  "vi": "Yếm ăn"
+                  "vi": "Yếm ăn",
+                  "ad_code": "FED"
                 },
                 "FPT": {
                   "group": "51115",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Food Prep Tool",
-                  "vi": "Dụng cụ chế biến thức ăn"
+                  "vi": "Dụng cụ chế biến thức ăn",
+                  "ad_code": "FED"
                 },
                 "TBW": {
                   "group": "51116",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Tableware",
-                  "vi": "Tô, dĩa, chén, muỗng, đũa"
+                  "vi": "Tô, dĩa, chén, muỗng, đũa",
+                  "ad_code": "FED"
                 },
                 "FPR": {
                   "group": "51117",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Food Processor",
-                  "vi": "Đồ dùng xay, nấu thức ăn"
+                  "vi": "Đồ dùng xay, nấu thức ăn",
+                  "ad_code": "FED"
                 },
                 "FST": {
                   "group": "51118",
                   "level2": "Đồ dùng bé ăn",
                   "en": "Food Storage",
-                  "vi": "Chia, trữ thức ăn"
+                  "vi": "Chia, trữ thức ăn",
+                  "ad_code": "FED"
                 },
                 "SFL": {
                   "group": "51211",
                   "level2": "Sức khỏe, an toàn",
                   "en": "Safety Lock",
-                  "vi": "Bịt góc, khóa an toàn"
+                  "vi": "Bịt góc, khóa an toàn",
+                  "ad_code": "SFL"
                 },
                 "HRG": {
                   "group": "51212",
                   "level2": "Sức khỏe, an toàn",
                   "en": "Helmet and Raingear",
-                  "vi": "Nón, mũ bảo hiểm, áo mưa, ô"
+                  "vi": "Nón, mũ bảo hiểm, áo mưa, ô",
+                  "ad_code": "HRG"
                 },
                 "SFG": {
                   "group": "51213",
                   "level2": "Sức khỏe, an toàn",
                   "en": "Safety Gate",
-                  "vi": "Chặn cửa, giường, cầu thang"
+                  "vi": "Chặn cửa, giường, cầu thang",
+                  "ad_code": "SFG"
                 },
                 "HYG": {
                   "group": "51214",
                   "level2": "Sức khỏe, an toàn",
                   "en": "Hygiene",
-                  "vi": "Khẩu trang, nước rửa tay"
+                  "vi": "Khẩu trang, nước rửa tay",
+                  "ad_code": "HYG"
                 },
                 "BMN": {
                   "group": "51215",
                   "level2": "Sức khỏe, an toàn",
                   "en": "Baby Monitor",
-                  "vi": "Thiết bị theo dõi, chăm sóc bé"
+                  "vi": "Thiết bị theo dõi, chăm sóc bé",
+                  "ad_code": "BMN"
                 },
                 "PTY": {
                   "group": "51311",
                   "level2": "Đồ dùng vệ sinh",
                   "en": "Potty",
-                  "vi": "Bô, giấy vệ sinh"
+                  "vi": "Bô, giấy vệ sinh",
+                  "ad_code": "PTY"
                 },
                 "ORC": {
                   "group": "51312",
                   "level2": "Đồ dùng vệ sinh",
                   "en": "Oral Care",
-                  "vi": "Chăm sóc răng miệng cho bé"
+                  "vi": "Chăm sóc răng miệng cho bé",
+                  "ad_code": "ORC"
                 },
                 "WLK": {
                   "group": "51411",
                   "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
                   "en": "Baby Walker",
-                  "vi": "Xe tập đi"
+                  "vi": "Xe tập đi",
+                  "ad_code": "WLK"
                 },
                 "BST": {
                   "group": "51412",
                   "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
                   "en": "Baby Seat",
-                  "vi": "Ghế ngồi ô tô"
+                  "vi": "Ghế ngồi ô tô",
+                  "ad_code": "BST"
                 },
                 "MBS": {
                   "group": "51413",
                   "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
                   "en": "Motorbike Seat",
-                  "vi": "Ghế, đai xe máy"
+                  "vi": "Ghế, đai xe máy",
+                  "ad_code": "MBS"
                 }
               },
               "Infant": {
@@ -764,499 +826,582 @@
                   "group": "41111",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Top Long Sleeve Spring Summer",
-                  "vi": "Áo sơ sinh dài tay Xuân - Hè"
+                  "vi": "Áo sơ sinh dài tay Xuân - Hè",
+                  "ad_code": "NWB"
                 },
                 "NTW": {
                   "group": "41112",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Top Long Sleeve Autumn Winter",
-                  "vi": "Áo sơ sinh dài tay Thu - Đông"
+                  "vi": "Áo sơ sinh dài tay Thu - Đông",
+                  "ad_code": "NWB"
                 },
                 "NTN": {
                   "group": "41113",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Top Sleeveless",
-                  "vi": "Áo sơ sinh 3 lỗ"
+                  "vi": "Áo sơ sinh 3 lỗ",
+                  "ad_code": "NWB"
                 },
                 "NTH": {
                   "group": "41114",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Top Short Sleeve",
-                  "vi": "Áo sơ sinh cộc tay"
+                  "vi": "Áo sơ sinh cộc tay",
+                  "ad_code": "NWB"
                 },
                 "NPS": {
                   "group": "41115",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Pants Long Spring Summer",
-                  "vi": "Quần sơ sinh dài Xuân - Hè"
+                  "vi": "Quần sơ sinh dài Xuân - Hè",
+                  "ad_code": "NWB"
                 },
                 "NPW": {
                   "group": "41116",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Pants Long Autumn Winter",
-                  "vi": "Quần sơ sinh dài Thu - Đông"
+                  "vi": "Quần sơ sinh dài Thu - Đông",
+                  "ad_code": "NWB"
                 },
                 "NPH": {
                   "group": "41117",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Pants Short",
-                  "vi": "Quần sơ sinh cộc"
+                  "vi": "Quần sơ sinh cộc",
+                  "ad_code": "NWB"
                 },
                 "NSN": {
                   "group": "41118",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Set Sleeveless",
-                  "vi": "Bộ quần áo sơ sinh 3 lỗ"
+                  "vi": "Bộ quần áo sơ sinh 3 lỗ",
+                  "ad_code": "NWB"
                 },
                 "NSS": {
                   "group": "41119",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Set Long Sleeve Spring Summer",
-                  "vi": "Bộ quần áo sơ sinh dài tay Xuân - Hè"
+                  "vi": "Bộ quần áo sơ sinh dài tay Xuân - Hè",
+                  "ad_code": "NWB"
                 },
                 "NSW": {
                   "group": "41120",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Set Long Sleeve Autumn Winter",
-                  "vi": "Bộ quần áo sơ sinh dài tay Thu - Đông"
+                  "vi": "Bộ quần áo sơ sinh dài tay Thu - Đông",
+                  "ad_code": "NWB"
                 },
                 "NSH": {
                   "group": "41121",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Set Short Sleeve",
-                  "vi": "Bộ quần áo sơ sinh cộc tay"
+                  "vi": "Bộ quần áo sơ sinh cộc tay",
+                  "ad_code": "NWB"
                 },
                 "NBS": {
                   "group": "41122",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Bodysuit Long Spring Summer",
-                  "vi": "Body sơ sinh dài Xuân - Hè"
+                  "vi": "Body sơ sinh dài Xuân - Hè",
+                  "ad_code": "NWB"
                 },
                 "NBW": {
                   "group": "41123",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Bodysuit Long Autumn Winter",
-                  "vi": "Body sơ sinh dài Thu - Đông"
+                  "vi": "Body sơ sinh dài Thu - Đông",
+                  "ad_code": "NWB"
                 },
                 "NBH": {
                   "group": "41124",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Bodysuit Short",
-                  "vi": "Body sơ sinh cộc"
+                  "vi": "Body sơ sinh cộc",
+                  "ad_code": "NWB"
                 },
                 "NGS": {
                   "group": "41125",
                   "level2": "Quần áo sơ sinh - basic",
                   "en": "Newborn Gift Set",
-                  "vi": "Set quà tặng sơ sinh, combo đồ đi sinh"
+                  "vi": "Set quà tặng sơ sinh, combo đồ đi sinh",
+                  "ad_code": "NGS"
                 },
                 "BTS": {
                   "group": "41211",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Top Long Spring Summer",
-                  "vi": "Áo sơ sinh tt dài tay Xuân - Hè BT"
+                  "vi": "Áo sơ sinh tt dài tay Xuân - Hè BT",
+                  "ad_code": "NWB"
                 },
                 "BTW": {
                   "group": "41212",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Top Long Autumn Winter",
-                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BT"
+                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BT",
+                  "ad_code": "NWB"
                 },
                 "BPS": {
                   "group": "41215",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Pants Long Spring Summer",
-                  "vi": "Quần sơ sinh tt dài Xuân - Hè BT"
+                  "vi": "Quần sơ sinh tt dài Xuân - Hè BT",
+                  "ad_code": "NWB"
                 },
                 "BPH": {
                   "group": "41217",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Pants Short",
-                  "vi": "Quần sơ sinh tt cộc BT"
+                  "vi": "Quần sơ sinh tt cộc BT",
+                  "ad_code": "NWB"
                 },
                 "BSS": {
                   "group": "41218",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Set Long Spring Summer",
-                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BT"
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BT",
+                  "ad_code": "NWB"
                 },
                 "BSW": {
                   "group": "41219",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Set Long Autumn Winter",
-                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BT"
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BT",
+                  "ad_code": "NWB"
                 },
                 "BSH": {
                   "group": "41220",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Set Short Sleeve",
-                  "vi": "Bộ quần áo sơ sinh tt cộc tay BT"
+                  "vi": "Bộ quần áo sơ sinh tt cộc tay BT",
+                  "ad_code": "NWB"
                 },
                 "BSN": {
                   "group": "41221",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Set Sleeveless",
-                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BT"
+                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BT",
+                  "ad_code": "NWB"
                 },
                 "BBS": {
                   "group": "41222",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Bodysuit Long Spring Summer",
-                  "vi": "Body sơ sinh tt dài Xuân - Hè BT"
+                  "vi": "Body sơ sinh tt dài Xuân - Hè BT",
+                  "ad_code": "NWB"
                 },
                 "BBW": {
                   "group": "41223",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Bodysuit Long Autumn Winter",
-                  "vi": "Body sơ sinh tt dài Thu - Đông BT"
+                  "vi": "Body sơ sinh tt dài Thu - Đông BT",
+                  "ad_code": "NWB"
                 },
                 "BBH": {
                   "group": "41224",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Bodysuit Short",
-                  "vi": "Body sơ sinh tt cộc BT"
+                  "vi": "Body sơ sinh tt cộc BT",
+                  "ad_code": "NWB"
                 },
                 "BOV": {
                   "group": "41225",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Overalls",
-                  "vi": "Quần yếm sơ sinh tt BT"
+                  "vi": "Quần yếm sơ sinh tt BT",
+                  "ad_code": "NWB"
                 },
                 "BJK": {
                   "group": "41226",
                   "level2": "Quần áo sơ sinh - thời trang bé trai",
                   "en": "Boy Newborn Outerwear",
-                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BT"
+                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BT",
+                  "ad_code": "NWB"
                 },
                 "GTW": {
                   "group": "41312",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Top Long Autumn Winter",
-                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BG"
+                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BG",
+                  "ad_code": "NWB"
                 },
                 "GTH": {
                   "group": "41313",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Top Short Sleeve",
-                  "vi": "Áo sơ sinh tt cộc tay BG"
+                  "vi": "Áo sơ sinh tt cộc tay BG",
+                  "ad_code": "NWB"
                 },
                 "GPH": {
                   "group": "41317",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Pants and Dress Short",
-                  "vi": "Quần, đầm sơ sinh tt cộc BG"
+                  "vi": "Quần, đầm sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
                 },
                 "GSS": {
                   "group": "41318",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Set Long Spring Summer",
-                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BG"
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BG",
+                  "ad_code": "NWB"
                 },
                 "GSW": {
                   "group": "41319",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Set Long Autumn Winter",
-                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BG"
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BG",
+                  "ad_code": "NWB"
                 },
                 "GSH": {
                   "group": "41320",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Set Short Sleeve",
-                  "vi": "Bộ quần áo sơ sinh tt cộc tay BG"
+                  "vi": "Bộ quần áo sơ sinh tt cộc tay BG",
+                  "ad_code": "NWB"
                 },
                 "GSN": {
                   "group": "41321",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Set Sleeveless",
-                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BG"
+                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BG",
+                  "ad_code": "NWB"
                 },
                 "GBS": {
                   "group": "41322",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Bodysuit Long Spring Summer",
-                  "vi": "Body sơ sinh tt dài Xuân - Hè BG"
+                  "vi": "Body sơ sinh tt dài Xuân - Hè BG",
+                  "ad_code": "NWB"
                 },
                 "GBW": {
                   "group": "41323",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Bodysuit Long Autumn Winter",
-                  "vi": "Body sơ sinh tt dài Thu - Đông BG"
+                  "vi": "Body sơ sinh tt dài Thu - Đông BG",
+                  "ad_code": "NWB"
                 },
                 "GBH": {
                   "group": "41324",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Bodysuit Short",
-                  "vi": "Body sơ sinh tt cộc BG"
+                  "vi": "Body sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
                 },
                 "GDS": {
                   "group": "41325",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Dress Long Spring Summer",
-                  "vi": "Váy, đầm sơ sinh tt dài Xuân - Hè BG"
+                  "vi": "Váy, đầm sơ sinh tt dài Xuân - Hè BG",
+                  "ad_code": "NWB"
                 },
                 "GDH": {
                   "group": "41327",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Dress Short",
-                  "vi": "Váy, đầm sơ sinh tt cộc BG"
+                  "vi": "Váy, đầm sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
                 },
                 "GOV": {
                   "group": "41328",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Overalls",
-                  "vi": "Quần, đầm yếm sơ sinh tt BG"
+                  "vi": "Quần, đầm yếm sơ sinh tt BG",
+                  "ad_code": "NWB"
                 },
                 "GJK": {
                   "group": "41329",
                   "level2": "Quần áo sơ sinh - thời trang bé gái",
                   "en": "Girl Newborn Outerwear",
-                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BG"
+                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BG",
+                  "ad_code": "NWB"
                 },
                 "TWL": {
                   "group": "41411",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Baby Towel",
-                  "vi": "Khăn tắm, khăn sữa, khăn mặt"
+                  "vi": "Khăn tắm, khăn sữa, khăn mặt",
+                  "ad_code": "TWL"
                 },
                 "NAC": {
                   "group": "41412",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Newborn Accessories",
-                  "vi": "Bao tay, bao chân, mũ, yếm, tã"
+                  "vi": "Bao tay, bao chân, mũ, yếm, tã",
+                  "ad_code": "NAC"
                 },
                 "PWS": {
                   "group": "41413",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Prewalker Shoes",
-                  "vi": "Giầy tập đi"
+                  "vi": "Giầy tập đi",
+                  "ad_code": "FWR"
                 },
                 "PSD": {
                   "group": "41414",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Prewalker Sandals",
-                  "vi": "Sandal, dép tập đi"
+                  "vi": "Sandal, dép tập đi",
+                  "ad_code": "FWR"
                 },
                 "SCK": {
                   "group": "41415",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Newborn Socks",
-                  "vi": "Tất sơ sinh"
+                  "vi": "Tất sơ sinh",
+                  "ad_code": "SCK"
                 },
                 "SWD": {
                   "group": "41416",
                   "level2": "Phụ kiện sơ sinh",
                   "en": "Swaddle",
-                  "vi": "Khăn quấn, khăn ủ, chăn ủ"
+                  "vi": "Khăn quấn, khăn ủ, chăn ủ",
+                  "ad_code": "SWD"
                 },
                 "BTL": {
                   "group": "41511",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Bottle",
-                  "vi": "Bình sữa"
+                  "vi": "Bình sữa",
+                  "ad_code": "BTL"
                 },
                 "NIP": {
                   "group": "41512",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Nipple",
-                  "vi": "Núm ty, phụ kiện"
+                  "vi": "Núm ty, phụ kiện",
+                  "ad_code": "NIP"
                 },
                 "PCF": {
                   "group": "41513",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Pacifier",
-                  "vi": "Ty ngậm"
+                  "vi": "Ty ngậm",
+                  "ad_code": "PCF"
                 },
                 "BGR": {
                   "group": "41514",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Bath Gear",
-                  "vi": "Thau, ghế, nón tắm, đồ dùng tắm"
+                  "vi": "Thau, ghế, nón tắm, đồ dùng tắm",
+                  "ad_code": "BGR"
                 },
                 "FMD": {
                   "group": "41515",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Formula Dispenser",
-                  "vi": "Chia sữa bột"
+                  "vi": "Chia sữa bột",
+                  "ad_code": "FMD"
                 },
                 "BBR": {
                   "group": "41516",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Bottle Brush and Rack",
-                  "vi": "Cọ, giá úp bình sữa"
+                  "vi": "Cọ, giá úp bình sữa",
+                  "ad_code": "BBR"
                 },
                 "STH": {
                   "group": "41517",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Storage and Hangers",
-                  "vi": "Tủ, giỏ, móc phơi"
+                  "vi": "Tủ, giỏ, móc phơi",
+                  "ad_code": "STH"
                 },
                 "WRM": {
                   "group": "41518",
                   "level2": "Đồ dùng sơ sinh",
                   "en": "Warmer and Sterilizer",
-                  "vi": "Máy đun nước, hâm sữa, tiệt trùng"
+                  "vi": "Máy đun nước, hâm sữa, tiệt trùng",
+                  "ad_code": "WRM"
                 },
                 "WIP": {
                   "group": "41611",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Wipes",
-                  "vi": "Khăn ướt, khăn khô"
+                  "vi": "Khăn ướt, khăn khô",
+                  "ad_code": "WIP"
                 },
                 "BCL": {
                   "group": "41612",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Bottle Cleanser",
-                  "vi": "Nước rửa bình sữa, đồ dùng"
+                  "vi": "Nước rửa bình sữa, đồ dùng",
+                  "ad_code": "BCL"
                 },
                 "LND": {
                   "group": "41613",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Laundry",
-                  "vi": "Nước giặt quần áo"
+                  "vi": "Nước giặt quần áo",
+                  "ad_code": "LND"
                 },
                 "UOC": {
                   "group": "41614",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Umbilical and Oral Care",
-                  "vi": "Băng rốn, nước muối, rơ lưỡi"
+                  "vi": "Băng rốn, nước muối, rơ lưỡi",
+                  "ad_code": "UOC"
                 },
                 "EAR": {
                   "group": "41615",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Ear Care",
-                  "vi": "Vệ sinh tai cho bé"
+                  "vi": "Vệ sinh tai cho bé",
+                  "ad_code": "EAR"
                 },
                 "CLP": {
                   "group": "41616",
                   "level2": "Vệ sinh sơ sinh",
                   "en": "Clipper",
-                  "vi": "Cắt tóc, bấm móng"
+                  "vi": "Cắt tóc, bấm móng",
+                  "ad_code": "CLP"
                 },
                 "BTH": {
                   "group": "41711",
                   "level2": "Mỹ phẩm cho bé",
                   "en": "Bath",
-                  "vi": "Tắm, gội cho bé"
+                  "vi": "Tắm, gội cho bé",
+                  "ad_code": "BTH"
                 },
                 "RAS": {
                   "group": "41712",
                   "level2": "Mỹ phẩm cho bé",
                   "en": "Rash",
-                  "vi": "Kem hăm, phấn rôm"
+                  "vi": "Kem hăm, phấn rôm",
+                  "ad_code": "RAS"
                 },
                 "MSG": {
                   "group": "41713",
                   "level2": "Mỹ phẩm cho bé",
                   "en": "Massage Oil",
-                  "vi": "Dầu, kem mát xa"
+                  "vi": "Dầu, kem mát xa",
+                  "ad_code": "MSG"
                 },
                 "SKC": {
                   "group": "41714",
                   "level2": "Mỹ phẩm cho bé",
                   "en": "Skin Care",
-                  "vi": "Dưỡng da, son môi, chống nắng, nước hoa"
+                  "vi": "Dưỡng da, son môi, chống nắng, nước hoa",
+                  "ad_code": "DER"
                 },
                 "TTH": {
                   "group": "41811",
                   "level2": "Đồ chơi sơ sinh",
                   "en": "Teether",
-                  "vi": "Ngậm nướu, cắn răng"
+                  "vi": "Ngậm nướu, cắn răng",
+                  "ad_code": "TTH"
                 },
                 "PGY": {
                   "group": "41812",
                   "level2": "Đồ chơi sơ sinh",
                   "en": "Play Gym",
-                  "vi": "Kệ chữ A"
+                  "vi": "Kệ chữ A",
+                  "ad_code": "PGY"
                 },
                 "RTL": {
                   "group": "41813",
                   "level2": "Đồ chơi sơ sinh",
                   "en": "Rattle",
-                  "vi": "Xúc xắc, bóp chíp"
+                  "vi": "Xúc xắc, bóp chíp",
+                  "ad_code": "RTL"
                 },
                 "PMT": {
                   "group": "41814",
                   "level2": "Đồ chơi sơ sinh",
                   "en": "Play Mat",
-                  "vi": "Thảm chơi"
+                  "vi": "Thảm chơi",
+                  "ad_code": "PMT"
                 },
                 "MOB": {
                   "group": "41815",
                   "level2": "Đồ chơi sơ sinh",
                   "en": "Crib Mobile",
-                  "vi": "Đồ chơi treo nôi"
+                  "vi": "Đồ chơi treo nôi",
+                  "ad_code": "MOB"
                 },
                 "HMN": {
                   "group": "41911",
                   "level2": "Chăm sóc sức khỏe sơ sinh",
                   "en": "Health Monitor",
-                  "vi": "Nhiệt kế, huyết áp, cân sức khỏe"
+                  "vi": "Nhiệt kế, huyết áp, cân sức khỏe",
+                  "ad_code": "HMN"
                 },
                 "NAS": {
                   "group": "41912",
                   "level2": "Chăm sóc sức khỏe sơ sinh",
                   "en": "Nasal Care",
-                  "vi": "Hút mũi, xông mũi, dụng cụ uống thuốc"
+                  "vi": "Hút mũi, xông mũi, dụng cụ uống thuốc",
+                  "ad_code": "NAS"
                 },
                 "REP": {
                   "group": "41913",
                   "level2": "Chăm sóc sức khỏe sơ sinh",
                   "en": "Repellent",
-                  "vi": "Trị/đuổi muỗi, côn trùng"
+                  "vi": "Trị/đuổi muỗi, côn trùng",
+                  "ad_code": "REP"
                 },
                 "MDC": {
                   "group": "41914",
                   "level2": "Chăm sóc sức khỏe sơ sinh",
                   "en": "Medicine Cabinet",
-                  "vi": "Tủ thuốc cho bé"
+                  "vi": "Tủ thuốc cho bé",
+                  "ad_code": "MDC"
                 },
                 "STR": {
                   "group": "42011",
                   "level2": "Xe đẩy, địu",
                   "en": "Stroller",
-                  "vi": "Xe đẩy"
+                  "vi": "Xe đẩy",
+                  "ad_code": "STR"
                 },
                 "CRR": {
                   "group": "42012",
                   "level2": "Xe đẩy, địu",
                   "en": "Baby Carrier",
-                  "vi": "Địu"
+                  "vi": "Địu",
+                  "ad_code": "CRR"
                 },
                 "BNC": {
                   "group": "42111",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Bouncer",
-                  "vi": "Ghế rung, xích đu"
+                  "vi": "Ghế rung, xích đu",
+                  "ad_code": "BNC"
                 },
                 "CRB": {
                   "group": "42112",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Crib",
-                  "vi": "Giường, nôi, cũi"
+                  "vi": "Giường, nôi, cũi",
+                  "ad_code": "CRB"
                 },
                 "BDS": {
                   "group": "42113",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Bedding Set",
-                  "vi": "Bộ quây, ga, nệm"
+                  "vi": "Bộ quây, ga, nệm",
+                  "ad_code": "BDS"
                 },
                 "BLP": {
                   "group": "42114",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Blanket and Pillow",
-                  "vi": "Chăn, gối, màn chụp"
+                  "vi": "Chăn, gối, màn chụp",
+                  "ad_code": "BLP"
                 },
                 "SMT": {
                   "group": "42115",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Sleeping Mat",
-                  "vi": "Chiếu, tấm lót cho bé"
+                  "vi": "Chiếu, tấm lót cho bé",
+                  "ad_code": "SMT"
                 },
                 "NLT": {
                   "group": "42116",
                   "level2": "Đồ dùng bé ngủ",
                   "en": "Night Light",
-                  "vi": "Đèn ngủ"
+                  "vi": "Đèn ngủ",
+                  "ad_code": "NLT"
                 }
               },
               "Nutrition": {
@@ -1264,67 +1409,78 @@
                   "group": "21111",
                   "level2": "Sữa cho bé",
                   "en": "Powdered Milk",
-                  "vi": "Sữa bột công thức"
+                  "vi": "Sữa bột công thức",
+                  "ad_code": "PWD"
                 },
                 "RTD": {
                   "group": "21112",
                   "level2": "Sữa cho bé",
                   "en": "Ready-to-Drink",
-                  "vi": "Sữa nước cho bé"
+                  "vi": "Sữa nước cho bé",
+                  "ad_code": "RTD"
                 },
                 "FER": {
                   "group": "21211",
                   "level2": "Váng sữa, sữa chua, phô mai",
                   "en": "Fermented Food",
-                  "vi": "Váng sữa, sữa chua, phô mai"
+                  "vi": "Váng sữa, sữa chua, phô mai",
+                  "ad_code": "CFD"
                 },
                 "CER": {
                   "group": "21311",
                   "level2": "Ăn dặm",
                   "en": "Cereal",
-                  "vi": "Bột ăn dặm, gạo"
+                  "vi": "Bột ăn dặm, gạo",
+                  "ad_code": "CFD"
                 },
                 "SNK": {
                   "group": "21312",
                   "level2": "Ăn dặm",
                   "en": "Snack",
-                  "vi": "Bánh ăn dặm, thực phẩm 4-12m"
+                  "vi": "Bánh ăn dặm, thực phẩm 4-12m",
+                  "ad_code": "CFD"
                 },
                 "BEV": {
                   "group": "21313",
                   "level2": "Ăn dặm",
                   "en": "Beverage",
-                  "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền"
+                  "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền",
+                  "ad_code": "CFD"
                 },
                 "IML": {
                   "group": "21314",
                   "level2": "Ăn dặm",
                   "en": "Instant Meal",
-                  "vi": "Nước ép, trà, nước dinh dưỡng"
+                  "vi": "Nước ép, trà, nước dinh dưỡng",
+                  "ad_code": "CFD"
                 },
                 "PUR": {
                   "group": "21315",
                   "level2": "Ăn dặm",
                   "en": "Puree",
-                  "vi": "Trái cây nghiền, dinh dưỡng đóng lọ"
+                  "vi": "Trái cây nghiền, dinh dưỡng đóng lọ",
+                  "ad_code": "CFD"
                 },
                 "TSN": {
                   "group": "21316",
                   "level2": "Ăn dặm",
                   "en": "Toddler Snack",
-                  "vi": "Bánh, kẹo dinh dưỡng, thực phẩm + 1 year"
+                  "vi": "Bánh, kẹo dinh dưỡng, thực phẩm + 1 year",
+                  "ad_code": "CFD"
                 },
                 "SEA": {
                   "group": "21317",
                   "level2": "Ăn dặm",
                   "en": "Seasoning",
-                  "vi": "Gia vị, thực phẩm chế biến"
+                  "vi": "Gia vị, thực phẩm chế biến",
+                  "ad_code": "CFD"
                 },
                 "VTM": {
                   "group": "21411",
                   "level2": "Thực phẩm chức năng cho bé",
                   "en": "Vitamin and Supplement",
-                  "vi": "Thực phẩm chức năng cho bé"
+                  "vi": "Thực phẩm chức năng cho bé",
+                  "ad_code": "VTM"
                 }
               },
               "Prenatal": {
@@ -1332,145 +1488,169 @@
                   "group": "11111",
                   "level2": "Sữa cho mẹ",
                   "en": "Maternity Powdered Milk",
-                  "vi": "Sữa bột cho mẹ"
+                  "vi": "Sữa bột cho mẹ",
+                  "ad_code": "MML"
                 },
                 "MRD": {
                   "group": "11112",
                   "level2": "Sữa cho mẹ",
                   "en": "Maternity Ready-to-Drink",
-                  "vi": "Sữa nước cho mẹ"
+                  "vi": "Sữa nước cho mẹ",
+                  "ad_code": "MML"
                 },
                 "MSU": {
                   "group": "11211",
                   "level2": "Thực phẩm cho mẹ",
                   "en": "Maternity Supplement",
-                  "vi": "Thực phẩm chức năng cho mẹ"
+                  "vi": "Thực phẩm chức năng cho mẹ",
+                  "ad_code": "MSU"
                 },
                 "MNF": {
                   "group": "11212",
                   "level2": "Thực phẩm cho mẹ",
                   "en": "Maternity Nutrition Food",
-                  "vi": "Thực phẩm dinh dưỡng cho mẹ"
+                  "vi": "Thực phẩm dinh dưỡng cho mẹ",
+                  "ad_code": "PGR"
                 },
                 "MOC": {
                   "group": "11311",
                   "level2": "Vệ sinh cho mẹ",
                   "en": "Maternity Oral Care",
-                  "vi": "Răng, tai, miệng cho mẹ"
+                  "vi": "Răng, tai, miệng cho mẹ",
+                  "ad_code": "MOC"
                 },
                 "FWS": {
                   "group": "11312",
                   "level2": "Vệ sinh cho mẹ",
                   "en": "Feminine Wash",
-                  "vi": "Dung dịch vệ sinh cho mẹ"
+                  "vi": "Dung dịch vệ sinh cho mẹ",
+                  "ad_code": "FWS"
                 },
                 "MPD": {
                   "group": "11313",
                   "level2": "Vệ sinh cho mẹ",
                   "en": "Maternity Pad",
-                  "vi": "Bỉm, BVS cho mẹ"
+                  "vi": "Bỉm, BVS cho mẹ",
+                  "ad_code": "MPD"
                 },
                 "MCS": {
                   "group": "11411",
                   "level2": "Mỹ phẩm cho mẹ",
                   "en": "Maternity Cosmetics",
-                  "vi": "Mỹ phẩm cho mẹ"
+                  "vi": "Mỹ phẩm cho mẹ",
+                  "ad_code": "MCS"
                 },
                 "MBT": {
                   "group": "11412",
                   "level2": "Mỹ phẩm cho mẹ",
                   "en": "Maternity Bath",
-                  "vi": "Tắm, gội cho mẹ"
+                  "vi": "Tắm, gội cho mẹ",
+                  "ad_code": "MBT"
                 },
                 "MUW": {
                   "group": "11512",
                   "level2": "Thời trang cho mẹ",
                   "en": "Maternity Underwear",
-                  "vi": "Đồ lót và phụ kiện cho mẹ"
+                  "vi": "Đồ lót và phụ kiện cho mẹ",
+                  "ad_code": "MUW"
                 },
                 "PPA": {
                   "group": "11513",
                   "level2": "Thời trang cho mẹ",
                   "en": "Postpartum Apparel",
-                  "vi": "Quần áo sau sinh"
+                  "vi": "Quần áo sau sinh",
+                  "ad_code": "PPA"
                 },
                 "HBG": {
                   "group": "11514",
                   "level2": "Thời trang cho mẹ",
                   "en": "Hospital Bag",
-                  "vi": "Túi đi sinh"
+                  "vi": "Túi đi sinh",
+                  "ad_code": "HBG"
                 },
                 "BPM": {
                   "group": "11611",
                   "level2": "Đồ dùng chăm bé",
                   "en": "Breast Pump",
-                  "vi": "Máy hút sữa và phụ kiện"
+                  "vi": "Máy hút sữa và phụ kiện",
+                  "ad_code": "BPM"
                 },
                 "BFA": {
                   "group": "11612",
                   "level2": "Đồ dùng chăm bé",
                   "en": "Breastfeeding Accessories",
-                  "vi": "Thấm sữa, trữ sữa, trợ ty"
+                  "vi": "Thấm sữa, trữ sữa, trợ ty",
+                  "ad_code": "BFA"
                 },
                 "MCL": {
                   "group": "11613",
                   "level2": "Đồ dùng chăm bé",
                   "en": "Milk Cooler",
-                  "vi": "Giữ nhiệt, bình ủ sữa, đá khô"
+                  "vi": "Giữ nhiệt, bình ủ sữa, đá khô",
+                  "ad_code": "MCL"
                 },
                 "MBM": {
                   "group": "11711",
                   "level2": "Sách nhạc cho mẹ",
                   "en": "Maternity Books and Music",
-                  "vi": "Sách nhạc cho mẹ"
+                  "vi": "Sách nhạc cho mẹ",
+                  "ad_code": "MBM"
                 },
                 "CDM": {
                   "group": "11811",
                   "level2": "Sức khỏe, an toàn cho mẹ",
                   "en": "Condom",
-                  "vi": "Bao cao su"
+                  "vi": "Bao cao su",
+                  "ad_code": "CDM"
                 },
                 "FMF": {
                   "group": "11911",
                   "level2": "Thực phẩm gia đình",
                   "en": "Family Food",
-                  "vi": "Thực phẩm gia đình"
+                  "vi": "Thực phẩm gia đình",
+                  "ad_code": "FMF"
                 },
                 "FRZ": {
                   "group": "11912",
                   "level2": "Thực phẩm gia đình",
                   "en": "Frozen Food",
-                  "vi": "Thực phẩm đông lạnh"
+                  "vi": "Thực phẩm đông lạnh",
+                  "ad_code": "FRZ"
                 },
                 "FRT": {
                   "group": "11913",
                   "level2": "Thực phẩm gia đình",
                   "en": "Fruit",
-                  "vi": "Hoa quả"
+                  "vi": "Hoa quả",
+                  "ad_code": "FRT"
                 },
                 "VEG": {
                   "group": "11914",
                   "level2": "Thực phẩm gia đình",
                   "en": "Vegetable",
-                  "vi": "Rau củ"
+                  "vi": "Rau củ",
+                  "ad_code": "VEG"
                 },
                 "FSE": {
                   "group": "11915",
                   "level2": "Thực phẩm gia đình",
                   "en": "Family Seasoning",
-                  "vi": "Gia vị gia đình"
+                  "vi": "Gia vị gia đình",
+                  "ad_code": "FSE"
                 },
                 "DSW": {
                   "group": "12011",
                   "level2": "Vệ sinh nhà cửa",
                   "en": "Dishwashing Liquid",
-                  "vi": "Nước rửa chén đĩa"
+                  "vi": "Nước rửa chén đĩa",
+                  "ad_code": "DSW"
                 },
                 "FLC": {
                   "group": "12012",
                   "level2": "Vệ sinh nhà cửa",
                   "en": "Floor Cleaner",
-                  "vi": "Nước lau bếp, lau sàn"
+                  "vi": "Nước lau bếp, lau sàn",
+                  "ad_code": "FLC"
                 }
               },
               "Toy_unassigned": {
@@ -1478,103 +1658,120 @@
                   "group": "71111",
                   "level2": "Đồ chơi thông minh",
                   "en": "Building Blocks",
-                  "vi": "Đồ chơi lắp ráp, xếp hình"
+                  "vi": "Đồ chơi lắp ráp, xếp hình",
+                  "ad_code": "BLK"
                 },
                 "ART": {
                   "group": "71112",
                   "level2": "Đồ chơi thông minh",
                   "en": "Arts and Crafts",
-                  "vi": "Đồ tô màu, cắt dán, đất nặn"
+                  "vi": "Đồ tô màu, cắt dán, đất nặn",
+                  "ad_code": "ART"
                 },
                 "MUS": {
                   "group": "71113",
                   "level2": "Đồ chơi thông minh",
                   "en": "Musical Toy",
-                  "vi": "Đồ chơi đàn nhạc, đồ vật phát nhạc"
+                  "vi": "Đồ chơi đàn nhạc, đồ vật phát nhạc",
+                  "ad_code": "MUS"
                 },
                 "BOK": {
                   "group": "71114",
                   "level2": "Đồ chơi thông minh",
                   "en": "Books",
-                  "vi": "Sách, truyện"
+                  "vi": "Sách, truyện",
+                  "ad_code": "BOK"
                 },
                 "VHR": {
                   "group": "71115",
                   "level2": "Đồ chơi thông minh",
                   "en": "Vehicle and Robot",
-                  "vi": "Đồ chơi giao thông, robot"
+                  "vi": "Đồ chơi giao thông, robot",
+                  "ad_code": "VHR"
                 },
                 "WOD": {
                   "group": "71116",
                   "level2": "Đồ chơi thông minh",
                   "en": "Wooden Toy",
-                  "vi": "Đồ chơi gỗ"
+                  "vi": "Đồ chơi gỗ",
+                  "ad_code": "WOD"
                 },
                 "FRC": {
                   "group": "71117",
                   "level2": "Đồ chơi thông minh",
                   "en": "Friction Toy",
-                  "vi": "Đồ chơi bánh đà"
+                  "vi": "Đồ chơi bánh đà",
+                  "ad_code": "FRC"
                 },
                 "ANM": {
                   "group": "71118",
                   "level2": "Đồ chơi thông minh",
                   "en": "Animal Toy",
-                  "vi": "Đồ chơi các con vật"
+                  "vi": "Đồ chơi các con vật",
+                  "ad_code": "ANM"
                 },
                 "RPL": {
                   "group": "71211",
                   "level2": "Đồ chơi hướng nghiệp",
                   "en": "Role Play",
-                  "vi": "Đồ chơi nghề nghiệp"
+                  "vi": "Đồ chơi nghề nghiệp",
+                  "ad_code": "RPL"
                 },
                 "PLS": {
                   "group": "71311",
                   "level2": "Thú nhồi bông, búp bê",
                   "en": "Plush",
-                  "vi": "Thú nhồi bông"
+                  "vi": "Thú nhồi bông",
+                  "ad_code": "PLS"
                 },
                 "DOL": {
                   "group": "71312",
                   "level2": "Thú nhồi bông, búp bê",
                   "en": "Doll",
-                  "vi": "Búp bê"
+                  "vi": "Búp bê",
+                  "ad_code": "DOL"
                 },
                 "RDO": {
                   "group": "71411",
                   "level2": "Đồ chơi vận động",
                   "en": "Ride-on",
-                  "vi": "Xe lắc, xe chòi, xe đạp, xe trượt, bập bênh, nhà bóng"
+                  "vi": "Xe lắc, xe chòi, xe đạp, xe trượt, bập bênh, nhà bóng",
+                  "ad_code": "RDO"
                 },
                 "SWM": {
                   "group": "71412",
                   "level2": "Đồ chơi vận động",
                   "en": "Swim Gear",
-                  "vi": "Phao bơi, bể bơi, đồ bơi"
+                  "vi": "Phao bơi, bể bơi, đồ bơi",
+                  "ad_code": "SWM"
                 },
                 "BAT": {
                   "group": "71511",
                   "level2": "Pin các loại",
                   "en": "Battery",
-                  "vi": "Pin các loại"
+                  "vi": "Pin các loại",
+                  "ad_code": "BAT"
                 },
                 "SMR": {
                   "group": "71611",
                   "level2": "Đồ chơi mùa vụ",
                   "en": "Summer Toy",
-                  "vi": "Đồ chơi Hè"
+                  "vi": "Đồ chơi Hè",
+                  "ad_code": "SMR"
                 },
                 "HLD": {
                   "group": "71612",
                   "level2": "Đồ chơi mùa vụ",
                   "en": "Holiday Toy",
-                  "vi": "Đồ chơi dịp lễ"
+                  "vi": "Đồ chơi dịp lễ",
+                  "ad_code": "HLD"
                 }
               }
             },
             "if_unknown": "hỏi người dùng",
             "match_campaign_category_level_1": "đề xuất, chờ xác nhận",
-            "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã"
+            "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã",
+            "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách"
           },
           "Acquisition": null,
           "Announcement": null
