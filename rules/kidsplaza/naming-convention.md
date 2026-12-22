@@ -74,7 +74,7 @@ Quy tắc:
 | R1 | `region` chỉ nhận `NAT`, `NOR`, `SOU`, phân biệt hoa thường. | ✅ policy.json |
 | R2 | `region` trong tên phải trùng `region` của dòng ngân sách tương ứng. | ✅ policy.json (khi bật đối chiếu ngân sách) |
 | R3 | **`budget_group = STORE` đi với `region = NAT` → luôn hỏi lại người dùng** trước khi lập plan. Hoạt náo, khai trương cực kỳ hiếm khi chạy toàn quốc. Không chặn, nhưng plan phải có cảnh báo, và chỉ tiếp tục khi người dùng xác nhận rõ ràng. | ⚠️ policy.json (cảnh báo + bắt xác nhận) |
-| R4 | **Không có giá trị vùng nào ngoài 3 giá trị trên.** Nếu yêu cầu, file ngân sách hoặc địa bàn mới không thuộc miền Bắc / miền Nam hiện có (ví dụ miền Trung), Claude **không tự dùng hay tự tạo mã vùng mới**. Claude phải dừng, nêu rõ tình huống, đề xuất phương án và hỏi người dùng. Thay đổi quy mô vùng ảnh hưởng rất lớn tới ngân sách và báo cáo; chỉ áp dụng sau khi quy tắc này được cập nhật. | Claude + người duyệt |
+| R4 | **Không có giá trị vùng nào ngoài 3 giá trị trên.** Nếu yêu cầu, file ngân sách hoặc địa bàn mới không thuộc miền Bắc / miền Nam hiện có (ví dụ miền Trung), Claude **không tự dùng hay tự tạo mã vùng mới**. Claude phải dừng, nêu rõ tình huống, đề xuất phương án và hỏi người dùng. Thay đổi quy mô vùng ảnh hưởng rất lớn tới ngân sách và báo cáo; chỉ áp dụng sau khi quy tắc này được cập nhật. **Miền Trung chưa có kế hoạch triển khai nên không đặt `region` cho miền Trung**: agent không đưa tỉnh miền Trung vào targeting, gặp thì dừng và báo. | Claude + người duyệt |
 | R5 | Vùng nhắm thực tế của quảng cáo phải nằm trong `region`: `NOR`/`SOU` không được nhắm địa bàn của miền kia; `NAT` nhắm mọi tỉnh thành có cửa hàng. Danh sách: [adset.md](adset.md) S11. | ⏳ policy.json |
 
 ### A.3 `category_level_1` ✅
@@ -614,7 +614,7 @@ nhưng chưa đủ một miền: ghi mã miền (`NOR` / `SOU`); tỉnh Bắc v�
 
 **Có mã không có nghĩa là được chạy.** Tỉnh chưa có cửa hàng thì agent không tự đưa vào ad set. Khi mở cửa hàng ở tỉnh mới, người dùng
 báo để thêm tỉnh đó vào danh sách ở [adset.md](adset.md) S11; `NAT`, `NOR`, `SOU` tự gồm thêm tỉnh đó cho các ad set tạo **sau** ngày thêm.
-Tỉnh miền Trung chưa thuộc `region` nào (A.2 R4): mở cửa hàng ở miền Trung thì phải chốt `region` trước.
+Tỉnh miền Trung không thuộc `region` nào và không được dùng (A.2 R4): miền Trung chưa có kế hoạch triển khai. Khi có kế hoạch thì người dùng chốt `region` trước.
 
 ## 3. Ad Facebook ✅
 
@@ -740,4 +740,5 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS3: `location` theo phạm vi tỉnh thật. 1 tỉnh ghi mã tỉnh, nhiều tỉnh cùng miền ghi `MB` / `MN`, Bắc và Nam đan xen ghi `VN`. Plan liệt kê tỉnh thật khi tên rộng hơn targeting | Với camp Category, ad set vài tỉnh lẻ gần như không xảy ra |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS3: mã vùng của `location` đổi `VN` / `MB` / `MN` → `NAT` / `NOR` / `SOU`, dùng chung với `region` của campaign; mọi mã `location` 3 ký tự. Chạy quốc tế thì dùng tài khoản khác | Đồng bộ với mã tỉnh 3 ký tự |
 | 2026-12-22 | Người dùng xác nhận | AS3: ad set chạy vài tỉnh cùng miền dùng chung mã miền `NOR` / `SOU` | Xác nhận đề xuất của Claude |
+| 2026-12-22 | Người dùng chốt | R4, mục 6: miền Trung chưa có kế hoạch triển khai, không đặt `region`, không xử lý; agent gặp tỉnh miền Trung thì dừng và báo | Không cần chốt mã vùng lúc này |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ đuôi `|AI` ở tên campaign (mọi camp 10 thành phần); tag AI chuyển xuống tên ad dạng tiền tố `[AI] `; bỏ N3; sửa 1.1, N1, N2, N9, N14, N15, ví dụ, 1.7, checklist, mục 7. Chốt mục 3 (AD1–AD4: phần sau tiền tố tự do, trùng tên không sao) và mục 4 (creative giống tên ad) | Agent chủ yếu thêm ad set / ad vào camp người tạo, chỉ tag ở ad mới phân biệt được; tên ad khó ràng buộc bằng rule và ít ảnh hưởng hơn tên camp / ad set |

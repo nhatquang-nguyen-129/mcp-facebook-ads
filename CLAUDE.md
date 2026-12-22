@@ -42,11 +42,8 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Mặc định cấp ad còn lại. Claude đề xuất, chưa chốt: tắt Advantage+ creative (`degrees_of_freedom_spec`); tắt multi-advertiser ads
   (`contextual_multi_ads`); IG theo tài khoản gắn với Page; không gửi `url_tags`, tracking; A4 (CTA), A6 (nội dung) ghi "không áp dụng" → ad.md, policy.
 - [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng; thiếu thì chưa gửi được targeting. Người dùng hẹn làm sau → policy, adset S11.
-- [ ] Mức tối thiểu của campaign spending limit (người dùng kiểm tra trên Ads Manager) → campaign C22.
 - [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
-- [ ] Tỉnh miền Trung: chưa thuộc `region` nào (naming A.2 R4), chốt trước khi mở cửa hàng ở đó.
-- [ ] Ngành Đồ chơi chưa có `category_level_1` (ít ưu tiên, đã có cảnh báo TX1) → taxonomy, naming A.3.
 
 **Việc của người dùng:**
 - [ ] Tạo `.env` theo `docs/01-cai-dat-env.md` (có `META_PAGE_ID`), rồi `node cli.js check`. Chưa có token nên chưa thử API thật.

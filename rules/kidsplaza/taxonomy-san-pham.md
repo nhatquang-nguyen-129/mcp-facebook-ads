@@ -402,7 +402,7 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 ## 7. _(chưa có `category_level_1`)_ — Đồ chơi
 
-> **Cảnh báo khi set ads (TX1):** ngành Đồ chơi gần như không bao giờ chạy ads. Khi plan hoặc thông báo set ads có ad set dùng mã `content` thuộc ngành 7 (bảng dưới), agent phải cảnh báo rõ trong bảng plan: "Ngành Đồ chơi gần như không chạy ads, xác nhận đúng ý?" và chờ người dùng xác nhận riêng trước khi lập plan tiếp. Cảnh báo không áp dụng cho nhóm 418 Đồ chơi sơ sinh (thuộc ngành 4 Infant).
+> **Cảnh báo khi set ads (TX1):** ngành Đồ chơi **mặc định không chạy ads**, nên không cần `category_level_1`. Agent không tự đề xuất hay lập plan cho ngành này. Khi plan hoặc thông báo set ads có ad set dùng mã `content` thuộc ngành 7 (bảng dưới), agent phải cảnh báo rõ trong bảng plan: "Ngành Đồ chơi mặc định không chạy ads, xác nhận đúng ý?" và chờ người dùng xác nhận riêng trước khi lập plan tiếp. Cảnh báo không áp dụng cho nhóm 418 Đồ chơi sơ sinh (thuộc ngành 4 Infant).
 
 **711 · Đồ chơi thông minh**
 
@@ -463,5 +463,6 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ `CFD`: cấp 2 không có mã nên mã này không tồn tại; xoá ở cột cấp 2 của sheet. Mã thực tế của Váng sữa và Ăn dặm dùng mã cấp 3 riêng (`FER`, `CER`, `SNK`, `BEV`, `IML`, `PUR`, `TSN`, `SEA`) vì nhóm này có chạy riêng | Người dùng xác nhận |
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi chéo 21313 → `IML` Instant Meal (cháo, cơm, mì ăn liền) và 21314 → `BEV` Beverage (nước ép, trà) ở cả sheet và repo. Sheet đã bỏ 2 cột mã cấp 2, cột mã thực tế giờ là cột I | Hai cặp tên và mã bị đảo |
 | 2026-12-22 | Người dùng yêu cầu, Claude soạn | Thêm cảnh báo TX1: set ads dùng mã ngành 7 Đồ chơi phải cảnh báo và chờ xác nhận | Ngành Đồ chơi gần như không bao giờ chạy ads |
+| 2026-12-22 | Người dùng chốt | TX1: ngành Đồ chơi mặc định không chạy ads, không cần `category_level_1`; agent không tự đề xuất, người dùng yêu cầu rõ thì vẫn cảnh báo và chờ xác nhận | Bỏ việc chốt `category_level_1` cho Đồ chơi |
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi mã chi tiết ở sheet và repo: sữa bột cho mẹ `MML` → `MPM` (để `MML` chỉ là mã gộp), `MNF` → `PGR`, `SKC` → `DER` (mã chi tiết trùng mã thực tế, bỏ khỏi bảng gộp). `FWR` gộp 2 ngành cấp 1 là ngoại lệ chính thức | Bớt nhầm lẫn giữa mã chi tiết và mã thực tế |
 | 2026-12-22 | Người dùng xác nhận | Chốt 8 mã gộp thực tế: `MML`, `DPR`, `NWB` (tách `NGS`), `FWR`, `FED` (tách `TCP`), `APR`, `HAT`, `ACS` | Đúng thực tế chạy |

@@ -1790,9 +1790,9 @@
             "rarely_run": {
               "Toy_unassigned": {
                 "rule": "taxonomy TX1",
-                "reason": "Ngành Đồ chơi gần như không bao giờ chạy ads",
+                "reason": "Ngành Đồ chơi mặc định không chạy ads (người dùng chốt 2026-12-22), không cần category_level_1",
                 "on_use": "warn_and_confirm",
-                "message": "Ngành Đồ chơi gần như không chạy ads, xác nhận đúng ý?",
+                "message": "Ngành Đồ chơi mặc định không chạy ads, xác nhận đúng ý?",
                 "not_applies_to": "nhóm 418 Đồ chơi sơ sinh thuộc Infant"
               }
             }
@@ -2690,7 +2690,7 @@
       "sum_across_campaigns_exceeds_max": "warn",
       "sum_formula": "spend_cap các camp còn chạy + đã chi của các camp đã tắt",
       "below_meta_minimum": "không đặt spend_cap, cảnh báo",
-      "meta_minimum_vnd": null,
+      "meta_minimum_vnd": 2000000,
       "new_cap_below_spent": "dừng và báo",
       "unit": "VND, 1 đơn vị API = 1 VNĐ",
       "if_no_row_or_total_not_positive": "không tạo",
