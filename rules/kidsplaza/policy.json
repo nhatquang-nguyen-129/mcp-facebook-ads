@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 50,
+  "version": 51,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1830,7 +1830,13 @@
               "Minigame": "bài minigame"
             },
             "if_unknown": "hỏi người dùng, không tự đặt giá trị mới",
-            "rule": "naming AS11"
+            "rule": "naming AS11",
+            "share": {
+              "HotDeal": "khoảng 90% bài Announcement",
+              "Gift": "ít",
+              "Minigame": "ít",
+              "note": "xét toàn cục Catalog phổ biến nhất"
+            }
           }
         }
       }
