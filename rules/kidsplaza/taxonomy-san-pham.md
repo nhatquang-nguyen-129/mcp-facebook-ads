@@ -19,12 +19,10 @@ Các nhóm đang gộp ở mã thực tế:
 
 | Mã thực tế | Gộp các nhóm | Căn cứ |
 |---|---|---|
-| `MML` | Sữa bột cho mẹ, sữa nước cho mẹ | Ghi chú của người dùng chỉ có `MML` |
-| `PGR` | Thực phẩm dinh dưỡng cho mẹ | Ghi chú: Prenatal Grains |
+| `MML` | Sữa bột cho mẹ (`MPM`), sữa nước cho mẹ (`MRD`) | Ghi chú của người dùng chỉ có `MML` |
 | `DPR` | Tã quần, tã dán | Người dùng: thường chạy chung bỉm tã |
 | `NWB` | Quần áo sơ sinh basic và thời trang bé trai / bé gái (41 nhóm, trừ set quà `NGS`) | Ghi chú: Newborn |
-| `FWR` | Giày, dép tập đi; giày, dép thời trang | Ghi chú: Footwear |
-| `DER` | Dưỡng da, son môi, chống nắng, nước hoa | Ghi chú: Dermatology |
+| `FWR` | Giày, dép tập đi (`Infant`); giày, dép thời trang (`Fashion`) | Ghi chú: Footwear. Người dùng cho dùng ở cả camp `Infant` và `Fashion` (naming AS8) |
 | `FED` | Đồ dùng bé ăn (trừ bình, ly uống nước `TCP`) | Ghi chú: Feeding |
 | `APR` | Quần áo thời trang bé trai, bé gái (29 nhóm) | Ghi chú: Apparel |
 | `HAT` | Nón, mũ bé trai, bé gái | Ghi chú: Hat |
@@ -46,7 +44,7 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 | Mã thực tế | Mã chi tiết | Product group | Tên tiếng Việt | Mã nhóm |
 |---|---|---|---|---|
-| `MML` | `MML` | Maternity Powdered Milk | Sữa bột cho mẹ | 11111 |
+| `MML` | `MPM` | Maternity Powdered Milk | Sữa bột cho mẹ | 11111 |
 | `MML` | `MRD` | Maternity Ready-to-Drink | Sữa nước cho mẹ | 11112 |
 
 **112 · Thực phẩm cho mẹ**
@@ -54,7 +52,7 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | Mã thực tế | Mã chi tiết | Product group | Tên tiếng Việt | Mã nhóm |
 |---|---|---|---|---|
 | `MSU` | `MSU` | Maternity Supplement | Thực phẩm chức năng cho mẹ | 11211 |
-| `PGR` | `MNF` | Maternity Nutrition Food | Thực phẩm dinh dưỡng cho mẹ | 11212 |
+| `PGR` | `PGR` | Maternity Nutrition Food | Thực phẩm dinh dưỡng cho mẹ | 11212 |
 
 **113 · Vệ sinh cho mẹ**
 
@@ -260,7 +258,7 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | `BTH` | `BTH` | Bath | Tắm, gội cho bé | 41711 |
 | `RAS` | `RAS` | Rash | Kem hăm, phấn rôm | 41712 |
 | `MSG` | `MSG` | Massage Oil | Dầu, kem mát xa | 41713 |
-| `DER` | `SKC` | Skin Care | Dưỡng da, son môi, chống nắng, nước hoa | 41714 |
+| `DER` | `DER` | Skin Care | Dưỡng da, son môi, chống nắng, nước hoa | 41714 |
 
 **418 · Đồ chơi sơ sinh**
 
@@ -455,7 +453,6 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 ## Cần người dùng xem lại
 
 - **Ngành 7 Đồ chơi** chưa có giá trị `category_level_1` (A.3 chỉ có 8 giá trị). Người dùng cho biết ngành này gần như không chạy ads nên chưa cần chốt; khi có camp Đồ chơi thì mới thêm (vd. `Toy`) hoặc xếp vào `Other`. Đã có cảnh báo TX1.
-- `MML` vừa là mã chi tiết của "Sữa bột cho mẹ", vừa là mã thực tế của cả nhóm sữa cho mẹ.
 
 ## Lịch sử thay đổi
 
@@ -466,3 +463,4 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ `CFD`: cấp 2 không có mã nên mã này không tồn tại; xoá ở cột cấp 2 của sheet. Mã thực tế của Váng sữa và Ăn dặm dùng mã cấp 3 riêng (`FER`, `CER`, `SNK`, `BEV`, `IML`, `PUR`, `TSN`, `SEA`) vì nhóm này có chạy riêng | Người dùng xác nhận |
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi chéo 21313 → `IML` Instant Meal (cháo, cơm, mì ăn liền) và 21314 → `BEV` Beverage (nước ép, trà) ở cả sheet và repo. Sheet đã bỏ 2 cột mã cấp 2, cột mã thực tế giờ là cột I | Hai cặp tên và mã bị đảo |
 | 2026-12-22 | Người dùng yêu cầu, Claude soạn | Thêm cảnh báo TX1: set ads dùng mã ngành 7 Đồ chơi phải cảnh báo và chờ xác nhận | Ngành Đồ chơi gần như không bao giờ chạy ads |
+| 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi mã chi tiết ở sheet và repo: sữa bột cho mẹ `MML` → `MPM` (để `MML` chỉ là mã gộp), `MNF` → `PGR`, `SKC` → `DER` (mã chi tiết trùng mã thực tế, bỏ khỏi bảng gộp). `FWR` gộp 2 ngành cấp 1 là ngoại lệ chính thức | Bớt nhầm lẫn giữa mã chi tiết và mã thực tế |

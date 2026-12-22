@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 47,
+  "version": 48,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1277,7 +1277,7 @@
                   "vi": "Dầu, kem mát xa",
                   "ad_code": "MSG"
                 },
-                "SKC": {
+                "DER": {
                   "group": "41714",
                   "level2": "Mỹ phẩm cho bé",
                   "en": "Skin Care",
@@ -1484,7 +1484,7 @@
                 }
               },
               "Prenatal": {
-                "MML": {
+                "MPM": {
                   "group": "11111",
                   "level2": "Sữa cho mẹ",
                   "en": "Maternity Powdered Milk",
@@ -1505,7 +1505,7 @@
                   "vi": "Thực phẩm chức năng cho mẹ",
                   "ad_code": "MSU"
                 },
-                "MNF": {
+                "PGR": {
                   "group": "11212",
                   "level2": "Thực phẩm cho mẹ",
                   "en": "Maternity Nutrition Food",
@@ -1775,7 +1775,7 @@
               "exceptions": {
                 "FWR": ["Infant", "Fashion"]
               },
-              "exceptions_status": "tạm, chờ người dùng chốt"
+              "exceptions_status": "người dùng chốt: FWR dùng chung cho giày tập đi và giày thời trang"
             },
             "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã",
             "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách",
