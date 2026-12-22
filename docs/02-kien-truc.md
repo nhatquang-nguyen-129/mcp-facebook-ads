@@ -1,8 +1,10 @@
-# 06 — Kế hoạch kiến trúc v2: agent chạy trên Google Cloud
+# 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
-> Trạng thái: **bản đề xuất, chờ duyệt** (2026-12-22). Chưa có code nào theo tài liệu này.
-> Thực hiện trên `branch_2x`, version `2.0.0`: đổi quy trình plan/apply, cơ chế guard và cấu trúc plan là thay đổi major.
-> `branch_1x` (CLI chạy trên laptop) vẫn giữ nguyên và chạy song song đến khi v2 ổn định.
+> Trạng thái: **đã chốt hướng, đang triển khai** (2026-12-22). Code trong repo vẫn là lõi v1, đang được chuyển sang MCP server.
+> Làm trên `branch_2x`, version `2.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
+> guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
+> Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
 
 ## 1. Mục tiêu
 
@@ -71,9 +73,8 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
   vào terminal hay tham số lệnh, không đặt làm biến môi trường dạng chữ thường của Cloud Run. Page ID cũng theo cách này.
 - `META_API_VERSION` và các trần (`META_MAX_DAILY_BUDGET`, `META_MAX_BUDGET_STEP_PCT`) không bí mật: là biến môi trường của Cloud Run,
   đổi phải deploy lại, giống v1 chỉ đọc từ `.env`.
-- **CLI chạy trên laptop cũng đọc bí mật từ Secret Manager**, đăng nhập bằng `gcloud auth application-default login` của chính người dùng
-  (tài khoản Google có quyền `secretAccessor` trên các secret ở trên). File `.env` bỏ dần: giai đoạn 0 thêm nguồn Secret Manager,
-  khi chạy ổn thì xoá đường đọc token và ID từ `.env`.
+- **Chạy thử server trên máy khi phát triển** cũng đọc bí mật từ Secret Manager, đăng nhập bằng `gcloud auth application-default login`
+  của chính người dùng (tài khoản có quyền `secretAccessor` trên các secret ở trên). Không còn file `.env`.
 
 ### 3.3 Service account
 
@@ -163,8 +164,7 @@ pending_approval ──duyệt──► approved ──apply──► applying �
 | Chống chạy lại | Tìm hash trong `logs/actions.jsonl` | Transaction đổi trạng thái |
 | Hạn dùng | Không có | `expires_at`, mặc định 4 giờ |
 
-CLI trên laptop vẫn chạy được trên v2 bằng adapter lưu file. Lõi plan/apply làm việc qua một interface lưu trữ
-(file hoặc Firestore), không phụ thuộc nơi lưu.
+Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy thật, bộ nhớ trong khi chạy test.
 
 ## 5. MCP tool cho Claude
 
@@ -227,21 +227,23 @@ Lệnh `panic` (tắt mọi ad `[AI]`) chuyển thành nút trên `/halt`, chỉ
 | `src/guard/rules.js`, `money.js`, `scope.js`, `errors.js` | Giữ, thêm đọc `policy.json` |
 | `src/meta.js`, `redact.js`, `format.js`, `template.js` | Giữ |
 | `src/plan.js`, `apply.js` | Tách lõi khỏi phần in ra terminal, làm việc qua interface lưu trữ |
-| `src/guard/integrity.js`, `halt.js`, `log.js` | Thêm bản Firestore bên cạnh bản file |
-| `src/config.js` | Token, ID tài khoản, Page ID đọc từ Secret Manager (cả Cloud Run lẫn laptop); trần và phiên bản API từ biến môi trường |
+| `src/guard/integrity.js`, `halt.js`, `log.js` | Viết lại trên Firestore (bỏ bản file) |
+| `src/config.js` | Token, ID tài khoản, Page ID đọc từ Secret Manager; trần và phiên bản API từ biến môi trường |
+| Bỏ | `cli.js`, `src/panic.js` (thành nút trên `/halt`), `dotenv`, `.env.example`, `.claude/skills`, `.claude/agents`, hook `.halt` |
 | Mới | `src/mcp/` (server MCP), `src/web/` (trang duyệt, halt), `src/auth/` (OAuth) |
 
 ## 10. Lộ trình
 
 | Giai đoạn | Làm gì | Ghi lên Meta? | Xong khi |
 |---|---|---|---|
-| 0 | Guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo `ops-agents` + secret, CLI đọc bí mật từ Secret Manager | Không đổi | `npm test` đạt hết, CLI chạy được không cần `.env` |
+| 0 | Bỏ phần local; guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo `ops-agents` + secret; config đọc Secret Manager | Không | `npm test` đạt hết, lõi chạy được không cần `.env` |
 | 1 | Service account Cloud Run; MCP server chỉ có tool đọc; OAuth; thêm connector | **Không** | Gọi `report` từ app Claude trên điện thoại |
 | 2 | Bản ghi plan Firestore, `/approve`, `apply_plan`, `/halt`, audit log | Có | Đổi ngân sách 1 ad set thử từ điện thoại, có duyệt |
 | 3 | `list_campaigns`, `read_post`, tra mã tỉnh, đọc sheet ngân sách | Không | Lập được plan set ads 1 bài từ link |
 | 4 | Cloud Scheduler: cảnh báo cuối tháng, vượt ngân sách, bật sau 20:00 | Không | Cảnh báo tới đúng kênh |
 
 Mỗi giai đoạn merge vào `branch_2x` khi đạt; chỉ lên `main` khi giai đoạn 2 chạy ổn trên tài khoản thật.
+Trong lúc chuyển đổi (giai đoạn 0–2) chưa có đường nào để ra lệnh thật: phần local đã bỏ, MCP chưa có `apply`.
 
 ## 11. Chi phí ước tính
 

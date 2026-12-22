@@ -1,6 +1,10 @@
-# ops-facebook-ads — quy tắc cho Claude
+# mcp-facebook-ads — quy tắc cho Claude
 
-Công cụ nội bộ vận hành Meta Ads qua Marketing API. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
+MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
+
+**Đang chuyển đổi (từ 2026-12-22, `branch_2x`, version 2.0.0)** theo `docs/02-kien-truc.md`: bỏ phần chạy local (CLI cho terminal,
+`.env`, hook `.halt`, skill và subagent Claude Code), giữ lõi (guard, tiền VND, client Meta, plan/apply, test) làm lõi cho MCP server.
+Claude gọi tool của server; server không gọi Claude API. Đến khi xong, các mục Quy trình và Lệnh bên dưới vẫn mô tả lõi v1.
 
 ## Phạm vi
 
@@ -46,14 +50,24 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Tạo `.env` theo `docs/01-cai-dat-env.md` (có `META_PAGE_ID`), rồi `node cli.js check`. Chưa có token nên chưa thử API thật.
+- [ ] Cài đặt theo `docs/01-cai-dat.md`: system user Meta, project GCP `ops-agents`, các secret trong Secret Manager (nhập qua Console).
+  Chưa có token nên chưa thử API thật.
+- [ ] Đổi tên repo trên GitHub thành `mcp-facebook-ads` (Settings → Rename) và đổi tên thư mục local; Claude cập nhật `git remote` sau.
+- [ ] Mở quyền trong `.claude/settings.json` để Claude sửa code (bỏ các dòng chặn `src/`, `cli.js`, `test/`, `package.json`,
+  `package-lock.json`), và tự xoá `.claude/skills`, `.claude/agents`, hook `.halt` khi muốn bỏ hẳn phần local.
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
+
+**Chuyển sang MCP (docs/02-kien-truc.md mục 10):**
+- [ ] Giai đoạn 0: gỡ `cli.js`, `src/panic.js`, `dotenv`, `.env.example`; config đọc Secret Manager; đổi `name` trong `package.json`
+  thành `mcp-facebook-ads`, version `2.0.0`; tách lõi plan/apply khỏi terminal.
+- [ ] Giai đoạn 1–4: MCP tool chỉ đọc + OAuth + connector; plan Firestore + `/approve` + `apply_plan` + `/halt`; tool đọc bài, liệt kê camp,
+  sheet ngân sách; Cloud Scheduler.
 
 **Code còn thiếu:**
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign.
 - [ ] Guard bắt tiền tố `[AI]` ở mọi đối tượng tạo mới; quy ước mới chỉ ở ad / creative. `panic` tắt campaign có `[AI]`; quy ước mới là tắt
   ad có `[AI]` (naming mục 7). Guard chưa kiểm tra `object_story_id` thuộc `META_PAGE_ID`. Code chưa đọc `policy.json` (bản nháp).
-- [ ] CLI chưa có lệnh: đọc sheet ngân sách, liệt kê campaign, thêm ad set vào campaign có sẵn, đọc bài viết (định dạng), tra mã tỉnh, `audit`.
+- [ ] Chưa có tool: đọc sheet ngân sách, liệt kê campaign, thêm ad set vào campaign có sẵn, đọc bài viết (định dạng), tra mã tỉnh, `audit`.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
 - [ ] Windows: `npm test` không mở rộng `test/*.test.js` với Node 20; tạm chạy
   `node --test test/guard.test.js test/scope.test.js test/tooling.test.js`. 3 test `.halt` / `panic` / `apply` lỗi `EPERM` (symlink).
@@ -90,7 +104,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 Nếu lệnh bị chặn vì file `.halt` (CLI thoát mã 3 hoặc hook chặn): **dừng mọi việc và báo người dùng**.
 Không xoá/đổi tên `.halt`, không tìm cách vượt, không thử lệnh khác để "kiểm tra". Chỉ con người gỡ `.halt`.
 
-## Lệnh
+## Lệnh (lõi v1, sẽ thay bằng MCP tool ở docs/02-kien-truc.md mục 5)
 
 ```
 node cli.js check
@@ -107,7 +121,7 @@ npm test
 
 ### Branch
 
-- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch hiện tại: `branch_1x`.
+- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch hiện tại: `branch_2x` (bản MCP); `branch_1x` là bản v1 chạy local.
 - `main` = production; chỉ nhận code đã ổn định từ `branch_{X}x`.
 
 ### Push
