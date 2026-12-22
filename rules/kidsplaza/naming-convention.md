@@ -573,8 +573,8 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | 5 | `format` | `Video` | Định dạng quảng cáo của ad set; agent chỉ xử lý `Post` (ảnh, album, chỉ có chữ) và `Video` (video, reel) (AS5) | ✅ |
 | 6 | `strategy` | `PRM` | Loại thời hạn của bài viết: `AWO` hoặc `PRM` (AS1) | ✅ |
 | 7 | `angle` | `Catalog` | Góc nội dung của bài: `Catalog`, `Acquisition`, `Announcement` (AS7) | ✅ |
-| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã nhóm sản phẩm cấp 3, 3 chữ cái (AS8); với `Announcement`: `Other` (AS10) | ✅ `Catalog`, `Announcement` · ⏳ `Acquisition` |
-| 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9); với `Announcement`: `HotDeal`, `Gift`, `Minigame` (AS11) | ✅ `Catalog`, `Announcement` · ⏳ `Acquisition` |
+| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã nhóm sản phẩm cấp 3, 3 chữ cái (AS8); với `Announcement`, `Acquisition`: `Other` (AS10, AS12) | ✅ |
+| 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9); với `Announcement`: `HotDeal`, `Gift`, `Minigame` (AS11); với `Acquisition`: `Participants`, `Employee` (AS13) | ✅ |
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
@@ -589,12 +589,15 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ✅ |
 | AS10 | `angle = Announcement` → `content` **luôn là `Other`**. `Announcement` dùng cho mọi bài nằm ngoài bài chạy sản phẩm (bài sản phẩm gộp được một mã thì đặt `Catalog`). `Announcement|Other|HotDeal` rất phổ biến. Không kiểm tra `category_level_1` như AS8. | ✅ |
 | AS11 | `angle = Announcement` → `type` là một trong: **`HotDeal`** — bài bán hàng nhưng sản phẩm không gộp được vào một mã `Catalog` (vd. bỉm và sữa lẫn lộn); **`Gift`** — bài chủ yếu là tặng quà; **`Minigame`** — bài minigame. Bài không thuộc 3 loại này, hoặc không rõ loại nào là chính, thì agent **hỏi**, không tự đặt giá trị mới. | ✅ |
+| AS12 | `angle = Acquisition` → `content` **luôn là `Other`**. Không kiểm tra `category_level_1` như AS8. | ✅ |
+| AS13 | `angle = Acquisition` → `type`: **`Participants`** — thu lead, tìm người tham gia (case chính, vd. camp `Category` có thu lead); **`Employee`** — tuyển dụng, chỉ dùng cho camp tuyển dụng (`budget_group = HR`). **Agent hiện không xử lý camp tuyển dụng**: gặp ad set `Employee` hoặc camp `HR` thì chỉ đọc báo cáo, không tạo, không bật / tắt, không đổi tên hay ngân sách, báo người dùng tự làm. Loại khác thì agent **hỏi**, không tự đặt giá trị mới. | ✅ |
 
 **Mã cho `content` (`angle = Catalog`):** xem [taxonomy-san-pham.md](taxonomy-san-pham.md), phân loại sản phẩm 3 cấp (ngành cấp 1 → nhóm cấp 2 → mã nhóm sản phẩm cấp 3).
 
 Ví dụ phần cuối tên ad set: chỉ Bellamy Organic → `Catalog|PWD|BellamyOrganic`; nhiều dòng Bellamy → `Catalog|PWD|Bellamy`;
 nhiều nhãn sữa bột lẫn lộn → `Catalog|PWD|Mixed`.
 Bài khác: bỉm và sữa lẫn lộn → `Announcement|Other|HotDeal`; tặng quà → `Announcement|Other|Gift`; minigame → `Announcement|Other|Minigame`.
+Bài thu lead trong camp `Category` → `Acquisition|Other|Participants`; bài tuyển dụng → `Acquisition|Other|Employee` (agent không xử lý).
 
 | `location` | Ad set chạy |
 |---|---|
@@ -720,3 +723,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS8: mã `content` bắt buộc thuộc `category_level_1` của campaign, sai thì dừng; ngoại lệ tạm `FWR` (dùng được ở `Infant` và `Fashion`) | Người dùng duyệt đề xuất |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS8: `FWR` thành ngoại lệ chính thức, dùng ở camp `Infant` và `Fashion` | Thực tế giày tập đi và giày thời trang chạy chung |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS10, AS11: `Announcement` → `content` luôn `Other`, `type` là `HotDeal` / `Gift` / `Minigame`; bài nhiều nhóm sản phẩm không gộp được thì là `HotDeal` | Chốt phần tên ad set cho bài ngoài sản phẩm |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS12, AS13: `Acquisition` → `content` luôn `Other`, `type` là `Participants` (chính) hoặc `Employee` (tuyển dụng, agent không xử lý) | Chốt phần tên ad set cho bài thu lead |

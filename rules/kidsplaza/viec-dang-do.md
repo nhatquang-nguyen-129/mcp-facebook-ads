@@ -8,12 +8,12 @@
 - **Cấp ad set** của `Category`: vị trí, đối tượng, placement, giá thầu, tần suất, giờ bắt đầu / kết thúc, barem ngân sách và cách hạ theo mốc (S18–S20).
 - **Tên ad set, `angle = Catalog`**: `content` theo mã thực tế cấp 3 (bắt buộc thuộc `category_level_1` của campaign, ngoại lệ `FWR`), `type` theo dòng / nhãn / `Mixed` (naming AS7–AS9, taxonomy-san-pham.md).
 - **Tên ad set, `angle = Announcement`**: `content` = `Other`, `type` = `HotDeal` / `Gift` / `Minigame` (naming AS10, AS11).
+- **Tên ad set, `angle = Acquisition`**: `content` = `Other`, `type` = `Participants`; `Employee` thuộc camp tuyển dụng, agent không xử lý (naming AS12, AS13).
 
 ## Quy tắc chờ người dùng chốt
 
 | # | Việc | Ghi chú | File sẽ sửa |
 |---|---|---|---|
-| 2 | `content`, `type` của `angle = Acquisition` | `Catalog` (AS7–AS9) và `Announcement` (AS10, AS11) đã chốt | naming |
 | 11 | Phân loại sản phẩm: ngành Đồ chơi chưa có `category_level_1` (ít ưu tiên: ngành này gần như không chạy ads, đã có cảnh báo TX1) | Xem cuối taxonomy-san-pham.md | taxonomy, naming A.3 |
 | 4 | Ad set chỉ chọn vài tỉnh | Phần `location` trong tên ghi thế nào? | naming |
 | 5 | Tỉnh miền Trung | Chưa thuộc `region` nào (naming A.2 R4); chốt trước khi mở cửa hàng ở đó | naming, adset S11 |

@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 49,
+  "version": 50,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1789,7 +1789,11 @@
               }
             }
           },
-          "Acquisition": null,
+          "Acquisition": {
+            "value": "Other",
+            "rule": "naming AS12",
+            "match_campaign_category_level_1": false
+          },
           "Announcement": {
             "value": "Other",
             "rule": "naming AS10",
@@ -1806,7 +1810,19 @@
             "many_brands": "Mixed",
             "format": "PascalCase, không dấu, không khoảng trắng"
           },
-          "Acquisition": null,
+          "Acquisition": {
+            "values": {
+              "Participants": "thu lead, tìm người tham gia (case chính, vd. camp Category có thu lead)",
+              "Employee": "tuyển dụng, chỉ camp budget_group HR"
+            },
+            "agent_handles": {
+              "Participants": true,
+              "Employee": false
+            },
+            "on_employee": "chỉ đọc báo cáo, không thay đổi, báo người dùng tự làm",
+            "if_unknown": "hỏi người dùng, không tự đặt giá trị mới",
+            "rule": "naming AS13"
+          },
           "Announcement": {
             "values": {
               "HotDeal": "bài bán hàng, sản phẩm không gộp được vào một mã Catalog (vd. bỉm và sữa lẫn lộn)",
