@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 45,
+  "version": 46,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -366,7 +366,7 @@
       "angle": {
         "position": 7,
         "values": {
-          "Catalog": "sản phẩm chung một ngành hàng cấp 2",
+          "Catalog": "sản phẩm chung một nhóm sản phẩm cấp 3 (mã thực tế)",
           "Acquisition": "thu lead, tìm khách hàng",
           "Announcement": "các bài còn lại"
         },
