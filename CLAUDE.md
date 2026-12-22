@@ -49,7 +49,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Tạo `.env` theo `docs/01-cai-dat-env.md` (có `META_PAGE_ID`), rồi `node cli.js check`. Chưa có token nên chưa thử API thật.
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
-**Code còn thiếu** (Claude không tự sửa):
+**Code còn thiếu:**
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign.
 - [ ] Guard bắt tiền tố `[AI]` ở mọi đối tượng tạo mới; quy ước mới chỉ ở ad / creative. `panic` tắt campaign có `[AI]`; quy ước mới là tắt
   ad có `[AI]` (naming mục 7). Guard chưa kiểm tra `object_story_id` thuộc `META_PAGE_ID`. Code chưa đọc `policy.json` (bản nháp).
@@ -73,9 +73,14 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 ## Cấm với agent
 
 - Không gọi Marketing API trực tiếp (curl, wget, fetch, script tự viết, `node -e`…). Chỉ dùng `node cli.js`.
-- Không đọc, in, hỏi, hay nhờ dán token; không đọc `.env` dưới bất kỳ hình thức nào. Nếu thiếu token: nhờ người dùng tự điền `.env`.
-- Không sửa `src/guard/`, `src/`, `cli.js`, `plans/`, `logs/`, `.claude/`, `package.json`, `test/`. Chỉ sửa `CLAUDE.md` khi người dùng yêu cầu.
-  Không tự tạo hay sửa file plan; plan chỉ được sinh bởi `node cli.js plan`.
+- **Bí mật chỉ qua Secret Manager.** Token Meta, ID tài khoản quảng cáo (và các ID nhạy cảm khác như Page ID) không bao giờ được
+  ghi vào repo, gõ vào terminal, dán vào chat hay đặt làm tham số lệnh. Con người tự đưa giá trị vào Google Secret Manager; code đọc
+  từ đó lúc chạy. Claude không đọc, in, hỏi, nhờ dán hay tự tạo giá trị bí mật, không đọc `.env` dưới bất kỳ hình thức nào.
+  Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager (trong lúc v1 chưa chuyển xong: tự điền `.env`).
+- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `cli.js`, `test/`, `package.json`, `templates/`, `docs/`,
+  `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
+  báo cáo để người dùng review.
+- Vẫn không tự tạo hay sửa file plan trong `plans/`, không sửa `logs/`: plan chỉ được sinh bởi `node cli.js plan`, log là bằng chứng.
 - Không dùng `--force` nếu người dùng chưa yêu cầu rõ ràng việc vượt bước 20% cho đúng đối tượng đó.
 - Không chạy `node cli.js panic` — lệnh này chỉ dành cho con người.
 - Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ tăng ngân sách theo nhiều bước ≤ 20% qua nhiều ngày). Không tìm cách lách.

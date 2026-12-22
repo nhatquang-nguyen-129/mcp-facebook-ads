@@ -47,7 +47,7 @@ apply ──► verifyPlan (hash) ──► chưa apply? ──► preflight: đ
 3. Thử: `node cli.js plan create-from-template <ten-moi> --vars templates/<ten-moi>.vars.example.json`.
    Lệnh này chỉ lập plan; đừng apply bằng dữ liệu mẫu.
 
-Lưu ý: Claude bị cấm sửa `src/`, `test/`. Thư mục `templates/` thì Claude sửa được, nhưng Claude Code sẽ hỏi bạn trước.
+Lưu ý: từ 2026-12-22 Claude được sửa mọi file trong repo (xem `CLAUDE.md`), trừ `plans/`, `logs/` và bí mật.
 Guard vẫn bảo đảm template mới không thể tạo đối tượng ACTIVE, thiếu tiền tố hay vượt trần.
 
 ## Sửa code / guard

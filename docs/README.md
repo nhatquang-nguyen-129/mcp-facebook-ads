@@ -10,6 +10,7 @@ Tiền tệ VND (1 đơn vị API = 1 ₫), múi giờ Asia/Saigon. Nguyên tắ
 | [03 — Tham khảo CLI](03-cli.md) | Người vận hành, người bảo trì | Mọi lệnh, tham số, mã thoát, định dạng plan và log |
 | [04 — An toàn và khẩn cấp](04-an-toan-khan-cap.md) | Tất cả | Các lớp bảo vệ, quy trình dừng khẩn cấp, xoay token |
 | [05 — Kiến trúc và bảo trì](05-kien-truc.md) | Người sửa code | Cấu trúc thư mục, luồng plan → apply, cách thêm template, chạy test |
+| [06 — Kế hoạch kiến trúc v2 trên Google Cloud](06-kien-truc-v2-gcp.md) | Người quyết định, người sửa code | Bản đề xuất: Cloud Run, Secret Manager, Firestore, bản ghi plan v2, duyệt phía server, lộ trình |
 
 ## Bắt đầu nhanh
 
