@@ -573,7 +573,7 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | 5 | `format` | `Video` | Định dạng quảng cáo của ad set; agent chỉ xử lý `Post` (ảnh, album, chỉ có chữ) và `Video` (video, reel) (AS5) | ✅ |
 | 6 | `strategy` | `PRM` | Loại thời hạn của bài viết: `AWO` hoặc `PRM` (AS1) | ✅ |
 | 7 | `angle` | `Catalog` | Góc nội dung của bài: `Catalog`, `Acquisition`, `Announcement` (AS7) | ✅ |
-| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã ngành hàng cấp 2, 3 chữ cái (AS8) | ✅ `Catalog` · ⏳ angle khác |
+| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã nhóm sản phẩm cấp 3, 3 chữ cái (AS8) | ✅ `Catalog` · ⏳ angle khác |
 | 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9) | ✅ `Catalog` · ⏳ angle khác |
 
 | # | Quy tắc | Máy kiểm tra? |
@@ -584,102 +584,11 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
 | AS6 | `audience`: agent mặc định ghi `Broad`, khớp với cài đặt không chọn sở thích hay tệp ([adset.md](adset.md) S13). Người dùng yêu cầu chọn sở thích hoặc tệp thì không được ghi `Broad`; agent hỏi mã cần dùng. | ⏳ policy.json |
-| AS7 | `angle`, `content`, `type` **sâu dần**: `angle` là góc nội dung, `content` chi tiết hơn, `type` chi tiết nhất. `angle` có 3 giá trị: **`Catalog`** — bài có các sản phẩm **chung một ngành hàng cấp 2**; **`Acquisition`** — bài thu lead, tìm khách hàng; **`Announcement`** — mọi bài còn lại. | ⏳ policy.json |
-| AS8 | `angle = Catalog` → `content` là **mã ngành hàng cấp 2, đúng 3 chữ cái IN HOA**, theo bảng dưới. Ngành chưa có mã thì agent hỏi, không tự đặt. **Mỗi mã cấp 2 thuộc đúng một ngành hàng cấp 1** (`category_level_1`, mục A.3); đây là cách phân loại **chính thức**. `pillar` chỉ là tên tiếng Việt phổ biến hơn, dùng để tham khảo (vd. `CER` thuộc `Nutrition`, cũng có thể coi thuộc `AnDam`). _Đề xuất của Claude, chờ xác nhận:_ mã `content` phải thuộc `category_level_1` của campaign (camp `Nutrition` → `PWD`, `CER`… được; `DPR` không được). | ⏳ policy.json |
+| AS7 | `angle`, `content`, `type` **sâu dần**: `angle` là góc nội dung, `content` chi tiết hơn, `type` chi tiết nhất. `angle` có 3 giá trị: **`Catalog`** — bài có các sản phẩm **chung một nhóm sản phẩm cấp 3** ([taxonomy-san-pham.md](taxonomy-san-pham.md)); **`Acquisition`** — bài thu lead, tìm khách hàng; **`Announcement`** — mọi bài còn lại. | ⏳ policy.json |
+| AS8 | `angle = Catalog` → `content` là **mã nhóm sản phẩm cấp 3, đúng 3 chữ cái IN HOA**, theo [taxonomy-san-pham.md](taxonomy-san-pham.md). Nhóm chưa có mã thì agent hỏi, không tự đặt. Phân loại 3 cấp: **ngành cấp 1** (`category_level_1`, mục A.3, cách phân loại **chính thức**) → **nhóm cấp 2** (không có mã; tên tiếng Việt chính là `pillar`, vd. "Ăn dặm" ≈ `AnDam`) → **mã cấp 3**. _Đề xuất của Claude, chờ xác nhận:_ mã `content` phải thuộc `category_level_1` của campaign (camp `Nutrition` → `PWD`, `CER`… được; `PDP` không được). | ⏳ policy.json |
 | AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ⏳ policy.json |
 
-**Mã nhóm sản phẩm cho `content` (`angle = Catalog`)** 🟡
-
-Chép từ ghi chú của người dùng (tài liệu Google Docs, mục Naming convention › Adset), Claude sắp xếp lại theo ngành cấp 1 và sửa lỗi chính tả.
-**Phân loại chính thức là ngành hàng cấp 1** (tiêu đề từng bảng): mỗi mã cấp 2 thuộc một ngành cấp 1. Cột `pillar` chỉ để tham khảo
-(tên tiếng Việt phổ biến hơn), không dùng để phân loại; `?` là chưa rõ.
-Ký hiệu cột Nguồn: ✅ ngành cấp 1 có trong ghi chú hoặc người dùng đã xác nhận · 🟡 ghi chú để trống, **Claude đề xuất, chờ xác nhận**.
-
-`Prenatal` — mẹ bầu
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `MML` | Maternity Milk | Sữa bầu | `MeBau` | ✅ |
-| `MSU` | Maternity Supplement | Vitamin, thực phẩm bổ sung cho mẹ bầu | `MeBau` | ✅ |
-| `PGR` | Prenatal Grains | Ngũ cốc cho mẹ bầu | `MeBau` | ✅ |
-| `STC` | Stretch Cream | Kem chống rạn da | `MeBau` | ✅ |
-| `BRP` | Breast Pad | Miếng lót thấm sữa | `MeBau` | ✅ |
-| `BPM` | Breast Pump | Máy hút sữa | `MeBau` | ✅ |
-| `MSC` | Milk Storage Cap | Nắp, dụng cụ trữ sữa | `MeBau` | 🟡 |
-
-`Nutrition` — dinh dưỡng
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `PWD` | Powdered Milk | Sữa bột | `SuaBot` | ✅ |
-| `RTD` | Ready-to-Drink | Sữa nước | `SuaNuoc` | ✅ |
-| `CFD` | Complementary Feeding | Ăn dặm | `AnDam` | ✅ |
-| `CER` | Cereal | Ngũ cốc, bột ăn dặm | `AnDam` ? | ✅ |
-| `PUR` | Puree | Đồ ăn nghiền | `AnDam` ? | ✅ |
-| `IML` | Instant Meal | Cháo, đồ ăn liền | `AnDam` ? | ✅ |
-| `SEA` | Seasoning | Gia vị, dầu ăn dặm | `AnDam` ? | ✅ |
-| `SNK` | Snack | Bánh ăn vặt | `AnDam` ? | ✅ |
-| `FER` | Fermented Food | Sữa chua, đồ lên men | ? | ✅ |
-| `BEV` | Beverage | Đồ uống | ? | ✅ |
-| `VTM` | Vitamin | Vitamin | `Vitamin` | ✅ |
-| `PRO` | Probiotic | Men vi sinh | `Vitamin` ? | 🟡 |
-| `SYR` | Syrup | Siro | `Vitamin` ? | 🟡 |
-
-`Diaper` — bỉm tã
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `DPR` | Diaper | Bỉm, tã | `BimTa` | ✅ |
-| `INS` | Insole | Miếng lót (người dùng: có lẽ) | `BimTa` ? | ✅ |
-
-`Infant` — đồ sơ sinh, chăm sóc bé
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `BTL` | Bottle | Bình sữa | `DoSoSinh` | ✅ |
-| `NIP` | Nipple | Núm ti | `DoSoSinh` | ✅ |
-| `BCL` | Bottle Cleanser | Nước rửa bình sữa | `DoSoSinh` | ✅ |
-| `TCP` | Training Cup | Cốc tập uống | `DoSoSinh` | ✅ |
-| `TTH` | Teether | Gặm nướu | `DoSoSinh` | ✅ |
-| `TBR` | Tooth Brush | Bàn chải đánh răng | `DoSoSinh` ? | 🟡 |
-| `TCL` | Tongue Cleaner | Gạc rơ lưỡi | `DoSoSinh` ? | 🟡 |
-| `WIP` | Wipes | Khăn khô, khăn ướt | `DoSoSinh` ? | ✅ |
-| `LND` | Laundry | Giặt xả | `GiatXa` | ✅ |
-| `BTH` | Bath | Tắm gội | ? | 🟡 |
-| `NAS` | Nasal Care | Vệ sinh mũi | ? | 🟡 |
-| `SAL` | Saline | Nước muối sinh lý | ? | 🟡 |
-| `REP` | Repellent | Kem, xịt chống côn trùng | ? | 🟡 |
-| `EOI` | Essential Oil | Tinh dầu | ? | 🟡 |
-| `DER` | Dermatology | Kem bôi ngoài da | ? | 🟡 |
-| `RAS` | Rash | Kem trị hăm, kích ứng da (nhóm con của `DER`) | ? | 🟡 |
-| `SPF` | Sun Protection Factor | Kem chống nắng (nhóm con của `DER`) | ? | 🟡 |
-| `BDL` | Body Lotion | Kem dưỡng thể, dưỡng ẩm (nhóm con của `DER`) | ? | 🟡 |
-
-`Gear` — đồ dùng
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `FED` | Feeding | Đồ dùng ăn uống | `DoDung` | ✅ |
-| `FTY` | Food Tray | Khay ăn | `DoDung` ? | 🟡 |
-| `WRM` | Warmer | Máy hâm, đun nóng | `DoDung` | ✅ |
-| `STR` | Stroller | Xe đẩy | `DoDung` ? | 🟡 |
-| `BST` | Baby Seat | Ghế ngồi ô tô | `DoDung` | ✅ |
-| `CLP` | Clipper | Tông đơ | `DoDung` ? | 🟡 |
-| `ACS` | Accessories | Phụ kiện | ? | 🟡 |
-
-`Fashion` — thời trang
-
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
-|---|---|---|---|---|
-| `APR` | Apparel | Quần áo | `ThoiTrang` | ✅ |
-| `NWB` | Newborn | Quần áo sơ sinh | `ThoiTrang` ? | 🟡 |
-| `HAT` | Hat | Mũ cho bé | `ThoiTrang` ? | 🟡 |
-| `FWR` | Footwear | Giày dép | `ThoiTrang` ? | 🟡 |
-| `SPJ` | Sun Protect Jacket | Áo chống nắng | `ThoiTrang` ? | 🟡 |
-| `BPK` | Backpack | Ba lô | `ThoiTrang` | ✅ |
-
-**Đã sửa so với ghi chú:** `LND` ghi 2 lần, gộp còn 1; "Essentail" → "Essential"; bỏ 2 dòng không đọc được ("Acsc", "Âcs").
-Mã chưa có trong bảng thì agent hỏi, không tự đặt (AS8).
+**Mã cho `content` (`angle = Catalog`):** xem [taxonomy-san-pham.md](taxonomy-san-pham.md), phân loại sản phẩm 3 cấp (ngành cấp 1 → nhóm cấp 2 → mã nhóm sản phẩm cấp 3).
 
 Ví dụ phần cuối tên ad set: chỉ Bellamy Organic → `Catalog|PWD|BellamyOrganic`; nhiều dòng Bellamy → `Catalog|PWD|Bellamy`;
 nhiều nhãn sữa bột lẫn lộn → `Catalog|PWD|Mixed`.
@@ -802,3 +711,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | Mục 2: AS7 `angle` (`Catalog`, `Acquisition`, `Announcement`), sâu dần tới `content`, `type`; AS8 `Catalog` → `content` là mã ngành cấp 2 3 chữ cái (`PWD`, `RTD`); AS9 `type` là tên dòng / tên nhãn / `Mixed`. Việc `content` khớp `pillar` là đề xuất của Claude | Chốt 3 thành phần cuối của tên ad set, bắt đầu từ `Catalog` |
 | 2026-12-22 | Người dùng cung cấp, Claude soạn | Mục 2: bảng 53 mã nhóm sản phẩm cho `content` của `Catalog`, chép từ ghi chú của người dùng, sắp theo ngành cấp 1; ngành cấp 1 / `pillar` của các mã ghi chú để trống là đề xuất của Claude (🟡) | Thay dòng "chờ" trong bảng mã |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bảng mã nhóm sản phẩm: phân loại chính thức theo ngành cấp 1, `pillar` chỉ tham khảo; `WIP` → `Infant`, `BST` → `Gear`, `INS` (miếng lót) → `Diaper`. AS8: đề xuất kiểm tra đổi từ khớp `pillar` sang thuộc `category_level_1` của campaign | Ngành cấp 1 là cách phân loại chính |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Mã `content` của `Catalog` chuyển sang phân loại 3 cấp (cấp 1 `category_level_1` → cấp 2 không mã, là `pillar` → mã cấp 3), bảng ở taxonomy-san-pham.md, thay bảng 53 mã cũ; sửa AS7, AS8 | Theo tab Taxonomy của file kế hoạch Digital |

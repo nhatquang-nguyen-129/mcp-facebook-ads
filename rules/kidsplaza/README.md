@@ -71,6 +71,7 @@ mới chạy được theo quy ước mới (xem `naming-convention.md` mục 7)
 | [campaign.md](campaign.md) | Tuỳ chọn cấp campaign: phạm vi của agent, cấu trúc 1-N-N, ngân sách ngày và ngân sách tổng… |
 | [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, tối ưu, lịch chạy, placement, ngân sách; **quy trình thêm bài mới** |
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
+| [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
 | [viec-dang-do.md](viec-dang-do.md) | Quy tắc chờ chốt, việc của người dùng, code còn thiếu |
 
