@@ -37,10 +37,10 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   tần suất, giờ chạy (bài khuyến mại đến cuối tuần: từ lúc set đến 23:59 Chủ nhật), barem và cách hạ ngân sách (S18–S20).
 - Tên ad set: `location` (mã 3 ký tự, `NAT` / `NOR` / `SOU`), `angle` = `Catalog` / `Announcement` / `Acquisition` (naming AS3–AS13).
 - Tên ad / creative: tiền tố `[AI] ` + tên tự do; kiểm tra trước khi tạo ad: Page KidsPlaza, bài công khai, định dạng khớp (ad.md A7–A10).
+- Mặc định ad: không gắn nút, tắt Advantage+ creative và multi-advertiser ads, Instagram `cuahangmevabekidsplaza`, `url_tags` UTM cố định (ad.md A4–A6, A11–A13).
 
 **Quy tắc chờ người dùng chốt:**
-- [ ] Mặc định cấp ad còn lại. Claude đề xuất, chưa chốt: tắt Advantage+ creative (`degrees_of_freedom_spec`); tắt multi-advertiser ads
-  (`contextual_multi_ads`); IG theo tài khoản gắn với Page; không gửi `url_tags`, tracking; A4 (CTA), A6 (nội dung) ghi "không áp dụng" → ad.md, policy.
+- [ ] `tracking_specs` của ad (ad.md A5): người dùng đang xem xét. Đến khi chốt: không gửi. (`url_tags` đã chốt.)
 - [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng; thiếu thì chưa gửi được targeting. Người dùng hẹn làm sau → policy, adset S11.
 - [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).

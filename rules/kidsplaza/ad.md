@@ -14,9 +14,12 @@
 | A8 | **Page phải là Page KidsPlaza**, ít nhất với camp `Category`: bài viết thuộc Page khai báo ở `META_PAGE_ID` (ID không ghi vào repo), tức `object_story_id` có dạng `<META_PAGE_ID>_<post_id>`. Bài của Page khác thì dừng và báo, không tạo | ⏳ guard · ⏳ policy.json |
 | A9 | Bài viết phải còn công khai, chưa xoá hay ẩn | ⏳ code (CLI chưa đọc được bài) |
 | A10 | Định dạng bài (ảnh / video…) khớp `format` trong tên ad set (naming mục 2). Trước khi CLI đọc được bài: agent hỏi người dùng định dạng, bảng plan hiện link bài để soát | ⏳ code · Claude + người duyệt |
-| A4 | _(điền: CTA mặc định, ví dụ "Gửi tin nhắn")_ | ⏳ policy.json |
-| A5 | _(điền: tham số URL / UTM nếu có link)_ | ⏳ policy.json |
-| A6 | _(điền: ngôn ngữ, nội dung cấm: giá, cam kết hiệu quả…)_ | |
+| A4 | **Không gắn nút (CTA).** Agent không gửi `call_to_action`, ad dùng bài viết đúng như đang hiển thị trên Page | ⏳ guard · ⏳ policy.json |
+| A5 | **`url_tags` luôn gửi đúng chuỗi:** `utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`. Không đổi, không thêm bớt tham số; Meta tự thay `{{…}}`. **Tracking (`tracking_specs`): chưa chốt**, người dùng đang xem xét; đến khi chốt agent không gửi | ⏳ guard · ⏳ policy.json |
+| A6 | Nội dung: **không áp dụng**. Agent không viết hay sửa nội dung; ad dùng nguyên bài có sẵn (A2) | — |
+| A11 | **Tắt Advantage+ creative:** mọi tối ưu creative tự động trong `degrees_of_freedom_spec` đều đặt opt-out, không bật mục nào | ⏳ guard · ⏳ policy.json |
+| A12 | **Tắt multi-advertiser ads:** `contextual_multi_ads` đặt opt-out | ⏳ guard · ⏳ policy.json |
+| A13 | **Identity:** Facebook Page `KidsPlaza.vn` (bài viết thuộc `META_PAGE_ID`, A8); Instagram profile là tài khoản gắn với Page, hiện là `cuahangmevabekidsplaza`. Agent không chọn tài khoản Instagram khác; Page chưa gắn Instagram hoặc gắn tài khoản khác thì dừng và báo | ⏳ code · ⏳ policy.json |
 
 ## Khuyến nghị
 
@@ -31,3 +34,5 @@
 | 2026-12-21 | Người dùng chốt, Claude soạn | A3: mỗi ad set đúng 1 ad | Cấu trúc 1-N-N |
 | 2026-12-22 | Người dùng chốt, Claude soạn | A7: tên ad `[AI] ` + tên tự do, creative giống tên ad | Tag AI chuyển từ campaign xuống ad |
 | 2026-12-22 | Người dùng chốt, Claude soạn | A8–A10: bài của Page KidsPlaza (ít nhất camp Category), còn công khai, định dạng khớp `format` của ad set | Rule cứng trước khi tạo ad |
+| 2026-12-22 | Người dùng chốt, Claude soạn | A4: không gắn nút; A6: không áp dụng; A11, A12: tắt Advantage+ creative và multi-advertiser ads; A13: Page `KidsPlaza.vn`, Instagram `cuahangmevabekidsplaza`. A5 (`url_tags`, tracking) để người dùng xem xét | Theo đề xuất của Claude và thiết lập Identity hiện tại trên Ads Manager |
+| 2026-12-22 | Người dùng chốt | A5: `url_tags` cố định `utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`; `tracking_specs` vẫn chờ chốt | Quy ước UTM người dùng luôn dùng |
