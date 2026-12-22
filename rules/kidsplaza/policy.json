@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 37,
+  "version": 38,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -362,7 +362,47 @@
         "position": 4,
         "agent_default": "Broad"
       },
-      "_todo": "xác nhận angle, content, type — naming mục 2"
+      "_todo": "content, type của Acquisition / Announcement; mã ngành cấp 2 còn lại — naming AS7–AS9",
+      "angle": {
+        "position": 7,
+        "values": {
+          "Catalog": "sản phẩm chung một ngành hàng cấp 2",
+          "Acquisition": "thu lead, tìm khách hàng",
+          "Announcement": "các bài còn lại"
+        },
+        "depth": "angle > content > type, sâu dần",
+        "status": "final"
+      },
+      "content": {
+        "position": 8,
+        "by_angle": {
+          "Catalog": {
+            "rule": "mã ngành hàng cấp 2, 3 chữ cái IN HOA",
+            "pattern": "^[A-Z]{3}$",
+            "codes": {
+              "PWD": "SuaBot",
+              "RTD": "SuaNuoc"
+            },
+            "if_unknown": "hỏi người dùng",
+            "match_campaign_pillar": "đề xuất, chờ xác nhận"
+          },
+          "Acquisition": null,
+          "Announcement": null
+        }
+      },
+      "type": {
+        "position": 9,
+        "by_angle": {
+          "Catalog": {
+            "one_product_line": "tên dòng (BellamyOrganic)",
+            "many_lines_one_brand": "tên nhãn (Bellamy)",
+            "many_brands": "Mixed",
+            "format": "PascalCase, không dấu, không khoảng trắng"
+          },
+          "Acquisition": null,
+          "Announcement": null
+        }
+      }
     },
     "ad": {
       "status": "todo"

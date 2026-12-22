@@ -11,7 +11,7 @@
 
 | # | Việc | Ghi chú | File sẽ sửa |
 |---|---|---|---|
-| 2 | `angle`, `content`, `type` trong tên ad set | Người dùng hẹn làm sau. Hiện phải hỏi mỗi lần tạo | naming |
+| 2 | `content`, `type` của `angle = Acquisition` và `Announcement`; mã 3 chữ cái cho các ngành cấp 2 còn lại (ngoài `PWD`, `RTD`) | `Catalog` đã chốt (naming AS7–AS9). Có cần `content` khớp `pillar` của campaign không (AS8, đề xuất của Claude)? | naming |
 | 4 | Ad set chỉ chọn vài tỉnh | Phần `location` trong tên ghi thế nào? | naming |
 | 5 | Tỉnh miền Trung | Chưa thuộc `region` nào (naming A.2 R4); chốt trước khi mở cửa hàng ở đó | naming, adset S11 |
 | 6 | Tên ad và creative, các tuỳ chọn cấp ad | Chưa bắt đầu | naming, ad |

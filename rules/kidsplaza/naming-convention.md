@@ -572,9 +572,9 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | 4 | `audience` | `Broad` | Đối tượng rộng, không chọn sở thích hay tệp; mặc định của agent (AS6) | ✅ |
 | 5 | `format` | `Video` | Định dạng quảng cáo của ad set; agent chỉ xử lý `Post` (ảnh, album, chỉ có chữ) và `Video` (video, reel) (AS5) | ✅ |
 | 6 | `strategy` | `PRM` | Loại thời hạn của bài viết: `AWO` hoặc `PRM` (AS1) | ✅ |
-| 7 | `angle` | `Catalog` | _(chờ người dùng giải thích)_ | ⏳ |
-| 8 | `content` | `PWD` | _(chờ người dùng giải thích)_ | ⏳ |
-| 9 | `type` | `BellamyOrganicGuard` | Tên sản phẩm / nội dung bài viết | 🟡 Claude suy từ ví dụ |
+| 7 | `angle` | `Catalog` | Góc nội dung của bài: `Catalog`, `Acquisition`, `Announcement` (AS7) | ✅ |
+| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã ngành hàng cấp 2, 3 chữ cái (AS8) | ✅ `Catalog` · ⏳ angle khác |
+| 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9) | ✅ `Catalog` · ⏳ angle khác |
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
@@ -584,6 +584,20 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
 | AS6 | `audience`: agent mặc định ghi `Broad`, khớp với cài đặt không chọn sở thích hay tệp ([adset.md](adset.md) S13). Người dùng yêu cầu chọn sở thích hoặc tệp thì không được ghi `Broad`; agent hỏi mã cần dùng. | ⏳ policy.json |
+| AS7 | `angle`, `content`, `type` **sâu dần**: `angle` là góc nội dung, `content` chi tiết hơn, `type` chi tiết nhất. `angle` có 3 giá trị: **`Catalog`** — bài có các sản phẩm **chung một ngành hàng cấp 2**; **`Acquisition`** — bài thu lead, tìm khách hàng; **`Announcement`** — mọi bài còn lại. | ⏳ policy.json |
+| AS8 | `angle = Catalog` → `content` là **mã ngành hàng cấp 2, đúng 3 chữ cái IN HOA**, theo bảng dưới. Ngành chưa có mã thì agent hỏi, không tự đặt. _Đề xuất của Claude, chờ xác nhận:_ `content` phải khớp `pillar` của campaign (camp `SuaBot` → `PWD`). | ⏳ policy.json |
+| AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ⏳ policy.json |
+
+**Mã ngành hàng cấp 2 cho `content` (`angle = Catalog`):**
+
+| Mã | Nghĩa | `pillar` tương ứng |
+|---|---|---|
+| `PWD` | Powdered milk — sữa bột | `SuaBot` |
+| `RTD` | Ready to drink — sữa nước | `SuaNuoc` |
+| _(chờ)_ | Ăn dặm, vitamin, mẹ bầu, bỉm tã, đồ sơ sinh, giặt xả, đồ dùng, thời trang | `AnDam` `Vitamin` `MeBau` `BimTa` `DoSoSinh` `GiatXa` `DoDung` `ThoiTrang` |
+
+Ví dụ phần cuối tên ad set: chỉ Bellamy Organic → `Catalog|PWD|BellamyOrganic`; nhiều dòng Bellamy → `Catalog|PWD|Bellamy`;
+nhiều nhãn sữa bột lẫn lộn → `Catalog|PWD|Mixed`.
 
 | `location` | Ad set chạy |
 |---|---|
@@ -700,3 +714,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS2: chỉ `PRM` có thời gian chạy giới hạn mới đặt ngày dừng | Khớp adset.md S17 |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS1: `AWO` / `PRM` là nhãn nội dung toàn cục, không phải bước setup; `AWO` chạy lại được cho các tháng sau; `PRM` có 2 loại: (a) chỉ trong tháng, trùng camp; (b) kết thúc trước camp. AS2: hỏi loại (a) hay (b) | Làm rõ nghĩa nhãn |
 | 2026-12-22 | Người dùng chốt, Claude soạn | TG10: trỏ sang adset.md mục Thêm bài mới (duplicate.md đã xoá) | Gộp quy trình vào adset.md |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Mục 2: AS7 `angle` (`Catalog`, `Acquisition`, `Announcement`), sâu dần tới `content`, `type`; AS8 `Catalog` → `content` là mã ngành cấp 2 3 chữ cái (`PWD`, `RTD`); AS9 `type` là tên dòng / tên nhãn / `Mixed`. Việc `content` khớp `pillar` là đề xuất của Claude | Chốt 3 thành phần cuối của tên ad set, bắt đầu từ `Catalog` |
