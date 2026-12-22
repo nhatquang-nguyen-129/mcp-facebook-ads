@@ -6,6 +6,7 @@
 
 - **Cấp campaign** của `track = Category`: tên, các tham số gửi lên Meta, campaign spending limit, chọn `Reach` / `Engage`.
 - **Cấp ad set** của `Category`: vị trí, đối tượng, placement, giá thầu, tần suất, giờ bắt đầu / kết thúc, barem ngân sách và cách hạ theo mốc (S18–S20).
+- **Tên ad set, `angle = Catalog`**: `content` theo mã thực tế cấp 3 (bắt buộc thuộc `category_level_1` của campaign, ngoại lệ `FWR`), `type` theo dòng / nhãn / `Mixed` (naming AS7–AS9, taxonomy-san-pham.md).
 
 ## Quy tắc chờ người dùng chốt
 

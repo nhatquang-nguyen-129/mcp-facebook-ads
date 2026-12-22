@@ -15,7 +15,7 @@ Nguồn: tab Taxonomy của file kế hoạch Digital (người dùng quản lý
 **Agent dùng mã thực tế** khi đặt `content` của ad set. Chỉ dùng mã chi tiết khi người dùng nói rõ muốn tách riêng
 (vd. ad set chỉ chạy tã dán → `TDP`). Mã thực tế trùng mã chi tiết ở các nhóm không cần gộp.
 
-Các nhóm đang gộp ở mã thực tế:
+Các nhóm đang gộp ở mã thực tế (người dùng xác nhận 2026-12-22):
 
 | Mã thực tế | Gộp các nhóm | Căn cứ |
 |---|---|---|
@@ -464,3 +464,4 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi chéo 21313 → `IML` Instant Meal (cháo, cơm, mì ăn liền) và 21314 → `BEV` Beverage (nước ép, trà) ở cả sheet và repo. Sheet đã bỏ 2 cột mã cấp 2, cột mã thực tế giờ là cột I | Hai cặp tên và mã bị đảo |
 | 2026-12-22 | Người dùng yêu cầu, Claude soạn | Thêm cảnh báo TX1: set ads dùng mã ngành 7 Đồ chơi phải cảnh báo và chờ xác nhận | Ngành Đồ chơi gần như không bao giờ chạy ads |
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi mã chi tiết ở sheet và repo: sữa bột cho mẹ `MML` → `MPM` (để `MML` chỉ là mã gộp), `MNF` → `PGR`, `SKC` → `DER` (mã chi tiết trùng mã thực tế, bỏ khỏi bảng gộp). `FWR` gộp 2 ngành cấp 1 là ngoại lệ chính thức | Bớt nhầm lẫn giữa mã chi tiết và mã thực tế |
+| 2026-12-22 | Người dùng xác nhận | Chốt 8 mã gộp thực tế: `MML`, `DPR`, `NWB` (tách `NGS`), `FWR`, `FED` (tách `TCP`), `APR`, `HAT`, `ACS` | Đúng thực tế chạy |
