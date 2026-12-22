@@ -724,4 +724,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS8: `FWR` thành ngoại lệ chính thức, dùng ở camp `Infant` và `Fashion` | Thực tế giày tập đi và giày thời trang chạy chung |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS10, AS11: `Announcement` → `content` luôn `Other`, `type` là `HotDeal` / `Gift` / `Minigame`; bài nhiều nhóm sản phẩm không gộp được thì là `HotDeal` | Chốt phần tên ad set cho bài ngoài sản phẩm |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS12, AS13: `Acquisition` → `content` luôn `Other`, `type` là `Participants` (chính) hoặc `Employee` (tuyển dụng, agent không xử lý) | Chốt phần tên ad set cho bài thu lead |
-| 2026-12-22 | Người dùng chốt, Claude soạn | AS10: ghi tỷ lệ, `Catalog` phổ biến nhất toàn cục; trong `Announcement`, `HotDeal` khoảng 90
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS10: ghi tỷ lệ, `Catalog` phổ biến nhất toàn cục; trong `Announcement`, `HotDeal` khoảng 90% | Người dùng làm rõ con số 90% |
