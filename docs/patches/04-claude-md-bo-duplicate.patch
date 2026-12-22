@@ -1,0 +1,20 @@
+--- a/CLAUDE.md	2026-12-22 10:58:24
++++ b/CLAUDE.md	2026-12-22 10:58:24
+@@ -14,7 +14,7 @@
+ ## Quy tắc setup KidsPlaza
+ 
+ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân sách: đọc `rules/kidsplaza/README.md` và các file liên quan
+-(`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `duplicate.md`). Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
++(`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`). Quy trình thêm bài mới nằm ở `adset.md`. Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
+ 
+ - **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
+   của ad set. **Chưa tạo mới, chưa nhân bản.** Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
+@@ -27,7 +27,7 @@
+ 
+ ## Việc đang tiến hành (cập nhật 2026-12-21)
+ 
+-- [ ] Áp `docs/patches/01-guard-chi-camp-category.patch` để guard tự chặn camp ngoài `Category`. Trước khi áp, giới hạn
++- [x] Áp `docs/patches/01-guard-chi-camp-category.patch` để guard tự chặn camp ngoài `Category`. Trước khi áp, giới hạn
+   giai đoạn 1 chỉ dựa vào Claude tự tuân thủ.
+ - [ ] Code vẫn dùng tiền tố `[AI]` (guard, `panic`, template, `/tao-camp`), chưa theo đuôi `|AI`. `policy.json` là bản nháp, code chưa đọc.
+ - [ ] Chốt cấp ad set: tên, ad set nguồn để nhân bản, `end_time`.
