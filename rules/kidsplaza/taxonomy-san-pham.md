@@ -21,7 +21,6 @@ Các nhóm đang gộp ở mã thực tế:
 |---|---|---|
 | `MML` | Sữa bột cho mẹ, sữa nước cho mẹ | Ghi chú của người dùng chỉ có `MML` |
 | `PGR` | Thực phẩm dinh dưỡng cho mẹ | Ghi chú: Prenatal Grains |
-| `CFD` | Váng sữa / sữa chua, và toàn bộ nhóm Ăn dặm (8 nhóm) | Cột mã cấp 2 của sheet ghi `CFD` cho nhóm 212, 213 |
 | `DPR` | Tã quần, tã dán | Người dùng: thường chạy chung bỉm tã |
 | `NWB` | Quần áo sơ sinh basic và thời trang bé trai / bé gái (41 nhóm, trừ set quà `NGS`) | Ghi chú: Newborn |
 | `FWR` | Giày, dép tập đi; giày, dép thời trang | Ghi chú: Footwear |
@@ -130,19 +129,19 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 | Mã thực tế | Mã chi tiết | Product group | Tên tiếng Việt | Mã nhóm |
 |---|---|---|---|---|
-| `CFD` | `FER` | Fermented Food | Váng sữa, sữa chua, phô mai | 21211 |
+| `FER` | `FER` | Fermented Food | Váng sữa, sữa chua, phô mai | 21211 |
 
 **213 · Ăn dặm**
 
 | Mã thực tế | Mã chi tiết | Product group | Tên tiếng Việt | Mã nhóm |
 |---|---|---|---|---|
-| `CFD` | `CER` | Cereal | Bột ăn dặm, gạo | 21311 |
-| `CFD` | `SNK` | Snack | Bánh ăn dặm, thực phẩm 4-12m | 21312 |
-| `CFD` | `BEV` | Beverage | Cháo, cơm, mì, thực phẩm chế biến - ăn liền | 21313 |
-| `CFD` | `IML` | Instant Meal | Nước ép, trà, nước dinh dưỡng | 21314 |
-| `CFD` | `PUR` | Puree | Trái cây nghiền, dinh dưỡng đóng lọ | 21315 |
-| `CFD` | `TSN` | Toddler Snack | Bánh, kẹo dinh dưỡng, thực phẩm + 1 year | 21316 |
-| `CFD` | `SEA` | Seasoning | Gia vị, thực phẩm chế biến | 21317 |
+| `CER` | `CER` | Cereal | Bột ăn dặm, gạo | 21311 |
+| `SNK` | `SNK` | Snack | Bánh ăn dặm, thực phẩm 4-12m | 21312 |
+| `BEV` | `BEV` | Beverage | Cháo, cơm, mì, thực phẩm chế biến - ăn liền | 21313 |
+| `IML` | `IML` | Instant Meal | Nước ép, trà, nước dinh dưỡng | 21314 |
+| `PUR` | `PUR` | Puree | Trái cây nghiền, dinh dưỡng đóng lọ | 21315 |
+| `TSN` | `TSN` | Toddler Snack | Bánh, kẹo dinh dưỡng, thực phẩm + 1 year | 21316 |
+| `SEA` | `SEA` | Seasoning | Gia vị, thực phẩm chế biến | 21317 |
 
 **214 · Thực phẩm chức năng cho bé**
 
@@ -453,10 +452,9 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 ## Cần người dùng xem lại
 
-- **`BEV` / `IML` (21313, 21314) có vẻ bị đảo** trong sheet: 21313 "Cháo, cơm, mì… ăn liền" đang mang `Beverage` / `BEV`, còn
+- **`BEV` / `IML` (21313, 21314) có vẻ bị đảo** (cần sửa sớm: ăn dặm chạy theo từng mã cấp 3) trong sheet: 21313 "Cháo, cơm, mì… ăn liền" đang mang `Beverage` / `BEV`, còn
   21314 "Nước ép, trà, nước dinh dưỡng" mang `Instant Meal` / `IML`. Claude giữ nguyên như sheet, chưa sửa.
 - **Ngành 7 Đồ chơi** chưa có giá trị `category_level_1` (A.3 chỉ có 8 giá trị). Cần thêm (vd. `Toy`) hoặc xếp vào `Other`.
-- Cột mã cấp 2 trong sheet còn ghi `Complementary Feeding` / `CFD` ở nhóm 212, 213; theo quy ước cấp 2 không có mã (mã thực tế đã dùng `CFD`).
 - `MML` vừa là mã chi tiết của "Sữa bột cho mẹ", vừa là mã thực tế của cả nhóm sữa cho mẹ.
 
 ## Lịch sử thay đổi
@@ -465,3 +463,4 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 |---|---|---|---|
 | 2026-12-22 | Người dùng chốt cấu trúc, Claude đặt mã | Tạo bảng 3 cấp từ tab Taxonomy: điền mã cấp 1 cho ngành 1–6 và 184 mã cấp 3 còn trống (12 mã đã có giữ nguyên) | Thay bảng mã rời rạc trong ghi chú |
 | 2026-12-22 | Người dùng yêu cầu, Claude đặt mã | Thêm cột mã thực tế (sheet cột K "Ad Code (thực tế)"): gộp 11 nhóm theo ghi chú của người dùng và cột `CFD` của sheet; agent dùng mã thực tế cho `content` của ad set | Một số nhóm luôn chạy chung, vd. tã quần + tã dán = `DPR` |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ `CFD`: cấp 2 không có mã nên mã này không tồn tại; xoá ở cột cấp 2 của sheet. Mã thực tế của Váng sữa và Ăn dặm dùng mã cấp 3 riêng (`FER`, `CER`, `SNK`, `BEV`, `IML`, `PUR`, `TSN`, `SEA`) vì nhóm này có chạy riêng | Người dùng xác nhận |

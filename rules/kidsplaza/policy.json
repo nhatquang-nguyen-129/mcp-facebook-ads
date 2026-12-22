@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 42,
+  "version": 43,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1424,56 +1424,56 @@
                   "level2": "Váng sữa, sữa chua, phô mai",
                   "en": "Fermented Food",
                   "vi": "Váng sữa, sữa chua, phô mai",
-                  "ad_code": "CFD"
+                  "ad_code": "FER"
                 },
                 "CER": {
                   "group": "21311",
                   "level2": "Ăn dặm",
                   "en": "Cereal",
                   "vi": "Bột ăn dặm, gạo",
-                  "ad_code": "CFD"
+                  "ad_code": "CER"
                 },
                 "SNK": {
                   "group": "21312",
                   "level2": "Ăn dặm",
                   "en": "Snack",
                   "vi": "Bánh ăn dặm, thực phẩm 4-12m",
-                  "ad_code": "CFD"
+                  "ad_code": "SNK"
                 },
                 "BEV": {
                   "group": "21313",
                   "level2": "Ăn dặm",
                   "en": "Beverage",
                   "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền",
-                  "ad_code": "CFD"
+                  "ad_code": "BEV"
                 },
                 "IML": {
                   "group": "21314",
                   "level2": "Ăn dặm",
                   "en": "Instant Meal",
                   "vi": "Nước ép, trà, nước dinh dưỡng",
-                  "ad_code": "CFD"
+                  "ad_code": "IML"
                 },
                 "PUR": {
                   "group": "21315",
                   "level2": "Ăn dặm",
                   "en": "Puree",
                   "vi": "Trái cây nghiền, dinh dưỡng đóng lọ",
-                  "ad_code": "CFD"
+                  "ad_code": "PUR"
                 },
                 "TSN": {
                   "group": "21316",
                   "level2": "Ăn dặm",
                   "en": "Toddler Snack",
                   "vi": "Bánh, kẹo dinh dưỡng, thực phẩm + 1 year",
-                  "ad_code": "CFD"
+                  "ad_code": "TSN"
                 },
                 "SEA": {
                   "group": "21317",
                   "level2": "Ăn dặm",
                   "en": "Seasoning",
                   "vi": "Gia vị, thực phẩm chế biến",
-                  "ad_code": "CFD"
+                  "ad_code": "SEA"
                 },
                 "VTM": {
                   "group": "21411",
