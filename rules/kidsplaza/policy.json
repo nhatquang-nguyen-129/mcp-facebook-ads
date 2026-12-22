@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 35,
+  "version": 36,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1231,6 +1231,7 @@
             "a_within_month_same_as_campaign": null,
             "b_ends_before_campaign": "23:59 ngày kết thúc của bài (vd. chỉ cuối tuần → Chủ nhật)",
             "unspecified": "hỏi người dùng là loại a hay b",
+            "weekly_recurring": "mỗi tuần một ad set riêng, end_time theo tuần đó; không dùng lại bài tuần trước, chỉ bật lại ad set cũ khi người dùng chỉ thị riêng",
             "max": "ngày cuối tháng của campaign"
           },
           "without_end_time": "cảnh báo chi tiêu + thời gian; cuối tháng tắt qua plan (campaign C17, C18)"

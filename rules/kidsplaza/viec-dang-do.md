@@ -13,7 +13,6 @@
 |---|---|---|---|
 | 1 | Thêm bài mới vào camp đã có: **tạo ad set mới theo mặc định** hay **nhân bản ad set có sẵn**? | Claude đề xuất tạo mới, người dùng chưa trả lời. `duplicate.md` D8 vẫn ghi nhân bản; nếu giữ thì phải chốt cách chọn ad set nguồn | duplicate, adset |
 | 2 | `angle`, `content`, `type` trong tên ad set | Người dùng hẹn làm sau. Hiện phải hỏi mỗi lần tạo | naming |
-| 3 | Bài `PRM` "cuối tuần" lặp lại nhiều tuần | Một ad set hay mỗi tuần một ad set? | adset S17 |
 | 4 | Ad set chỉ chọn vài tỉnh | Phần `location` trong tên ghi thế nào? | naming |
 | 5 | Tỉnh miền Trung | Chưa thuộc `region` nào (naming A.2 R4); chốt trước khi mở cửa hàng ở đó | naming, adset S11 |
 | 6 | Tên ad và creative, các tuỳ chọn cấp ad | Chưa bắt đầu | naming, ad |
