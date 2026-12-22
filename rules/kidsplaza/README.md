@@ -49,7 +49,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set | Giá thầu | Highest volume | adset S14 |
 | Ad set | Tần suất (`Reach` · `CPR`) | Cap 5 lần mỗi 7 ngày | adset S15 |
 | Ad set | Ngân sách ngày | Chuẩn 100.000 ₫; post set sau chạy đuổi rồi hạ dần 400.000 ₫ → 200.000 ₫ → 100.000 ₫, mỗi mức ít nhất 2 ngày; post có ngày dừng đủ để qua 1.000.000 ₫ | adset S18, S19 |
-| Ad set | Bắt đầu | Ngay; từ 20:00 thì 05:00 sáng hôm sau | adset S10 |
+| Ad set | Bắt đầu | Ngay; từ 20:00 thì 00:00 ngày hôm sau | adset S10 |
 | Ad set | Kết thúc | `AWO`: không đặt | adset S17 |
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
 | Mọi tầng | Trạng thái khi tạo | `PAUSED` (bắt buộc, chưa được đổi) | campaign C1 |

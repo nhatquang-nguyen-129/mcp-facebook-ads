@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 33,
+  "version": 34,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1216,7 +1216,7 @@
         "from_budget_sheet": false,
         "start": "ngay, không gửi start_time",
         "late_cutoff": "20:00",
-        "start_if_at_or_after_cutoff": "05:00 hôm sau",
+        "start_if_at_or_after_cutoff": "00:00 hôm sau",
         "if_start_in_next_month": "dừng và hỏi",
         "end_time": {
           "default": "không gửi",
