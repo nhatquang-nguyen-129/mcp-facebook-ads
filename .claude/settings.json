@@ -28,8 +28,6 @@
       "Write(./logs/**)",
       "Edit(./.claude/**)",
       "Write(./.claude/**)",
-      "Edit(./CLAUDE.md)",
-      "Write(./CLAUDE.md)",
       "Bash(curl:*)",
       "Bash(wget:*)",
       "Bash(node -e:*)",
