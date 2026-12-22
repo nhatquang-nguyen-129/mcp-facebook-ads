@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 38,
+  "version": 39,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -380,8 +380,234 @@
             "rule": "mã ngành hàng cấp 2, 3 chữ cái IN HOA",
             "pattern": "^[A-Z]{3}$",
             "codes": {
-              "PWD": "SuaBot",
-              "RTD": "SuaNuoc"
+              "_note": "naming mục 2, bảng mã nhóm sản phẩm. confirmed=false: Claude đề xuất ngành cấp 1, chờ người dùng xác nhận. pillar null = chưa rõ",
+              "Prenatal": {
+                "MML": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "MSU": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "PGR": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "STC": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "BRP": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "BPM": {
+                  "pillar": "MeBau",
+                  "confirmed": true
+                },
+                "MSC": {
+                  "pillar": "MeBau",
+                  "confirmed": false
+                }
+              },
+              "Nutrition": {
+                "PWD": {
+                  "pillar": "SuaBot",
+                  "confirmed": true
+                },
+                "RTD": {
+                  "pillar": "SuaNuoc",
+                  "confirmed": true
+                },
+                "CFD": {
+                  "pillar": "AnDam",
+                  "confirmed": true
+                },
+                "CER": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "PUR": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "IML": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "SEA": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "SNK": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "FER": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "BEV": {
+                  "pillar": null,
+                  "confirmed": true
+                },
+                "VTM": {
+                  "pillar": "Vitamin",
+                  "confirmed": true
+                },
+                "PRO": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "SYR": {
+                  "pillar": null,
+                  "confirmed": false
+                }
+              },
+              "Diaper": {
+                "DPR": {
+                  "pillar": "BimTa",
+                  "confirmed": true
+                },
+                "WIP": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "INS": {
+                  "pillar": null,
+                  "confirmed": false
+                }
+              },
+              "Infant": {
+                "BTL": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
+                },
+                "NIP": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
+                },
+                "BCL": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
+                },
+                "TCP": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
+                },
+                "TTH": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
+                },
+                "TBR": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "TCL": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "LND": {
+                  "pillar": "GiatXa",
+                  "confirmed": true
+                },
+                "BTH": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "NAS": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "SAL": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "REP": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "EOI": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "DER": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "RAS": {
+                  "pillar": null,
+                  "confirmed": false,
+                  "parent": "DER"
+                },
+                "SPF": {
+                  "pillar": null,
+                  "confirmed": false,
+                  "parent": "DER"
+                },
+                "BDL": {
+                  "pillar": null,
+                  "confirmed": false,
+                  "parent": "DER"
+                }
+              },
+              "Gear": {
+                "FED": {
+                  "pillar": "DoDung",
+                  "confirmed": true
+                },
+                "FTY": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "WRM": {
+                  "pillar": "DoDung",
+                  "confirmed": true
+                },
+                "STR": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "BST": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "CLP": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "ACS": {
+                  "pillar": null,
+                  "confirmed": false
+                }
+              },
+              "Fashion": {
+                "APR": {
+                  "pillar": "ThoiTrang",
+                  "confirmed": true
+                },
+                "NWB": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "HAT": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "FWR": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "SPJ": {
+                  "pillar": null,
+                  "confirmed": false
+                },
+                "BPK": {
+                  "pillar": "ThoiTrang",
+                  "confirmed": true
+                }
+              }
             },
             "if_unknown": "hỏi người dùng",
             "match_campaign_pillar": "đề xuất, chờ xác nhận"

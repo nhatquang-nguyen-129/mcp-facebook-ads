@@ -588,13 +588,97 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS8 | `angle = Catalog` → `content` là **mã ngành hàng cấp 2, đúng 3 chữ cái IN HOA**, theo bảng dưới. Ngành chưa có mã thì agent hỏi, không tự đặt. _Đề xuất của Claude, chờ xác nhận:_ `content` phải khớp `pillar` của campaign (camp `SuaBot` → `PWD`). | ⏳ policy.json |
 | AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ⏳ policy.json |
 
-**Mã ngành hàng cấp 2 cho `content` (`angle = Catalog`):**
+**Mã nhóm sản phẩm cho `content` (`angle = Catalog`)** 🟡
 
-| Mã | Nghĩa | `pillar` tương ứng |
-|---|---|---|
-| `PWD` | Powdered milk — sữa bột | `SuaBot` |
-| `RTD` | Ready to drink — sữa nước | `SuaNuoc` |
-| _(chờ)_ | Ăn dặm, vitamin, mẹ bầu, bỉm tã, đồ sơ sinh, giặt xả, đồ dùng, thời trang | `AnDam` `Vitamin` `MeBau` `BimTa` `DoSoSinh` `GiatXa` `DoDung` `ThoiTrang` |
+Chép từ ghi chú của người dùng (tài liệu Google Docs, mục Naming convention › Adset), Claude sắp xếp lại theo ngành cấp 1 và sửa lỗi chính tả.
+Ký hiệu: ✅ ngành cấp 1 có ghi trong ghi chú · 🟡 ghi chú để trống hoặc không rõ, **Claude đề xuất, chờ xác nhận**. Cột `pillar`
+chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4); `?` là chưa rõ.
+
+`Prenatal` — mẹ bầu
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `MML` | Maternity Milk | Sữa bầu | `MeBau` | ✅ |
+| `MSU` | Maternity Supplement | Vitamin, thực phẩm bổ sung cho mẹ bầu | `MeBau` | ✅ |
+| `PGR` | Prenatal Grains | Ngũ cốc cho mẹ bầu | `MeBau` | ✅ |
+| `STC` | Stretch Cream | Kem chống rạn da | `MeBau` | ✅ |
+| `BRP` | Breast Pad | Miếng lót thấm sữa | `MeBau` | ✅ |
+| `BPM` | Breast Pump | Máy hút sữa | `MeBau` | ✅ |
+| `MSC` | Milk Storage Cap | Nắp, dụng cụ trữ sữa | `MeBau` | 🟡 |
+
+`Nutrition` — dinh dưỡng
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `PWD` | Powdered Milk | Sữa bột | `SuaBot` | ✅ |
+| `RTD` | Ready-to-Drink | Sữa nước | `SuaNuoc` | ✅ |
+| `CFD` | Complementary Feeding | Ăn dặm | `AnDam` | ✅ |
+| `CER` | Cereal | Ngũ cốc, bột ăn dặm | `AnDam` ? | ✅ |
+| `PUR` | Puree | Đồ ăn nghiền | `AnDam` ? | ✅ |
+| `IML` | Instant Meal | Cháo, đồ ăn liền | `AnDam` ? | ✅ |
+| `SEA` | Seasoning | Gia vị, dầu ăn dặm | `AnDam` ? | ✅ |
+| `SNK` | Snack | Bánh ăn vặt | `AnDam` ? | ✅ |
+| `FER` | Fermented Food | Sữa chua, đồ lên men | ? | ✅ |
+| `BEV` | Beverage | Đồ uống | ? | ✅ |
+| `VTM` | Vitamin | Vitamin | `Vitamin` | ✅ |
+| `PRO` | Probiotic | Men vi sinh | `Vitamin` ? | 🟡 |
+| `SYR` | Syrup | Siro | `Vitamin` ? | 🟡 |
+
+`Diaper` — bỉm tã
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `DPR` | Diaper | Bỉm, tã | `BimTa` | ✅ |
+| `WIP` | Wipes | Khăn khô, khăn ướt | `BimTa` ? | 🟡 |
+| `INS` | Insole | _(chưa rõ: miếng lót?)_ | ? | 🟡 |
+
+`Infant` — đồ sơ sinh, chăm sóc bé
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `BTL` | Bottle | Bình sữa | `DoSoSinh` | ✅ |
+| `NIP` | Nipple | Núm ti | `DoSoSinh` | ✅ |
+| `BCL` | Bottle Cleanser | Nước rửa bình sữa | `DoSoSinh` | ✅ |
+| `TCP` | Training Cup | Cốc tập uống | `DoSoSinh` | ✅ |
+| `TTH` | Teether | Gặm nướu | `DoSoSinh` | ✅ |
+| `TBR` | Tooth Brush | Bàn chải đánh răng | `DoSoSinh` ? | 🟡 |
+| `TCL` | Tongue Cleaner | Gạc rơ lưỡi | `DoSoSinh` ? | 🟡 |
+| `LND` | Laundry | Giặt xả | `GiatXa` | ✅ |
+| `BTH` | Bath | Tắm gội | ? | 🟡 |
+| `NAS` | Nasal Care | Vệ sinh mũi | ? | 🟡 |
+| `SAL` | Saline | Nước muối sinh lý | ? | 🟡 |
+| `REP` | Repellent | Kem, xịt chống côn trùng | ? | 🟡 |
+| `EOI` | Essential Oil | Tinh dầu | ? | 🟡 |
+| `DER` | Dermatology | Kem bôi ngoài da | ? | 🟡 |
+| `RAS` | Rash | Kem trị hăm, kích ứng da (nhóm con của `DER`) | ? | 🟡 |
+| `SPF` | Sun Protection Factor | Kem chống nắng (nhóm con của `DER`) | ? | 🟡 |
+| `BDL` | Body Lotion | Kem dưỡng thể, dưỡng ẩm (nhóm con của `DER`) | ? | 🟡 |
+
+`Gear` — đồ dùng
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `FED` | Feeding | Đồ dùng ăn uống | `DoDung` | ✅ |
+| `FTY` | Food Tray | Khay ăn | `DoDung` ? | 🟡 |
+| `WRM` | Warmer | Máy hâm, đun nóng | `DoDung` | ✅ |
+| `STR` | Stroller | Xe đẩy | `DoDung` ? | 🟡 |
+| `BST` | Baby Seat | Ghế ngồi ô tô | `DoDung` ? | 🟡 ghi chú xếp vào đồ sơ sinh |
+| `CLP` | Clipper | Tông đơ | `DoDung` ? | 🟡 |
+| `ACS` | Accessories | Phụ kiện | ? | 🟡 |
+
+`Fashion` — thời trang
+
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+|---|---|---|---|---|
+| `APR` | Apparel | Quần áo | `ThoiTrang` | ✅ |
+| `NWB` | Newborn | Quần áo sơ sinh | `ThoiTrang` ? | 🟡 |
+| `HAT` | Hat | Mũ cho bé | `ThoiTrang` ? | 🟡 |
+| `FWR` | Footwear | Giày dép | `ThoiTrang` ? | 🟡 |
+| `SPJ` | Sun Protect Jacket | Áo chống nắng | `ThoiTrang` ? | 🟡 |
+| `BPK` | Backpack | Ba lô | `ThoiTrang` | ✅ |
+
+**Đã sửa so với ghi chú:** `LND` ghi 2 lần, gộp còn 1; "Essentail" → "Essential"; bỏ 2 dòng không đọc được ("Acsc", "Âcs").
+Mã chưa có trong bảng thì agent hỏi, không tự đặt (AS8).
 
 Ví dụ phần cuối tên ad set: chỉ Bellamy Organic → `Catalog|PWD|BellamyOrganic`; nhiều dòng Bellamy → `Catalog|PWD|Bellamy`;
 nhiều nhãn sữa bột lẫn lộn → `Catalog|PWD|Mixed`.
@@ -715,3 +799,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS1: `AWO` / `PRM` là nhãn nội dung toàn cục, không phải bước setup; `AWO` chạy lại được cho các tháng sau; `PRM` có 2 loại: (a) chỉ trong tháng, trùng camp; (b) kết thúc trước camp. AS2: hỏi loại (a) hay (b) | Làm rõ nghĩa nhãn |
 | 2026-12-22 | Người dùng chốt, Claude soạn | TG10: trỏ sang adset.md mục Thêm bài mới (duplicate.md đã xoá) | Gộp quy trình vào adset.md |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Mục 2: AS7 `angle` (`Catalog`, `Acquisition`, `Announcement`), sâu dần tới `content`, `type`; AS8 `Catalog` → `content` là mã ngành cấp 2 3 chữ cái (`PWD`, `RTD`); AS9 `type` là tên dòng / tên nhãn / `Mixed`. Việc `content` khớp `pillar` là đề xuất của Claude | Chốt 3 thành phần cuối của tên ad set, bắt đầu từ `Catalog` |
+| 2026-12-22 | Người dùng cung cấp, Claude soạn | Mục 2: bảng 53 mã nhóm sản phẩm cho `content` của `Catalog`, chép từ ghi chú của người dùng, sắp theo ngành cấp 1; ngành cấp 1 / `pillar` của các mã ghi chú để trống là đề xuất của Claude (🟡) | Thay dòng "chờ" trong bảng mã |
