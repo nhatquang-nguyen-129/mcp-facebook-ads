@@ -137,8 +137,8 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 |---|---|---|---|---|
 | `CER` | `CER` | Cereal | Bột ăn dặm, gạo | 21311 |
 | `SNK` | `SNK` | Snack | Bánh ăn dặm, thực phẩm 4-12m | 21312 |
-| `BEV` | `BEV` | Beverage | Cháo, cơm, mì, thực phẩm chế biến - ăn liền | 21313 |
-| `IML` | `IML` | Instant Meal | Nước ép, trà, nước dinh dưỡng | 21314 |
+| `IML` | `IML` | Instant Meal | Cháo, cơm, mì, thực phẩm chế biến - ăn liền | 21313 |
+| `BEV` | `BEV` | Beverage | Nước ép, trà, nước dinh dưỡng | 21314 |
 | `PUR` | `PUR` | Puree | Trái cây nghiền, dinh dưỡng đóng lọ | 21315 |
 | `TSN` | `TSN` | Toddler Snack | Bánh, kẹo dinh dưỡng, thực phẩm + 1 year | 21316 |
 | `SEA` | `SEA` | Seasoning | Gia vị, thực phẩm chế biến | 21317 |
@@ -452,8 +452,6 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 ## Cần người dùng xem lại
 
-- **`BEV` / `IML` (21313, 21314) có vẻ bị đảo** (cần sửa sớm: ăn dặm chạy theo từng mã cấp 3) trong sheet: 21313 "Cháo, cơm, mì… ăn liền" đang mang `Beverage` / `BEV`, còn
-  21314 "Nước ép, trà, nước dinh dưỡng" mang `Instant Meal` / `IML`. Claude giữ nguyên như sheet, chưa sửa.
 - **Ngành 7 Đồ chơi** chưa có giá trị `category_level_1` (A.3 chỉ có 8 giá trị). Cần thêm (vd. `Toy`) hoặc xếp vào `Other`.
 - `MML` vừa là mã chi tiết của "Sữa bột cho mẹ", vừa là mã thực tế của cả nhóm sữa cho mẹ.
 
@@ -464,3 +462,4 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | 2026-12-22 | Người dùng chốt cấu trúc, Claude đặt mã | Tạo bảng 3 cấp từ tab Taxonomy: điền mã cấp 1 cho ngành 1–6 và 184 mã cấp 3 còn trống (12 mã đã có giữ nguyên) | Thay bảng mã rời rạc trong ghi chú |
 | 2026-12-22 | Người dùng yêu cầu, Claude đặt mã | Thêm cột mã thực tế (sheet cột K "Ad Code (thực tế)"): gộp 11 nhóm theo ghi chú của người dùng và cột `CFD` của sheet; agent dùng mã thực tế cho `content` của ad set | Một số nhóm luôn chạy chung, vd. tã quần + tã dán = `DPR` |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ `CFD`: cấp 2 không có mã nên mã này không tồn tại; xoá ở cột cấp 2 của sheet. Mã thực tế của Váng sữa và Ăn dặm dùng mã cấp 3 riêng (`FER`, `CER`, `SNK`, `BEV`, `IML`, `PUR`, `TSN`, `SEA`) vì nhóm này có chạy riêng | Người dùng xác nhận |
+| 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi chéo 21313 → `IML` Instant Meal (cháo, cơm, mì ăn liền) và 21314 → `BEV` Beverage (nước ép, trà) ở cả sheet và repo. Sheet đã bỏ 2 cột mã cấp 2, cột mã thực tế giờ là cột I | Hai cặp tên và mã bị đảo |

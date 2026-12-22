@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 43,
+  "version": 44,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1441,17 +1441,17 @@
                   "ad_code": "SNK"
                 },
                 "BEV": {
-                  "group": "21313",
+                  "group": "21314",
                   "level2": "Ăn dặm",
                   "en": "Beverage",
-                  "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền",
+                  "vi": "Nước ép, trà, nước dinh dưỡng",
                   "ad_code": "BEV"
                 },
                 "IML": {
-                  "group": "21314",
+                  "group": "21313",
                   "level2": "Ăn dặm",
                   "en": "Instant Meal",
-                  "vi": "Nước ép, trà, nước dinh dưỡng",
+                  "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền",
                   "ad_code": "IML"
                 },
                 "PUR": {
