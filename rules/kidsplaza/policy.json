@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 39,
+  "version": 40,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -380,7 +380,7 @@
             "rule": "mã ngành hàng cấp 2, 3 chữ cái IN HOA",
             "pattern": "^[A-Z]{3}$",
             "codes": {
-              "_note": "naming mục 2, bảng mã nhóm sản phẩm. confirmed=false: Claude đề xuất ngành cấp 1, chờ người dùng xác nhận. pillar null = chưa rõ",
+              "_note": "naming mục 2. Phân loại chính thức: key cấp 1 = category_level_1; mã cấp 2 thuộc đúng một ngành cấp 1. pillar chỉ tham khảo. confirmed=false: Claude đề xuất ngành cấp 1, chờ xác nhận",
               "Prenatal": {
                 "MML": {
                   "pillar": "MeBau",
@@ -470,13 +470,10 @@
                   "pillar": "BimTa",
                   "confirmed": true
                 },
-                "WIP": {
-                  "pillar": null,
-                  "confirmed": false
-                },
                 "INS": {
-                  "pillar": null,
-                  "confirmed": false
+                  "pillar": "BimTa",
+                  "confirmed": true,
+                  "vi": "miếng lót (người dùng: có lẽ)"
                 }
               },
               "Infant": {
@@ -550,6 +547,10 @@
                   "pillar": null,
                   "confirmed": false,
                   "parent": "DER"
+                },
+                "WIP": {
+                  "pillar": "DoSoSinh",
+                  "confirmed": true
                 }
               },
               "Gear": {
@@ -570,8 +571,8 @@
                   "confirmed": false
                 },
                 "BST": {
-                  "pillar": null,
-                  "confirmed": false
+                  "pillar": "DoDung",
+                  "confirmed": true
                 },
                 "CLP": {
                   "pillar": null,
@@ -610,7 +611,8 @@
               }
             },
             "if_unknown": "hỏi người dùng",
-            "match_campaign_pillar": "đề xuất, chờ xác nhận"
+            "match_campaign_category_level_1": "đề xuất, chờ xác nhận",
+            "classification": "category_level_1 (chính thức); pillar chỉ tham khảo"
           },
           "Acquisition": null,
           "Announcement": null

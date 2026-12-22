@@ -585,18 +585,19 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
 | AS6 | `audience`: agent mặc định ghi `Broad`, khớp với cài đặt không chọn sở thích hay tệp ([adset.md](adset.md) S13). Người dùng yêu cầu chọn sở thích hoặc tệp thì không được ghi `Broad`; agent hỏi mã cần dùng. | ⏳ policy.json |
 | AS7 | `angle`, `content`, `type` **sâu dần**: `angle` là góc nội dung, `content` chi tiết hơn, `type` chi tiết nhất. `angle` có 3 giá trị: **`Catalog`** — bài có các sản phẩm **chung một ngành hàng cấp 2**; **`Acquisition`** — bài thu lead, tìm khách hàng; **`Announcement`** — mọi bài còn lại. | ⏳ policy.json |
-| AS8 | `angle = Catalog` → `content` là **mã ngành hàng cấp 2, đúng 3 chữ cái IN HOA**, theo bảng dưới. Ngành chưa có mã thì agent hỏi, không tự đặt. _Đề xuất của Claude, chờ xác nhận:_ `content` phải khớp `pillar` của campaign (camp `SuaBot` → `PWD`). | ⏳ policy.json |
+| AS8 | `angle = Catalog` → `content` là **mã ngành hàng cấp 2, đúng 3 chữ cái IN HOA**, theo bảng dưới. Ngành chưa có mã thì agent hỏi, không tự đặt. **Mỗi mã cấp 2 thuộc đúng một ngành hàng cấp 1** (`category_level_1`, mục A.3); đây là cách phân loại **chính thức**. `pillar` chỉ là tên tiếng Việt phổ biến hơn, dùng để tham khảo (vd. `CER` thuộc `Nutrition`, cũng có thể coi thuộc `AnDam`). _Đề xuất của Claude, chờ xác nhận:_ mã `content` phải thuộc `category_level_1` của campaign (camp `Nutrition` → `PWD`, `CER`… được; `DPR` không được). | ⏳ policy.json |
 | AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ⏳ policy.json |
 
 **Mã nhóm sản phẩm cho `content` (`angle = Catalog`)** 🟡
 
 Chép từ ghi chú của người dùng (tài liệu Google Docs, mục Naming convention › Adset), Claude sắp xếp lại theo ngành cấp 1 và sửa lỗi chính tả.
-Ký hiệu: ✅ ngành cấp 1 có ghi trong ghi chú · 🟡 ghi chú để trống hoặc không rõ, **Claude đề xuất, chờ xác nhận**. Cột `pillar`
-chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4); `?` là chưa rõ.
+**Phân loại chính thức là ngành hàng cấp 1** (tiêu đề từng bảng): mỗi mã cấp 2 thuộc một ngành cấp 1. Cột `pillar` chỉ để tham khảo
+(tên tiếng Việt phổ biến hơn), không dùng để phân loại; `?` là chưa rõ.
+Ký hiệu cột Nguồn: ✅ ngành cấp 1 có trong ghi chú hoặc người dùng đã xác nhận · 🟡 ghi chú để trống, **Claude đề xuất, chờ xác nhận**.
 
 `Prenatal` — mẹ bầu
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `MML` | Maternity Milk | Sữa bầu | `MeBau` | ✅ |
 | `MSU` | Maternity Supplement | Vitamin, thực phẩm bổ sung cho mẹ bầu | `MeBau` | ✅ |
@@ -608,7 +609,7 @@ chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4);
 
 `Nutrition` — dinh dưỡng
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `PWD` | Powdered Milk | Sữa bột | `SuaBot` | ✅ |
 | `RTD` | Ready-to-Drink | Sữa nước | `SuaNuoc` | ✅ |
@@ -626,15 +627,14 @@ chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4);
 
 `Diaper` — bỉm tã
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `DPR` | Diaper | Bỉm, tã | `BimTa` | ✅ |
-| `WIP` | Wipes | Khăn khô, khăn ướt | `BimTa` ? | 🟡 |
-| `INS` | Insole | _(chưa rõ: miếng lót?)_ | ? | 🟡 |
+| `INS` | Insole | Miếng lót (người dùng: có lẽ) | `BimTa` ? | ✅ |
 
 `Infant` — đồ sơ sinh, chăm sóc bé
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `BTL` | Bottle | Bình sữa | `DoSoSinh` | ✅ |
 | `NIP` | Nipple | Núm ti | `DoSoSinh` | ✅ |
@@ -643,6 +643,7 @@ chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4);
 | `TTH` | Teether | Gặm nướu | `DoSoSinh` | ✅ |
 | `TBR` | Tooth Brush | Bàn chải đánh răng | `DoSoSinh` ? | 🟡 |
 | `TCL` | Tongue Cleaner | Gạc rơ lưỡi | `DoSoSinh` ? | 🟡 |
+| `WIP` | Wipes | Khăn khô, khăn ướt | `DoSoSinh` ? | ✅ |
 | `LND` | Laundry | Giặt xả | `GiatXa` | ✅ |
 | `BTH` | Bath | Tắm gội | ? | 🟡 |
 | `NAS` | Nasal Care | Vệ sinh mũi | ? | 🟡 |
@@ -656,19 +657,19 @@ chỉ điền khi khớp rõ với bảng `pillar` của `Category` (mục 1.4);
 
 `Gear` — đồ dùng
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `FED` | Feeding | Đồ dùng ăn uống | `DoDung` | ✅ |
 | `FTY` | Food Tray | Khay ăn | `DoDung` ? | 🟡 |
 | `WRM` | Warmer | Máy hâm, đun nóng | `DoDung` | ✅ |
 | `STR` | Stroller | Xe đẩy | `DoDung` ? | 🟡 |
-| `BST` | Baby Seat | Ghế ngồi ô tô | `DoDung` ? | 🟡 ghi chú xếp vào đồ sơ sinh |
+| `BST` | Baby Seat | Ghế ngồi ô tô | `DoDung` | ✅ |
 | `CLP` | Clipper | Tông đơ | `DoDung` ? | 🟡 |
 | `ACS` | Accessories | Phụ kiện | ? | 🟡 |
 
 `Fashion` — thời trang
 
-| Mã | Tiếng Anh | Tiếng Việt | `pillar` | Nguồn |
+| Mã | Tiếng Anh | Tiếng Việt | `pillar` (tham khảo) | Nguồn |
 |---|---|---|---|---|
 | `APR` | Apparel | Quần áo | `ThoiTrang` | ✅ |
 | `NWB` | Newborn | Quần áo sơ sinh | `ThoiTrang` ? | 🟡 |
@@ -800,3 +801,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng chốt, Claude soạn | TG10: trỏ sang adset.md mục Thêm bài mới (duplicate.md đã xoá) | Gộp quy trình vào adset.md |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Mục 2: AS7 `angle` (`Catalog`, `Acquisition`, `Announcement`), sâu dần tới `content`, `type`; AS8 `Catalog` → `content` là mã ngành cấp 2 3 chữ cái (`PWD`, `RTD`); AS9 `type` là tên dòng / tên nhãn / `Mixed`. Việc `content` khớp `pillar` là đề xuất của Claude | Chốt 3 thành phần cuối của tên ad set, bắt đầu từ `Catalog` |
 | 2026-12-22 | Người dùng cung cấp, Claude soạn | Mục 2: bảng 53 mã nhóm sản phẩm cho `content` của `Catalog`, chép từ ghi chú của người dùng, sắp theo ngành cấp 1; ngành cấp 1 / `pillar` của các mã ghi chú để trống là đề xuất của Claude (🟡) | Thay dòng "chờ" trong bảng mã |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Bảng mã nhóm sản phẩm: phân loại chính thức theo ngành cấp 1, `pillar` chỉ tham khảo; `WIP` → `Infant`, `BST` → `Gear`, `INS` (miếng lót) → `Diaper`. AS8: đề xuất kiểm tra đổi từ khớp `pillar` sang thuộc `category_level_1` của campaign | Ngành cấp 1 là cách phân loại chính |
