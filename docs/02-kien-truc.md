@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
-> Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_2x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_2x`, version `2.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
+> Làm trên `branch_1x`, version `1.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -82,7 +82,7 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 | Service account | Quyền | Dùng cho |
 |---|---|---|
 | `meta-ads-runtime` | `secretmanager.secretAccessor` **trên từng secret ở 3.2**, `datastore.user`, `logging.logWriter` | Cloud Run chạy agent |
-| `deployer` | Deploy Cloud Run, đọc Artifact Registry | Cloud Build từ `branch_2x` |
+| `deployer` | Deploy Cloud Run, đọc Artifact Registry | Cloud Build từ `branch_1x` |
 
 Không cấp quyền mức project cho `meta-ads-runtime`. Agent khác sau này (Google Ads, TikTok…) có service account và secret riêng.
 
@@ -98,7 +98,7 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 
 ### 3.5 Deploy
 
-- Cloud Build trigger theo push lên `branch_2x` → build image → Artifact Registry → deploy Cloud Run.
+- Cloud Build trigger theo push lên `branch_1x` → build image → Artifact Registry → deploy Cloud Run.
 - Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = git commit, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
   (cần cho connector của Claude), mọi đường dẫn đều bắt đăng nhập.
@@ -244,7 +244,7 @@ Lệnh `panic` (tắt mọi ad `[AI]`) chuyển thành nút trên `/halt`, chỉ
 | 3 ⏳ có `list_campaigns`, `read_post` | `list_campaigns`, `read_post`, tra mã tỉnh, đọc sheet ngân sách | Không | Lập được plan set ads 1 bài từ link |
 | 4 | Cloud Scheduler: cảnh báo cuối tháng, vượt ngân sách, bật sau 20:00 | Không | Cảnh báo tới đúng kênh |
 
-Mỗi giai đoạn merge vào `branch_2x` khi đạt; chỉ lên `main` khi giai đoạn 2 chạy ổn trên tài khoản thật.
+Mỗi giai đoạn merge vào `branch_1x` khi đạt; chỉ lên `main` khi giai đoạn 2 chạy ổn trên tài khoản thật.
 Giai đoạn 0 còn thiếu: guard chưa đọc `policy.json` (bản nháp). Giới hạn của giai đoạn 1 KidsPlaza vẫn do `src/guard/scope.js` thực thi.
 Khi có kill switch, tool chỉ đọc (`report`, `check`, `get_rules`…) vẫn chạy để xem tình hình; tool lập plan và `apply_plan` bị chặn.
 

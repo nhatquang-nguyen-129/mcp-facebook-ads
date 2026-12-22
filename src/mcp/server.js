@@ -50,7 +50,7 @@ const READ = { readOnlyHint: true, openWorldHint: true };
 const PLAN = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
 export function createMcpServer({ store, client, cfg }) {
-  const server = new McpServer({ name: 'mcp-facebook-ads', version: '2.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.0.0' }, { instructions: INSTRUCTIONS });
 
   async function assertNotHalted() {
     const h = await store.getHalt();

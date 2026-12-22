@@ -2,9 +2,9 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-22, `branch_2x`, version 2.0.0):** code MCP server (giai đoạn 0–2 của `docs/02-kien-truc.md`) đã có và có test,
+**Trạng thái (2026-12-22, `branch_1x`, version 1.0.0):** code MCP server (giai đoạn 0–2 của `docs/02-kien-truc.md`) đã có và có test,
 chưa deploy, chưa thử với Meta thật. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
-Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản v1 ở `branch_1x`).
+Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm ở `main`).
 
 ## Phạm vi
 
@@ -111,7 +111,7 @@ gcloud builds submit --config=deploy/cloudbuild.yaml --substitutions=SHORT_SHA=$
 
 ### Branch
 
-- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch hiện tại: `branch_2x` (bản MCP); `branch_1x` là bản v1 chạy local.
+- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch phát triển hiện tại: `branch_1x` (bản MCP). `main` là branch mặc định trên GitHub, hiện vẫn chứa bản cũ chạy local trên laptop cho đến khi bản MCP ổn định.
 - `main` = production; chỉ nhận code đã ổn định từ `branch_{X}x`.
 
 ### Push

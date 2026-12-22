@@ -9,21 +9,20 @@ This repository provides an internal **MCP server** on **Google Cloud Run** that
 ## Overview
 
 > **This README documents the behavior and scope of the current architecture development branch:**  
-> **`branch_2x`**
+> **`branch_1x`**
 
-`branch_2x` represents the active **2.x development line**.
+`branch_1x` represents the active **1.x development line**.
 
 Documentation: [docs/](docs/README.md)
 
 ## Deployment
 
-branch_2x → main → deploy
+branch_1x → main → deploy
 
 | Branch | Purpose |
 |------|--------|
-| `main` | **Production** – stable, deployed server |
-| `branch_1x` | Version **1.x** – local CLI running on a laptop |
-| `branch_2x` | Version **2.x** – MCP server on Google Cloud Run |
+| `main` | **Default** – stable production branch, still holds the earlier local CLI |
+| `branch_1x` | Version **1.x** – MCP server on Google Cloud Run (in development) |
 
 ---
 

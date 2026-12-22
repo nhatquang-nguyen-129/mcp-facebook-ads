@@ -102,7 +102,7 @@ Kiểm tra: mở `$URL/healthz` (phải ra `ok`), rồi mở `$URL/halt`: đăng
 ## 6. Deploy tự động
 
 Console → Cloud Build → **Triggers → Connect repository** (GitHub `mcp-facebook-ads`) → Create trigger:
-sự kiện *Push to branch* `^branch_2x$`, cấu hình `deploy/cloudbuild.yaml`. Mỗi lần push: chạy test → build → deploy.
+sự kiện *Push to branch* `^branch_1x$`, cấu hình `deploy/cloudbuild.yaml`. Mỗi lần push: chạy test → build → deploy.
 Test hỏng thì không deploy.
 
 ## 7. Nối với Claude (gói Pro)
