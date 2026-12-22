@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 44,
+  "version": 45,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1771,7 +1771,16 @@
             "if_unknown": "hỏi người dùng",
             "match_campaign_category_level_1": "đề xuất, chờ xác nhận",
             "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã",
-            "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách"
+            "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách",
+            "rarely_run": {
+              "Toy_unassigned": {
+                "rule": "taxonomy TX1",
+                "reason": "Ngành Đồ chơi gần như không bao giờ chạy ads",
+                "on_use": "warn_and_confirm",
+                "message": "Ngành Đồ chơi gần như không chạy ads, xác nhận đúng ý?",
+                "not_applies_to": "nhóm 418 Đồ chơi sơ sinh thuộc Infant"
+              }
+            }
           },
           "Acquisition": null,
           "Announcement": null

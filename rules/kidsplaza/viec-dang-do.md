@@ -12,7 +12,7 @@
 | # | Việc | Ghi chú | File sẽ sửa |
 |---|---|---|---|
 | 2 | `content`, `type` của `angle = Acquisition` và `Announcement` | `Catalog` đã chốt (naming AS7–AS9, mã cấp 3 ở taxonomy-san-pham.md). Có cần mã `content` thuộc `category_level_1` của campaign không (AS8, đề xuất của Claude)? | naming |
-| 11 | Phân loại sản phẩm: ngành Đồ chơi chưa có `category_level_1` | Xem cuối taxonomy-san-pham.md | taxonomy, naming A.3 |
+| 11 | Phân loại sản phẩm: ngành Đồ chơi chưa có `category_level_1` (ít ưu tiên: ngành này gần như không chạy ads, đã có cảnh báo TX1) | Xem cuối taxonomy-san-pham.md | taxonomy, naming A.3 |
 | 4 | Ad set chỉ chọn vài tỉnh | Phần `location` trong tên ghi thế nào? | naming |
 | 5 | Tỉnh miền Trung | Chưa thuộc `region` nào (naming A.2 R4); chốt trước khi mở cửa hàng ở đó | naming, adset S11 |
 | 6 | Tên ad và creative, các tuỳ chọn cấp ad | Chưa bắt đầu | naming, ad |

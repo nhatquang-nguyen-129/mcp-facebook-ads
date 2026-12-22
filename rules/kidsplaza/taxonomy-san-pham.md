@@ -404,6 +404,8 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 ## 7. _(chưa có `category_level_1`)_ — Đồ chơi
 
+> **Cảnh báo khi set ads (TX1):** ngành Đồ chơi gần như không bao giờ chạy ads. Khi plan hoặc thông báo set ads có ad set dùng mã `content` thuộc ngành 7 (bảng dưới), agent phải cảnh báo rõ trong bảng plan: "Ngành Đồ chơi gần như không chạy ads, xác nhận đúng ý?" và chờ người dùng xác nhận riêng trước khi lập plan tiếp. Cảnh báo không áp dụng cho nhóm 418 Đồ chơi sơ sinh (thuộc ngành 4 Infant).
+
 **711 · Đồ chơi thông minh**
 
 | Mã thực tế | Mã chi tiết | Product group | Tên tiếng Việt | Mã nhóm |
@@ -452,7 +454,7 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 
 ## Cần người dùng xem lại
 
-- **Ngành 7 Đồ chơi** chưa có giá trị `category_level_1` (A.3 chỉ có 8 giá trị). Cần thêm (vd. `Toy`) hoặc xếp vào `Other`.
+- **Ngành 7 Đồ chơi** chưa có giá trị `category_level_1` (A.3 chỉ có 8 giá trị). Người dùng cho biết ngành này gần như không chạy ads nên chưa cần chốt; khi có camp Đồ chơi thì mới thêm (vd. `Toy`) hoặc xếp vào `Other`. Đã có cảnh báo TX1.
 - `MML` vừa là mã chi tiết của "Sữa bột cho mẹ", vừa là mã thực tế của cả nhóm sữa cho mẹ.
 
 ## Lịch sử thay đổi
@@ -463,3 +465,4 @@ Ngành 8 (Dịch vụ, chính sách) và 9 (Vật tư, dụng cụ, tài sản) 
 | 2026-12-22 | Người dùng yêu cầu, Claude đặt mã | Thêm cột mã thực tế (sheet cột K "Ad Code (thực tế)"): gộp 11 nhóm theo ghi chú của người dùng và cột `CFD` của sheet; agent dùng mã thực tế cho `content` của ad set | Một số nhóm luôn chạy chung, vd. tã quần + tã dán = `DPR` |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ `CFD`: cấp 2 không có mã nên mã này không tồn tại; xoá ở cột cấp 2 của sheet. Mã thực tế của Váng sữa và Ăn dặm dùng mã cấp 3 riêng (`FER`, `CER`, `SNK`, `BEV`, `IML`, `PUR`, `TSN`, `SEA`) vì nhóm này có chạy riêng | Người dùng xác nhận |
 | 2026-12-22 | Người dùng duyệt, Claude sửa | Đổi chéo 21313 → `IML` Instant Meal (cháo, cơm, mì ăn liền) và 21314 → `BEV` Beverage (nước ép, trà) ở cả sheet và repo. Sheet đã bỏ 2 cột mã cấp 2, cột mã thực tế giờ là cột I | Hai cặp tên và mã bị đảo |
+| 2026-12-22 | Người dùng yêu cầu, Claude soạn | Thêm cảnh báo TX1: set ads dùng mã ngành 7 Đồ chơi phải cảnh báo và chờ xác nhận | Ngành Đồ chơi gần như không bao giờ chạy ads |
