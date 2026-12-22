@@ -579,7 +579,7 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
 | AS1 | Thành phần 6 chỉ có 2 giá trị. **`AWO`** (always on): bài không liên quan khuyến mại, không giới hạn thời gian, hiển thị lúc nào cũng được. **`PRM`** (promotion): bài chỉ đúng trong một khoảng thời gian cụ thể. | ⏳ policy.json |
-| AS2 | `PRM` thì agent phải biết bài chạy cả tháng, một số ngày hay chỉ cuối tuần để đặt ngày dừng ([adset.md](adset.md) S17). Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
+| AS2 | `PRM` thì agent phải biết bài chạy cả tháng, một số ngày hay chỉ cuối tuần. Chỉ khi có thời gian chạy giới hạn mới đặt ngày dừng ([adset.md](adset.md) S17); chạy cả tháng thì không đặt. Người dùng chưa nói thì **hỏi**, không tự đoán. | Claude + người duyệt |
 | AS3 | `location` theo bảng dưới, phải khớp tỉnh thành thật của ad set và nằm trong `region` của campaign: `NAT` dùng được mọi mã, `NOR` chỉ `MB` và các tỉnh miền Bắc, `SOU` chỉ `MN` và các tỉnh miền Nam. `VN` là các tỉnh thành có cửa hàng (hiện 12), **không phải** Vietnam (country) ([adset.md](adset.md) S11). | ⏳ policy.json |
 | AS4 | `gender` chỉ có `All`, `Female`, `Male`. `age` là 4 chữ số viết liền, 2 số đầu là tuổi nhỏ nhất, 2 số cuối là tuổi lớn nhất. Cả hai phải khớp cài đặt thật của ad set: đối tượng chung là `All\|2244`, mẹ bầu là `Female\|1835` ([adset.md](adset.md) S12). | ⏳ policy.json |
 | AS5 | `format` là định dạng quảng cáo của ad set. **Agent chỉ thao tác ad set `Post` và `Video`.** Định dạng khác (Carousel, Catalog…) agent không tạo, không bật / tắt, không đổi ngân sách; chỉ đọc báo cáo, người dùng tự làm. Không xác định được định dạng thì cũng dừng và báo. | ⏳ policy.json + guard (chưa có trong code) |
@@ -697,3 +697,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS3: cấp mã 3 ký tự cho đủ 63 tỉnh thành; `VN` / `MB` / `MN` tính theo tỉnh có cửa hàng | KidsPlaza đang mở thêm tỉnh mới |
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS4: `gender`, `age`; AS5: agent chỉ thao tác ad set `Post`, `Video` | Các định dạng khác do người dùng tự làm |
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS6: `audience` mặc định của agent là `Broad` | Ngành hàng không chọn sở thích hay tệp |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS2: chỉ `PRM` có thời gian chạy giới hạn mới đặt ngày dừng | Khớp adset.md S17 |

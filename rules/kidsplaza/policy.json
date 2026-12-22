@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 32,
+  "version": 33,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1219,14 +1219,16 @@
         "start_if_at_or_after_cutoff": "05:00 hôm sau",
         "if_start_in_next_month": "dừng và hỏi",
         "end_time": {
+          "default": "không gửi",
           "AWO": null,
           "PRM": {
-            "full_month": "23:59 ngày cuối tháng của campaign",
+            "full_month": null,
             "date_range": "23:59 ngày cuối của khoảng",
             "weekend": "23:59 Chủ nhật",
             "unspecified": "hỏi người dùng",
             "max": "ngày cuối tháng của campaign"
-          }
+          },
+          "without_end_time": "cảnh báo chi tiêu + thời gian; cuối tháng tắt qua plan (campaign C17, C18)"
         },
         "activate_after_cutoff": "warn",
         "_note": "S10, S16, S17"
