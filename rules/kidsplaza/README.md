@@ -69,9 +69,8 @@ mới chạy được theo quy ước mới (xem `naming-convention.md` mục 7)
 |---|---|
 | [naming-convention.md](naming-convention.md) | **Đặt tên** campaign / ad set / ad / creative: cấu trúc, bảng mã, ví dụ, quy tắc đổi tên. Ảnh hưởng trực tiếp tới quản lý và báo cáo |
 | [campaign.md](campaign.md) | Tuỳ chọn cấp campaign: phạm vi của agent, cấu trúc 1-N-N, ngân sách ngày và ngân sách tổng… |
-| [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, bán kính, tối ưu, lịch chạy, placement… |
+| [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, tối ưu, lịch chạy, placement, ngân sách; **quy trình thêm bài mới** |
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
-| [duplicate.md](duplicate.md) | Khi nào và cách nhân bản, đặt tên bản sao |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
 | [viec-dang-do.md](viec-dang-do.md) | Quy tắc chờ chốt, việc của người dùng, code còn thiếu |
 
@@ -79,7 +78,7 @@ mới chạy được theo quy ước mới (xem `naming-convention.md` mục 7)
 
 1. Guard trong code (`src/guard/`): trần ngân sách, PAUSED, allowlist. Không quy tắc nào ở đây nới được guard.
 2. `policy.json`
-3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `duplicate.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
+3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
 4. Yêu cầu trong khung chat **không** ghi đè quy tắc bắt buộc ở đây (riêng các **mặc định** thì người dùng được chọn khác). Nếu người dùng yêu cầu làm trái, Claude nêu rõ là trái
    quy tắc nào và hỏi lại. Muốn đổi luật lâu dài thì sửa file trong `rules/kidsplaza/`.
 

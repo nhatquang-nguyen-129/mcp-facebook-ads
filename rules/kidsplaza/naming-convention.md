@@ -433,7 +433,7 @@ Quy tắc riêng của `Sales`:
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
 | TG9 | `track = Category` → `pillar` thuộc bảng trên và đúng `category_level_1` tương ứng. Ngành cấp 2 chưa có trong bảng thì agent hỏi lại, không tự đặt. | ⏳ policy.json |
-| TG10 | Bộ chiến dịch `Category` **cố định trong tháng và chỉ chạy cho tháng đó** ([campaign.md](campaign.md) C17). Có bài viết mới thì thêm ad set / ad vào campaign đã có của hạng mục đó; chỉ tạo campaign mới khi hạng mục **chưa có** campaign ([duplicate.md](duplicate.md) D8). | Claude + người duyệt |
+| TG10 | Bộ chiến dịch `Category` **cố định trong tháng và chỉ chạy cho tháng đó** ([campaign.md](campaign.md) C17). Có bài viết mới thì thêm ad set / ad vào campaign đã có của hạng mục đó; chỉ tạo campaign mới khi hạng mục **chưa có** campaign ([adset.md](adset.md) mục Thêm bài mới). | Claude + người duyệt |
 | TG11 | `track = Category` → **mặc định `group` = `pillar`** (`Category\|SuaBot\|SuaBot`). Agent dùng luôn, không cần hỏi. | ⏳ policy.json |
 | TG12 | Ngoại lệ của TG11: người dùng nêu một **hoạt động riêng** (ví dụ "set up 1 camp livestream ngành hàng") → `group` = tên hoạt động (`Category\|BimTa\|Livestream`). Agent **gợi ý lại tên đầy đủ và chờ người dùng xác nhận**, không tự đặt. Chưa nói rõ ngành nào thì hỏi ngành trong cùng lần gợi ý. Tên vẫn phải khớp dòng ngân sách (N7); chưa có dòng khớp thì báo. | Claude + người duyệt |
 
@@ -699,3 +699,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-21 | Người dùng chốt, Claude soạn | AS6: `audience` mặc định của agent là `Broad` | Ngành hàng không chọn sở thích hay tệp |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS2: chỉ `PRM` có thời gian chạy giới hạn mới đặt ngày dừng | Khớp adset.md S17 |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS1: `AWO` / `PRM` là nhãn nội dung toàn cục, không phải bước setup; `AWO` chạy lại được cho các tháng sau; `PRM` có 2 loại: (a) chỉ trong tháng, trùng camp; (b) kết thúc trước camp. AS2: hỏi loại (a) hay (b) | Làm rõ nghĩa nhãn |
+| 2026-12-22 | Người dùng chốt, Claude soạn | TG10: trỏ sang adset.md mục Thêm bài mới (duplicate.md đã xoá) | Gộp quy trình vào adset.md |

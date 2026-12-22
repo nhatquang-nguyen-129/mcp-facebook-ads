@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 36,
+  "version": 37,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1092,8 +1092,7 @@
       ],
       "creative_source": "object_story_id only",
       "applies_to": [
-        "create",
-        "duplicate"
+        "create"
       ],
       "_note": "campaign.md C7–C8. Guard chưa thực thi.",
       "engage_allowed_optimization": [
@@ -1299,27 +1298,52 @@
         "gender": "all",
         "languages": "all"
       }
+    },
+    "new_post": {
+      "_note": "adset.md S21–S24 và quy trình Thêm bài mới. CLI chưa có lệnh",
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "method": "luôn tạo ad set mới, không nhân bản (/copies bị guard chặn)",
+      "template_adset": {
+        "optional": true,
+        "keep": [
+          "location",
+          "age",
+          "gender",
+          "language",
+          "placement",
+          "bid_strategy",
+          "frequency_control",
+          "audience"
+        ],
+        "always_recompute": [
+          "name",
+          "daily_budget",
+          "start_time",
+          "end_time",
+          "ad_creative"
+        ],
+        "if_none": "mặc định S7–S18",
+        "deviation_from_rules": "đánh dấu trong plan, người dùng quyết"
+      },
+      "campaign_search": {
+        "match": "mọi thành phần tên gồm year/month, bỏ qua |AI, tính cả camp đang tắt",
+        "scope": "cùng tháng với dòng ngân sách",
+        "if_one": "tạo ad set mới trong campaign đó",
+        "if_none_or_only_other_month": "tạo campaign mới theo naming mục 1, 1 ad set, 1 ad, PAUSED",
+        "if_multiple": "dừng và hỏi"
+      },
+      "name_forbidden": [
+        "Copy",
+        "- Copy",
+        "v{N}"
+      ]
     }
   },
   "ad": {
     "_todo": "xem rules/kidsplaza/ad.md",
     "ads_per_adset": 1
-  },
-  "duplicate": {
-    "_todo": "các track khác, trần số bản sao, ngân sách — xem duplicate.md",
-    "by_track": {
-      "Category": {
-        "level": "adset",
-        "same_campaign": true,
-        "trigger": "bài viết mới",
-        "_note": "D8. CLI chưa có lệnh",
-        "if_campaign_exists": "nhân bản ad set trong campaign đó",
-        "if_no_campaign": "tạo campaign mới theo naming mục 1, 1 ad set, 1 ad, PAUSED",
-        "search_scope": "cùng tháng với dòng ngân sách",
-        "if_multiple": "dừng và hỏi",
-        "if_only_other_month": "coi như chưa có, tạo mới"
-      }
-    }
   },
   "rollout": {
     "_note": "Quy tắc được chốt tuần tự theo từng nền tảng, mỗi nền tảng lần lượt từng thành phần. Thành phần chưa chốt: tạm theo Taxonomy.",

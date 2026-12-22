@@ -20,7 +20,7 @@
 | S16 | **Bật ad set / campaign từ 20:00 trở đi:** agent cảnh báo và đề xuất bật từ 00:00 hôm sau, người dùng quyết. **Tạm hoãn:** gộp vào phần cảnh báo chung của agent, chốt sau. Lý do: đối tượng mới tạo luôn `PAUSED`, tạo buổi chiều mà bật buổi tối thì `start_time` không còn tác dụng. | Claude |
 | S17 | **Mặc định không gửi `end_time`.** Chỉ đặt `end_time` khi ad set chứa bài **`PRM` loại (b)**: thời gian chạy kết thúc **trước** thời gian chạy của cả campaign (naming AS1, AS2). Khi đó `end_time` = 23:59 ngày kết thúc của bài. Ví dụ: camp `Category` sữa bột có một ad set cho bài khuyến mại chỉ chạy cuối tuần → 23:59 Chủ nhật của cuối tuần đó. Không vượt quá tháng của campaign. **Không đặt `end_time`:** mọi ad set `AWO`, và ad set `PRM` loại (a), tức chỉ đúng trong tháng, trùng thời gian chạy của cả campaign. Với các ad set này, agent không gửi ngày dừng lên API mà **cảnh báo về chi tiêu và thời gian** (campaign.md C18); cuối tháng vẫn phải tắt vì camp `Category` không chạy vắt tháng (C17). Bài `PRM` mà người dùng chưa nói rõ thời gian chạy thì hỏi. **Khuyến mại lặp lại hằng tuần** (vd. chỉ chạy cuối tuần, nhiều tuần trong tháng): **mỗi tuần một ad set riêng**, mỗi ad set có `end_time` của tuần đó. Mặc định bài của tuần này **không dùng lại** cho các tuần sau; chỉ bật lại ad set cũ khi người dùng chỉ thị riêng. | ⏳ CLI (chưa có trong code) |
 | S18 | **Barem ngân sách của `Category` (branding): các post chi đều nhau, mức chuẩn 100.000 ₫/ngày, khoảng 3.000.000 ₫ mỗi post trong tháng.** Người dùng nêu ngân sách ngày thì theo người dùng. **(a) Post đầu tháng:** 100.000 ₫/ngày. **(b) Post set sau, không có ngày dừng:** chạy đuổi rồi hạ dần theo mốc **400.000 ₫ → 200.000 ₫ → 100.000 ₫** (S19). `khoảng cách` = số đã chi trung bình của các post đang chạy trong camp (không tính post có ngày dừng; chưa có post nào thì lấy 100.000 ₫ × số ngày đã qua của tháng). Mỗi ngày ở mốc 400.000 ₫ đuổi được 300.000 ₫, ở mốc 200.000 ₫ đuổi được 100.000 ₫. `khoảng cách` ≤ 700.000 ₫: bắt đầu ở 200.000 ₫, chạy `khoảng cách` ÷ 100.000 ₫ ngày (ít nhất 2). Lớn hơn: bắt đầu ở 400.000 ₫ trong `a` ngày (ít nhất 2), rồi 200.000 ₫ trong `b` ngày (2 hoặc 3), chọn `a`, `b` sao cho 300.000 × `a` + 100.000 × `b` gần `khoảng cách` nhất; bằng nhau thì chọn phương án chi ít hơn. Nếu trong số ngày còn lại mà hạ dần sẽ hụt hơn 100.000 ₫ thì giữ 400.000 ₫ đến hết tháng. **(c) Post có ngày dừng** (có `end_time`, thường là bài `PRM`; thời gian không cố định, không xét số ngày dài hay ngắn): không cần đạt 3.000.000 ₫, chỉ cần qua **1.000.000 ₫**: 1.000.000 ₫ ÷ số ngày, làm tròn lên 10.000 ₫, từ 100.000 ₫ đến tối đa 400.000 ₫/ngày; không đạt 1.000.000 ₫ thì báo trong plan. Bảng plan luôn hiện: ngân sách ban đầu, ngày hạ từng mốc, tổng dự kiến của post. | ⏳ CLI (chưa có trong code) |
-| S19 | **Chỉnh ngân sách giữa chừng (branding): tăng có kiểm soát, giảm thì tự do nhưng hạ từ từ.** Hạ lần lượt từng mốc 400.000 ₫ → 200.000 ₫ → 100.000 ₫, không hạ thẳng 400.000 ₫ → 100.000 ₫. **Không chỉnh cùng một ad set trong 2 ngày liền nhau; tốt nhất giữ mỗi mức 2–3 ngày** để phân phối ổn định. Tăng tối đa 20% mỗi lần. Người dùng yêu cầu chỉnh sớm hơn thì agent cảnh báo rồi làm theo. Agent ghi ngày hạ từng mốc vào plan lúc tạo; đến ngày đó dùng số chi **thực tế** tính lại rồi đề xuất, qua plan → duyệt → apply. Không đặt hay tăng ngân sách ngày của một post vượt **400.000 ₫** (từ 500.000 ₫ Facebook có thể cảnh báo ngân sách cao hơn bình thường), trừ khi người dùng yêu cầu. | Guard chặn tăng quá 20% (⏳ `docs/patches/03` để guard cho giảm tự do); mốc và khoảng cách ngày: Claude |
+| S19 | **Chỉnh ngân sách giữa chừng (branding): tăng có kiểm soát, giảm thì tự do nhưng hạ từ từ.** Hạ lần lượt từng mốc 400.000 ₫ → 200.000 ₫ → 100.000 ₫, không hạ thẳng 400.000 ₫ → 100.000 ₫. **Không chỉnh cùng một ad set trong 2 ngày liền nhau; tốt nhất giữ mỗi mức 2–3 ngày** để phân phối ổn định. Tăng tối đa 20% mỗi lần. Người dùng yêu cầu chỉnh sớm hơn thì agent cảnh báo rồi làm theo. Agent ghi ngày hạ từng mốc vào plan lúc tạo; đến ngày đó dùng số chi **thực tế** tính lại rồi đề xuất, qua plan → duyệt → apply. Không đặt hay tăng ngân sách ngày của một post vượt **400.000 ₫** (từ 500.000 ₫ Facebook có thể cảnh báo ngân sách cao hơn bình thường), trừ khi người dùng yêu cầu. | Guard chặn tăng quá 20%, giảm tự do; mốc và khoảng cách ngày: Claude |
 | S20 | **Thêm post làm vượt ngân sách tổng:** agent đưa 2 phương án kèm số tiền cụ thể để người dùng chọn: (1) post mới chỉ dùng phần còn lại; (2) giảm đều các post đang chạy. | Claude |
 | S11 | **Vị trí địa lý theo từng ad set**, chọn cả tỉnh / thành (province) theo bảng bên dưới. **Không bao giờ chọn Vietnam (country)**: `VN` nghĩa là chọn đủ các tỉnh thành có cửa hàng (hiện 12). Mặc định lấy hết phạm vi `region` của campaign (`NAT` → `VN`, `NOR` → `MB`, `SOU` → `MN`). Người dùng có thể cho mỗi ad set chạy một miền hoặc một tỉnh, miễn nằm trong `region` của campaign. Tỉnh đã chọn phải khớp `location` trong tên ad set (naming AS3). | ⏳ policy.json |
 | S12 | **Đối tượng của `Category`** theo bảng đối tượng bên dưới | ⏳ policy.json |
@@ -52,6 +52,34 @@ Mở cửa hàng ở tỉnh mới thì người dùng báo để thêm vào bả
 | Mẹ bầu | `pillar = MeBau` | 18–35 | Nữ | Tất cả |
 | Chung | Mọi `pillar` còn lại | 22–44 | Tất cả | Tất cả |
 
+## Thêm bài mới ✅
+
+Quy trình chính của agent với `track = Category` (gần như mọi việc là camp mới, bài mới). Chỉ áp dụng cho `Reach` / `Engage`
+trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho tạo mới: agent chỉ chuẩn bị tên, số tiền, phương án.
+
+| # | Quy tắc | Máy kiểm tra? |
+|---|---|---|
+| S21 | **Luôn tạo ad set mới, không nhân bản** (không dùng endpoint `/copies` của Meta). Không thay bài trong ad đang chạy. Lý do: bảng plan thấy và guard kiểm tra được từng trường; bản sao mang theo `end_time`, ngân sách, ad cũ. | ✅ guard (chặn `/copies`) |
+| S22 | **Ad set mẫu (không bắt buộc):** người dùng chỉ ra một ad set có sẵn thì agent **đọc** thiết lập của nó rồi ghi từng trường vào lệnh tạo mới. Giữ: vị trí, tuổi, giới tính, ngôn ngữ, placement, giá thầu, tần suất, đối tượng. **Luôn tính lại, không lấy từ mẫu:** tên (naming mục 2), ngân sách ngày (S18), `start_time` (S10), `end_time` (S17), ad và creative (bài mới). Không có mẫu thì dùng mặc định S7–S18. | Claude + người duyệt |
+| S23 | Ad set tạo theo mẫu vẫn phải thoả **mọi quy tắc hiện hành**, kể cả khi mẫu được tạo theo quy tắc cũ. Trường nào của mẫu lệch quy tắc thì bảng plan đánh dấu, người dùng quyết. | Claude + người duyệt |
+| S24 | Tên ad set theo naming mục 2, không có `Copy` / `- Copy`, không thêm `v{N}` (naming N9). | ⏳ policy.json |
+
+### Quy trình: thêm một bài mới từ một dòng ngân sách
+
+1. **Đọc dòng ngân sách**, lấy các thành phần tên và ngân sách tổng ([campaign.md](campaign.md) C15). Tổng = 0 thì dừng.
+2. **Tìm campaign đang có** cho hạng mục này: khớp **mọi** thành phần tên, gồm cả `year` / `month` ([campaign.md](campaign.md) C17), chỉ bỏ qua đuôi `|AI`; tính cả camp đang tắt.
+3. Rẽ nhánh:
+   - **Có đúng 1 campaign:** tạo ad set mới trong campaign đó (S21, S22).
+   - **Chưa có campaign** (kể cả khi chỉ có camp của tháng khác): tạo campaign mới, đặt tên theo naming mục 1, kèm 1 ad set và 1 ad.
+   - **Có từ 2 campaign trở lên** trong cùng tháng: dừng và hỏi.
+4. **Tính ngân sách ngày** cho ad set mới theo S18, đối chiếu phần còn lại của ngân sách tổng (C14, S20).
+5. Ad set mới có đúng 1 ad, chạy bài mới (`object_story_id`). Mọi thứ tạo ra đều `PAUSED`.
+6. Trình bảng plan, chờ duyệt, rồi mới apply.
+
+**Chưa chạy được bằng công cụ:** CLI chưa có lệnh liệt kê campaign, thêm ad set / ad vào campaign đã có, hay tạo campaign theo tên mới;
+`report` chỉ hiện camp có chi tiêu nên **không** đủ để kết luận "chưa có camp". Trước khi có lệnh, agent chỉ chuẩn bị tên, số tiền
+và phương án, người dùng tự thao tác trên Ads Manager.
+
 ## Khuyến nghị
 
 - _(điền: số ad / ad set, khi nào mở rộng bán kính, khi tần suất ≥ 3 thì làm gì…)_
@@ -74,3 +102,4 @@ Mở cửa hàng ở tỉnh mới thì người dùng báo để thêm vào bả
 | 2026-12-22 | Người dùng chốt, Claude soạn | S10: set từ 20:00 thì `start_time` = 00:00 hôm sau (trước đó 05:00), áp dụng cho mọi ad set; S16 tạm hoãn, gộp vào cảnh báo chung | Người dùng đổi giờ bắt đầu |
 | 2026-12-22 | Người dùng chốt, Claude soạn | S10: luôn chạy ngay hoặc 00:00 hôm sau, không ngoại lệ, không đặt `start_time` theo ngày bắt đầu khuyến mại. S17: chỉ `PRM` loại (b) mới đặt `end_time` | Khớp naming AS1 |
 | 2026-12-22 | Người dùng chốt, Claude soạn | S17: khuyến mại lặp lại hằng tuần thì mỗi tuần một ad set riêng; mặc định không dùng lại bài tuần trước, chỉ bật lại ad set cũ khi có chỉ thị riêng | Mỗi tuần là một đợt khuyến mại riêng |
+| 2026-12-22 | Người dùng chốt, Claude soạn | Thêm mục Thêm bài mới (S21–S24 và quy trình), chuyển từ duplicate.md đã xoá: luôn tạo ad set mới, không nhân bản; ad set mẫu chỉ để đọc thiết lập, tên / ngân sách / giờ chạy / ad luôn tính lại. Sửa ghi chú S19 vì bản vá 03 đã áp | Agent gần như chỉ xử lý camp mới, bài mới; tạo mới thì plan và guard thấy được từng trường |
