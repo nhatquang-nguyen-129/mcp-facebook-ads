@@ -77,7 +77,7 @@ Claude chạy `plan set-budget …` / `plan set-status …` rồi trình bày b�
 Các giới hạn guard luôn áp dụng (bạn duyệt cũng không vượt được):
 
 - Ngân sách/ngày > `META_MAX_DAILY_BUDGET`: **bị chặn**.
-- Thay đổi > `META_MAX_BUDGET_STEP_PCT`% (mặc định 20%): bị chặn, trừ khi bạn yêu cầu rõ `--force`.
+- Tăng > `META_MAX_BUDGET_STEP_PCT`% (mặc định 20%): bị chặn, trừ khi bạn yêu cầu rõ `--force`. Giảm không bị giới hạn.
   Plan khi đó hiện chữ **FORCE**. Cách an toàn hơn là tăng dần ≤ 20% qua nhiều ngày.
 - Chỉ đổi được `status` (ACTIVE/PAUSED), `daily_budget`, `lifetime_budget`, `name`, `bid_amount`, `targeting`, `end_time`.
 

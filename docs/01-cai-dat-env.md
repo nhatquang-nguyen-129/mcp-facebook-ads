@@ -71,7 +71,7 @@ META_NAME_PREFIX=[AI]
 | `META_PAGE_ID` | Khi tạo camp từ bài viết | Business Settings → Pages → ID; hoặc Page → Giới thiệu → Minh bạch trang | `1029384756` |
 | `META_API_VERSION` | Không | Phiên bản Graph API còn được hỗ trợ (xem changelog Meta). Trống thì dùng `v24.0` | `v24.0` |
 | `META_MAX_DAILY_BUDGET` | Không | Trần ngân sách/ngày cho **một** campaign/ad set, **VNĐ, số nguyên**. Mặc định 2.000.000 | `2000000` |
-| `META_MAX_BUDGET_STEP_PCT` | Không | Mỗi lần đổi ngân sách được thay đổi tối đa bao nhiêu % (trừ khi plan có `--force`). Mặc định 20 | `20` |
+| `META_MAX_BUDGET_STEP_PCT` | Không | Mỗi lần tăng ngân sách được tăng tối đa bao nhiêu % (trừ khi plan có `--force`); giảm không giới hạn. Mặc định 20 | `20` |
 | `META_NAME_PREFIX` | Không | Tiền tố bắt buộc trong tên mọi đối tượng do công cụ tạo; `panic` dựa vào nó. Mặc định `[AI]` | `[AI]` |
 
 Lưu ý quan trọng:

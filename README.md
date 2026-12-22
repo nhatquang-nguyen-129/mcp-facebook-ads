@@ -58,7 +58,7 @@ META_AD_ACCOUNT_ID=<số ID tài khoản, có/không act_>
 META_PAGE_ID=<ID Page>
 META_API_VERSION=v24.0          # đổi sang phiên bản Graph API hiện hành nếu cần
 META_MAX_DAILY_BUDGET=2000000   # trần ngân sách/ngày cho MỘT đối tượng (VNĐ)
-META_MAX_BUDGET_STEP_PCT=20     # mỗi lần đổi ngân sách tối đa ±20%
+META_MAX_BUDGET_STEP_PCT=20     # mỗi lần tăng ngân sách tối đa 20% (giảm không giới hạn)
 META_NAME_PREFIX=[AI]
 ```
 
@@ -96,7 +96,7 @@ node cli.js panic                                               # CHỈ con ngư
 - `apply`: kiểm tra hash khớp `plans/.index` → đọc lại giá trị hiện tại từ API và **chạy lại toàn bộ guard** cho mọi
   thao tác trước khi gửi bất cứ gì → thực thi tuần tự, **dừng ở lỗi đầu tiên** → ghi từng thao tác vào
   `logs/actions.jsonl` (thời gian, endpoint, payload đã che token, kết quả). Một plan chỉ apply được **một lần**.
-- `--force` chỉ để vượt **bước 20%** (không vượt được trần ngày) và phải nằm trong plan (hiện chữ `FORCE` trong bảng).
+- `--force` chỉ để vượt **bước tăng 20%** (không vượt được trần ngày) và phải nằm trong plan (hiện chữ `FORCE` trong bảng).
 - `lifetime_budget` bị giới hạn bởi `META_MAX_DAILY_BUDGET × số ngày còn lại` và bắt buộc có `end_time`.
 - Mã thoát: `0` ok · `1` lỗi · `2` guard từ chối · `3` bị `.halt` chặn · `4` panic không chạy từ terminal.
 
@@ -139,7 +139,7 @@ Sau khi điều tra xong: tạo token mới, dán lại `.env`, chạy `check`, 
 
 1. **Phía Meta** (mạnh nhất): System User không Admin, task tối thiểu, token scope tối thiểu, Account spending limit.
 2. **Guard trong code** (`src/guard/`): mọi POST đi qua `assertWriteAllowed()`; allowlist endpoint/field; PAUSED + tiền tố;
-   trần ngày; bước 20%; `.halt`; hash plan.
+   trần ngày; bước tăng 20%; `.halt`; hash plan.
 3. **Claude Code**: `CLAUDE.md`, `.claude/settings.json` (deny đọc `.env`, deny sửa code/guard/plans/.claude, deny `curl`/`wget`/
    `node -e`/`panic`, `apply` luôn hỏi), hook chặn mọi thao tác khi có `.halt`.
 

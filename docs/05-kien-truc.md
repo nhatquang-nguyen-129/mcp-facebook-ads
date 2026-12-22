@@ -66,7 +66,7 @@ Claude Code trong dự án này bị cấm sửa code. Khi cần sửa:
 npm test     # node --test test/*.test.js
 ```
 
-- `test/guard.test.js`: VND không nhân 100, vượt trần, vượt bước 20%, `--force`, endpoint cấm, field cấm, `.halt`, plan bị sửa.
+- `test/guard.test.js`: VND không nhân 100, vượt trần, vượt bước tăng 20%, `--force`, endpoint cấm, field cấm, `.halt`, plan bị sửa.
 - `test/tooling.test.js`: template hàng loạt, che token, đánh giá `check`, `analyze`, CLI thoát mã 3 khi có `.halt`,
   `panic` từ chối khi không có terminal.
 

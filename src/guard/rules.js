@@ -104,11 +104,12 @@ function checkBudgetStep(field, amount, target, cfg, force) {
     if (!force) fail('BUDGET_NO_CURRENT', `Đối tượng hiện không có ${field} (đọc từ API) — không tính được % thay đổi. Cần --force.`);
     return;
   }
-  const pct = (Math.abs(amount - current) / current) * 100;
+  if (amount <= current) return; // giảm thì tự do; chỉ tăng mới bị giới hạn bước
+  const pct = ((amount - current) / current) * 100;
   if (pct > cfg.maxStepPct + 1e-9 && !force) {
     fail(
       'BUDGET_STEP',
-      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tối đa ${cfg.maxStepPct}%. Cần --force.`
+      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tăng tối đa ${cfg.maxStepPct}%. Cần --force.`
     );
   }
 }

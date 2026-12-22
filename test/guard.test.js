@@ -80,9 +80,12 @@ describe('Bước thay đổi META_MAX_BUDGET_STEP_PCT (20%)', () => {
     assert.doesNotThrow(() => update({ daily_budget: 1_200_000 }));
     assert.doesNotThrow(() => update({ daily_budget: 800_000 }));
   });
-  test('> 20% bị chặn (tăng và giảm)', () => {
+  test('tăng > 20% bị chặn', () => {
     rejects(() => update({ daily_budget: 1_200_001 }), 'BUDGET_STEP');
-    rejects(() => update({ daily_budget: 500_000 }), 'BUDGET_STEP');
+  });
+  test('giảm bao nhiêu cũng được phép', () => {
+    assert.doesNotThrow(() => update({ daily_budget: 500_000 }));
+    assert.doesNotThrow(() => update({ daily_budget: 100_000 }));
   });
   test('--force cho phép vượt bước nhưng không vượt trần', () => {
     assert.doesNotThrow(() => update({ daily_budget: 1_900_000 }, adset(), true));
