@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 48,
+  "version": 49,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1790,7 +1790,11 @@
             }
           },
           "Acquisition": null,
-          "Announcement": null
+          "Announcement": {
+            "value": "Other",
+            "rule": "naming AS10",
+            "match_campaign_category_level_1": false
+          }
         }
       },
       "type": {
@@ -1803,7 +1807,15 @@
             "format": "PascalCase, không dấu, không khoảng trắng"
           },
           "Acquisition": null,
-          "Announcement": null
+          "Announcement": {
+            "values": {
+              "HotDeal": "bài bán hàng, sản phẩm không gộp được vào một mã Catalog (vd. bỉm và sữa lẫn lộn)",
+              "Gift": "bài chủ yếu là tặng quà",
+              "Minigame": "bài minigame"
+            },
+            "if_unknown": "hỏi người dùng, không tự đặt giá trị mới",
+            "rule": "naming AS11"
+          }
         }
       }
     },

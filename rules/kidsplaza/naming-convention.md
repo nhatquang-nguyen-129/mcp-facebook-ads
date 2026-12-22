@@ -573,8 +573,8 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | 5 | `format` | `Video` | Định dạng quảng cáo của ad set; agent chỉ xử lý `Post` (ảnh, album, chỉ có chữ) và `Video` (video, reel) (AS5) | ✅ |
 | 6 | `strategy` | `PRM` | Loại thời hạn của bài viết: `AWO` hoặc `PRM` (AS1) | ✅ |
 | 7 | `angle` | `Catalog` | Góc nội dung của bài: `Catalog`, `Acquisition`, `Announcement` (AS7) | ✅ |
-| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã nhóm sản phẩm cấp 3, 3 chữ cái (AS8) | ✅ `Catalog` · ⏳ angle khác |
-| 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9) | ✅ `Catalog` · ⏳ angle khác |
+| 8 | `content` | `PWD` | Chi tiết hơn `angle`. Với `Catalog`: mã nhóm sản phẩm cấp 3, 3 chữ cái (AS8); với `Announcement`: `Other` (AS10) | ✅ `Catalog`, `Announcement` · ⏳ `Acquisition` |
+| 9 | `type` | `BellamyOrganicGuard` | Chi tiết nhất. Với `Catalog`: tên nhãn (AS9); với `Announcement`: `HotDeal`, `Gift`, `Minigame` (AS11) | ✅ `Catalog`, `Announcement` · ⏳ `Acquisition` |
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
@@ -587,11 +587,14 @@ Ví dụ thật: `VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard`. 
 | AS7 | `angle`, `content`, `type` **sâu dần**: `angle` là góc nội dung, `content` chi tiết hơn, `type` chi tiết nhất. `angle` có 3 giá trị: **`Catalog`** — bài có các sản phẩm **chung một nhóm sản phẩm cấp 3** ([taxonomy-san-pham.md](taxonomy-san-pham.md)); **`Acquisition`** — bài thu lead, tìm khách hàng; **`Announcement`** — mọi bài còn lại. | ✅ |
 | AS8 | `angle = Catalog` → `content` là **mã nhóm sản phẩm cấp 3, đúng 3 chữ cái IN HOA**, theo [taxonomy-san-pham.md](taxonomy-san-pham.md). **Mặc định dùng mã thực tế** (gộp các nhóm thường chạy chung, vd. tã quần + tã dán = `DPR`); chỉ dùng mã chi tiết khi người dùng nói rõ muốn tách riêng. Nhóm chưa có mã thì agent hỏi, không tự đặt. Phân loại 3 cấp: **ngành cấp 1** (`category_level_1`, mục A.3, cách phân loại **chính thức**) → **nhóm cấp 2** (không có mã; tên tiếng Việt chính là `pillar`, vd. "Ăn dặm" ≈ `AnDam`) → **mã cấp 3**. **Bắt buộc:** mã `content` phải thuộc `category_level_1` của campaign (camp `Nutrition` → `PWD`, `CER`… được; `PDP` không được). Không thuộc thì agent dừng, không lập plan, báo người dùng. **Ngoại lệ (người dùng chốt):** `FWR` gộp cả giày, dép tập đi (`Infant`) và giày, dép thời trang (`Fashion`), dùng được ở camp `Infant` và `Fashion`. | ✅ |
 | AS9 | `angle = Catalog` → `type` là **tên nhãn**, mức chung nhất mà vẫn bao hết sản phẩm trong bài: **một dòng sản phẩm** → tên dòng (`BellamyOrganic`); **nhiều dòng của cùng một nhãn** → tên nhãn (`Bellamy`); **nhiều nhãn lẫn lộn** → `Mixed`. Viết liền, hoa chữ đầu mỗi từ, không dấu, không khoảng trắng. | ✅ |
+| AS10 | `angle = Announcement` → `content` **luôn là `Other`**. `Announcement` dùng cho mọi bài nằm ngoài bài chạy sản phẩm (bài sản phẩm chiếm khoảng 90% số post ads, đặt `Catalog`). Không kiểm tra `category_level_1` như AS8. | ✅ |
+| AS11 | `angle = Announcement` → `type` là một trong: **`HotDeal`** — bài bán hàng nhưng sản phẩm không gộp được vào một mã `Catalog` (vd. bỉm và sữa lẫn lộn); **`Gift`** — bài chủ yếu là tặng quà; **`Minigame`** — bài minigame. Bài không thuộc 3 loại này, hoặc không rõ loại nào là chính, thì agent **hỏi**, không tự đặt giá trị mới. | ✅ |
 
 **Mã cho `content` (`angle = Catalog`):** xem [taxonomy-san-pham.md](taxonomy-san-pham.md), phân loại sản phẩm 3 cấp (ngành cấp 1 → nhóm cấp 2 → mã nhóm sản phẩm cấp 3).
 
 Ví dụ phần cuối tên ad set: chỉ Bellamy Organic → `Catalog|PWD|BellamyOrganic`; nhiều dòng Bellamy → `Catalog|PWD|Bellamy`;
 nhiều nhãn sữa bột lẫn lộn → `Catalog|PWD|Mixed`.
+Bài khác: bỉm và sữa lẫn lộn → `Announcement|Other|HotDeal`; tặng quà → `Announcement|Other|Gift`; minigame → `Announcement|Other|Minigame`.
 
 | `location` | Ad set chạy |
 |---|---|
@@ -716,3 +719,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Claude sửa | AS7–AS9 đổi trạng thái sang ✅ vì policy.json đã có; policy ghi `Catalog` là nhóm cấp 3 thay cho ngành cấp 2 cũ | Đồng bộ trạng thái |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS8: mã `content` bắt buộc thuộc `category_level_1` của campaign, sai thì dừng; ngoại lệ tạm `FWR` (dùng được ở `Infant` và `Fashion`) | Người dùng duyệt đề xuất |
 | 2026-12-22 | Người dùng chốt, Claude soạn | AS8: `FWR` thành ngoại lệ chính thức, dùng ở camp `Infant` và `Fashion` | Thực tế giày tập đi và giày thời trang chạy chung |
+| 2026-12-22 | Người dùng chốt, Claude soạn | AS10, AS11: `Announcement` → `content` luôn `Other`, `type` là `HotDeal` / `Gift` / `Minigame`; bài nhiều nhóm sản phẩm không gộp được thì là `HotDeal` | Chốt phần tên ad set cho bài ngoài sản phẩm |
