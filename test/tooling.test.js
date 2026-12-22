@@ -1,19 +1,17 @@
 // Test template, redact, check, analyze và CLI khi có .halt — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, cpSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { buildCreatePlan } from '../src/plan.js';
+import { buildCreatePlan } from '../src/core/plans.js';
 import { resolveRefs } from '../src/template.js';
 import { redact, registerSecret } from '../src/redact.js';
 import { evaluateCheck } from '../src/check.js';
 import { analyzeRows } from '../src/report.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', business: 'kidsplaza', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
 
 describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
@@ -87,36 +85,5 @@ describe('analyze', () => {
     const r = analyzeRows([row('a', 100000, 10), row('b', 100000, 10), row('c', 400000, 10), row('d', 50000, 0)], [row('s1', 1, 1, 3.0), row('s2', 1, 1, 2.99)], []);
     assert.deepEqual(r.expensive.map((e) => e.id).sort(), ['c', 'd']);
     assert.deepEqual(r.highFreq.map((e) => e.id), ['s1']);
-  });
-});
-
-describe('CLI và .halt (không gọi mạng)', () => {
-  const sandbox = () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cli-'));
-    cpSync(join(ROOT, 'cli.js'), join(dir, 'cli.js'));
-    cpSync(join(ROOT, 'src'), join(dir, 'src'), { recursive: true });
-    cpSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
-    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
-    return dir;
-  };
-  test('có .halt => mọi lệnh thoát mã 3 trước khi nạp cấu hình', () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, '.halt'), 'test');
-    for (const args of [['check'], ['report'], ['plan', 'set-status', 'PAUSED', '1'], ['apply', 'plans/x.json']]) {
-      const r = spawnSync(process.execPath, ['cli.js', ...args], { cwd: dir, encoding: 'utf8' });
-      assert.equal(r.status, 3, `${args.join(' ')} → ${r.stderr}`);
-      assert.match(r.stderr, /\.halt/);
-    }
-  });
-  test('panic không chạy khi không có terminal (agent)', () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, '.halt'), 'test');
-    const r = spawnSync(process.execPath, ['cli.js', 'panic'], { cwd: dir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-    assert.equal(r.status, 4);
-  });
-  test('apply không nhận --force', () => {
-    const dir = sandbox();
-    const r = spawnSync(process.execPath, ['cli.js', 'apply', 'plans/x.json', '--force'], { cwd: dir, encoding: 'utf8' });
-    assert.notEqual(r.status, 0);
   });
 });

@@ -1,0 +1,241 @@
+// Tool MCP cho Claude (docs/02-kien-truc.md mục 5).
+// KHÔNG có tool nào để: duyệt plan, bật/tắt kill switch, dừng khẩn cấp, đọc/đổi bí mật, đổi trần, đổi rule.
+
+import { z } from 'zod';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { GuardError, HaltError } from '../guard/index.js';
+import { redact } from '../redact.js';
+import { report, analyze } from '../report.js';
+import { check } from '../check.js';
+import { listCampaigns, readPost, getRules } from '../core/readers.js';
+import {
+  buildSetStatusPlan,
+  buildSetBudgetPlan,
+  buildRenameCampaignPlan,
+  buildCreatePlan,
+  loadTemplate,
+  savePlan,
+} from '../core/plans.js';
+import { applyPlan } from '../core/apply.js';
+import { planMarkdown } from '../core/render.js';
+import { startOfDayVN, formatTimeVN } from '../format.js';
+
+const INSTRUCTIONS = `Vận hành Meta Ads (VND, 1 đơn vị API = 1 ₫, giờ Asia/Saigon) cho business đã cấu hình.
+Quy trình bắt buộc cho MỌI thay đổi:
+1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
+2. Gọi plan_* (không ghi gì lên Meta). Trình bày bảng từ kết quả: đối tượng, trường, cũ → mới, tiền có dấu chấm ngàn, nêu rõ FORCE và cảnh báo.
+3. Đưa link duyệt cho người dùng. Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
+4. Khi người dùng báo đã duyệt, gọi apply_plan đúng plan_id đó. Server tự từ chối nếu chưa duyệt, plan bị đổi, hết hạn hoặc đang dừng khẩn cấp.
+5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
+Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
+Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
+Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.`;
+
+const text = (t) => ({ content: [{ type: 'text', text: t }] });
+const fail = (e) => {
+  const prefix = e instanceof HaltError ? '⛔ ' : e instanceof GuardError ? `⛔ GUARD [${e.code}]: ` : 'Lỗi: ';
+  return { content: [{ type: 'text', text: redact(prefix + (e?.message ?? String(e))) }], isError: true };
+};
+const run = (fn) => async (args, extra) => {
+  try {
+    const out = await fn(args ?? {}, extra);
+    return text(out);
+  } catch (e) {
+    return fail(e);
+  }
+};
+const emailOf = (extra) => extra?.authInfo?.extra?.email ?? null;
+
+const READ = { readOnlyHint: true, openWorldHint: true };
+const PLAN = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
+
+export function createMcpServer({ store, client, cfg }) {
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '2.0.0' }, { instructions: INSTRUCTIONS });
+
+  async function assertNotHalted() {
+    const h = await store.getHalt();
+    if (h?.on) throw new HaltError(`ĐÃ DỪNG KHẨN CẤP (bật bởi ${h.by ?? '?'} lúc ${formatTimeVN(h.at)}). Không lập plan, không apply. Chỉ con người tắt được trên trang /halt.`);
+  }
+  async function saveAndShow(plan, extra) {
+    const rec = await savePlan(store, cfg, plan, { requestedBy: emailOf(extra) });
+    return planMarkdown(rec, cfg);
+  }
+
+  server.registerTool(
+    'get_rules',
+    {
+      title: 'Đọc quy tắc set ads',
+      description: 'Đọc quy tắc của business (đặt tên, campaign, ad set, ad, taxonomy, policy). Không có topic: trả README và danh sách chủ đề.',
+      inputSchema: { topic: z.string().optional().describe('Ví dụ: naming-convention, campaign, adset, ad, taxonomy-san-pham, policy.json') },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    run(async ({ topic }) => getRules(cfg.business, topic))
+  );
+
+  server.registerTool(
+    'get_status',
+    { title: 'Trạng thái server', description: 'Kill switch, số plan đã apply hôm nay, giới hạn, phiên bản bộ rule.', annotations: { readOnlyHint: true, openWorldHint: false } },
+    run(async () => {
+      const h = await store.getHalt();
+      const n = await store.countApplyStartsSince(startOfDayVN());
+      return [
+        `Dừng khẩn cấp: ${h?.on ? `**ĐANG BẬT** (bởi ${h.by ?? '?'} lúc ${formatTimeVN(h.at)}${h.reason ? `, lý do: ${h.reason}` : ''})` : 'tắt'}`,
+        `Plan đã apply hôm nay: ${n}/${cfg.maxAppliesPerDay}`,
+        `Business: ${cfg.business} · bộ rule: ${cfg.policyVersion} · plan hết hạn sau ${cfg.planTtlHours} giờ`,
+      ].join('\n');
+    })
+  );
+
+  server.registerTool(
+    'check',
+    { title: 'Kiểm tra quyền token', description: 'Kiểm tra quyền của token Meta và tài khoản quảng cáo. Báo đỏ nếu quyền nguy hiểm.', annotations: READ },
+    run(async () => (await check(client, cfg)).text)
+  );
+
+  const rangeShape = {
+    days: z.number().int().min(1).max(90).optional().describe('Số ngày gần nhất, không gồm hôm nay (mặc định 7)'),
+    since: z.string().optional().describe('YYYY-MM-DD, đi cùng until'),
+    until: z.string().optional().describe('YYYY-MM-DD'),
+    result: z.string().optional().describe('action_type tính là kết quả (mặc định tin nhắn bắt đầu)'),
+  };
+  server.registerTool(
+    'report',
+    {
+      title: 'Báo cáo hiệu quả',
+      description: 'Báo cáo chi tiêu, hiển thị, tiếp cận, tần suất, CTR, CPM, kết quả theo campaign / ad set / ad.',
+      inputSchema: { level: z.enum(['campaign', 'adset', 'ad']).optional(), ...rangeShape },
+      annotations: READ,
+    },
+    run(async (a) => report(client, cfg, a))
+  );
+  server.registerTool(
+    'analyze',
+    { title: 'Phân tích', description: 'Chỉ ra campaign đắt và nhóm có tần suất ≥ 3.0, kèm gợi ý.', inputSchema: rangeShape, annotations: READ },
+    run(async (a) => analyze(client, cfg, a))
+  );
+
+  server.registerTool(
+    'list_campaigns',
+    {
+      title: 'Liệt kê campaign',
+      description: 'Liệt kê campaign của tài khoản, kèm track đọc từ tên.',
+      inputSchema: {
+        status: z.enum(['ACTIVE', 'PAUSED', 'ALL']).optional().describe('Mặc định ACTIVE'),
+        name_contains: z.string().optional(),
+        track: z.string().optional().describe('Ví dụ Category'),
+      },
+      annotations: READ,
+    },
+    run(async (a) => listCampaigns(client, cfg, { status: a.status ?? 'ACTIVE', nameContains: a.name_contains, track: a.track }))
+  );
+
+  server.registerTool(
+    'read_post',
+    {
+      title: 'Đọc bài viết',
+      description: 'Đọc bài viết của Page: có đúng Page đã cấu hình không, còn công khai không, định dạng gì, object_story_id.',
+      inputSchema: { post: z.string().describe('Link bài (facebook.com/.../posts/<số>) hoặc ID <page>_<post> hoặc ID bài') },
+      annotations: READ,
+    },
+    run(async ({ post }) => readPost(client, cfg, post))
+  );
+
+  server.registerTool(
+    'plan_set_status',
+    {
+      title: 'Lập plan bật/tắt',
+      description: 'Lập plan bật (ACTIVE) hoặc tắt (PAUSED) campaign/ad set/ad. Không ghi gì lên Meta. Trả bảng và link duyệt.',
+      inputSchema: { status: z.enum(['ACTIVE', 'PAUSED']), ids: z.array(z.string().regex(/^\d+$/)).min(1).max(50) },
+      annotations: PLAN,
+    },
+    run(async ({ status, ids }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildSetStatusPlan(client, cfg, status, ids), extra);
+    })
+  );
+
+  server.registerTool(
+    'plan_set_budget',
+    {
+      title: 'Lập plan đổi ngân sách ngày',
+      description:
+        'Lập plan đổi ngân sách NGÀY của ad set (VNĐ, số nguyên). Tăng quá bước cho phép (mặc định 20%) bị chặn, trừ khi force = true; ' +
+        'chỉ đặt force khi người dùng yêu cầu rõ ràng cho đúng ad set này. Không ghi gì lên Meta.',
+      inputSchema: {
+        adset_id: z.string().regex(/^\d+$/),
+        amount_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ví dụ 600000 hoặc "600.000"'),
+        force: z.boolean().optional(),
+      },
+      annotations: PLAN,
+    },
+    run(async ({ adset_id, amount_vnd, force }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { force: !!force }), extra);
+    })
+  );
+
+  server.registerTool(
+    'plan_rename_campaign',
+    {
+      title: 'Lập plan đổi tên campaign',
+      description: 'Lập plan đổi tên campaign theo quy ước đặt tên (đọc get_rules naming-convention trước). Không ghi gì lên Meta.',
+      inputSchema: { campaign_id: z.string().regex(/^\d+$/), new_name: z.string().min(1).max(400) },
+      annotations: PLAN,
+    },
+    run(async ({ campaign_id, new_name }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildRenameCampaignPlan(client, cfg, campaign_id, new_name), extra);
+    })
+  );
+
+  server.registerTool(
+    'plan_create_from_template',
+    {
+      title: 'Lập plan tạo từ template',
+      description: 'Lập plan tạo campaign/ad set/ad từ template (mọi đối tượng PAUSED). Guard chặn nếu giai đoạn hiện tại chưa mở tạo mới.',
+      inputSchema: {
+        template: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+        vars: z.union([z.record(z.string(), z.any()), z.array(z.record(z.string(), z.any())).max(50)]),
+      },
+      annotations: PLAN,
+    },
+    run(async ({ template, vars }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(buildCreatePlan(cfg, template, loadTemplate(template), vars), extra);
+    })
+  );
+
+  server.registerTool(
+    'get_plan',
+    { title: 'Xem plan', description: 'Xem bảng, trạng thái, người duyệt và kết quả của một plan.', inputSchema: { plan_id: z.string() }, annotations: { readOnlyHint: true, openWorldHint: false } },
+    run(async ({ plan_id }) => {
+      const rec = await store.getPlan(plan_id);
+      if (!rec) throw new Error(`Không có plan ${plan_id}.`);
+      return planMarkdown(rec, cfg);
+    })
+  );
+
+  server.registerTool(
+    'apply_plan',
+    {
+      title: 'Apply plan đã được người duyệt',
+      description:
+        'Gửi plan lên Meta. CHỈ gọi sau khi người dùng báo đã bấm Duyệt trên trang duyệt. ' +
+        'Server từ chối nếu plan chưa duyệt, bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.',
+      inputSchema: { plan_id: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    },
+    run(async ({ plan_id }, extra) => {
+      const r = await applyPlan(store, client, cfg, plan_id, { by: emailOf(extra) });
+      const doneList = r.done.map((d) => `- ✓ #${d.n} ${d.what} → ${d.id}`).join('\n');
+      if (r.ok) return `Hoàn tất ${r.done.length}/${r.total} thao tác.\n${doneList}`;
+      return [
+        `⚠️ DỪNG ở thao tác #${r.failedAt}/${r.total}: ${r.error}`,
+        r.done.length ? `Đã làm (đối tượng tạo mới đều PAUSED):\n${doneList}` : 'Chưa thao tác nào được thực hiện.',
+        'Các thao tác còn lại KHÔNG được thực hiện. Không tự lập lại; hỏi người dùng.',
+      ].join('\n');
+    })
+  );
+
+  return server;
+}

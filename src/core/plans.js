@@ -1,0 +1,251 @@
+// Lập plan: chỉ ĐỌC từ Meta, sinh bản ghi plan v2 và lưu vào kho. Không có lệnh ghi lên Meta nào ở đây.
+// Cấu trúc bản ghi: docs/02-kien-truc.md mục 4.
+
+import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { assertWriteAllowed, parseVnd, formatVnd, UPDATE_STATUSES } from '../guard/index.js';
+import { guardConfig, PATHS } from '../config.js';
+import { buildOpsFromTemplate, collectRefs } from '../template.js';
+
+export const SCHEMA_VERSION = 2;
+export const STATUS = Object.freeze({
+  PENDING: 'pending_approval',
+  APPROVED: 'approved',
+  APPLYING: 'applying',
+  DONE: 'done',
+  STOPPED: 'stopped',
+  REJECTED: 'rejected',
+  EXPIRED: 'expired',
+});
+export const FINAL_STATUSES = Object.freeze([STATUS.DONE, STATUS.STOPPED, STATUS.REJECTED, STATUS.EXPIRED]);
+
+const TYPE_VI = { campaign: 'Campaign', adset: 'Ad set', ad: 'Ad', adcreative: 'Creative' };
+const EDGE_TYPE = { campaigns: 'campaign', adsets: 'adset', ads: 'ad', adcreatives: 'adcreative' };
+
+// ---------- băm chuẩn hoá ----------
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    return `{${Object.keys(v)
+      .filter((k) => v[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/** Băm phần quyết định việc sẽ gửi lên Meta. Đổi bất kỳ trường nào trong đây => hash khác => không apply được. */
+export function planHash(record) {
+  const body = {
+    schema_version: record.schema_version,
+    business: record.business,
+    policy_version: record.policy_version,
+    account_id: record.account_id,
+    action: record.action,
+    ops: record.ops,
+  };
+  return createHash('sha256').update(canonical(body)).digest('hex');
+}
+
+/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST. Dùng cho cả lúc lập plan và lúc apply. */
+export function validatePlanStructure(plan, cfg) {
+  if (!plan || plan.schema_version !== SCHEMA_VERSION || !Array.isArray(plan.ops) || plan.ops.length === 0) throw new Error('Plan sai định dạng.');
+  if (String(plan.account_id) !== cfg.accountId) throw new Error('Plan dành cho tài khoản quảng cáo khác cấu hình hiện tại.');
+  const defined = new Set();
+  plan.ops.forEach((op, i) => {
+    if (op.method !== 'POST' || typeof op.path !== 'string' || !op.params) throw new Error(`Op #${i + 1} sai định dạng.`);
+    for (const r of collectRefs(op.params)) {
+      if (!defined.has(r)) throw new Error(`Op #${i + 1} tham chiếu $ref:${r} chưa được tạo ở bước trước.`);
+    }
+    if (op.ref) {
+      if (defined.has(op.ref)) throw new Error(`Trùng ref ${op.ref}.`);
+      defined.add(op.ref);
+    }
+  });
+}
+
+function newPlan(cfg, action, description) {
+  return {
+    schema_version: SCHEMA_VERSION,
+    business: cfg.business,
+    policy_version: cfg.policyVersion,
+    account_id: cfg.accountId,
+    api_version: cfg.apiVersion,
+    name_prefix: cfg.namePrefix,
+    action,
+    description,
+    ops: [],
+    warnings: [],
+  };
+}
+
+function snapshot(t) {
+  const keep = ['id', 'type', 'name', 'account_id', 'status', 'effective_status', 'daily_budget', 'lifetime_budget', 'start_time', 'end_time', 'stop_time', 'bid_amount', 'campaign_name'];
+  return Object.fromEntries(keep.filter((k) => t[k] !== undefined).map((k) => [k, t[k]]));
+}
+
+function objLabel(t) {
+  return `${TYPE_VI[t.type] || t.type} "${t.name}" (${t.id})`;
+}
+
+// ---------- set-status ----------
+export async function buildSetStatusPlan(client, cfg, status, ids) {
+  status = String(status || '').toUpperCase();
+  if (!UPDATE_STATUSES.includes(status)) throw new Error('status phải là ACTIVE hoặc PAUSED.');
+  if (!Array.isArray(ids) || !ids.length) throw new Error('Thiếu ID.');
+  const uniq = [...new Set(ids.map(String))];
+  const plan = newPlan(cfg, 'set-status', `Đổi trạng thái ${uniq.length} đối tượng → ${status}`);
+  for (const id of uniq) {
+    const t = await client.fetchTarget(id);
+    const op = { method: 'POST', path: `/${t.id}`, params: { status }, force: false, target: snapshot(t) };
+    assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
+    op.summary = {
+      action: status === 'ACTIVE' ? 'Bật' : 'Tắt',
+      object: objLabel(t),
+      field: 'status',
+      old: t.status,
+      new: status,
+      note: t.status === status ? 'đã ở trạng thái này' : t.effective_status && t.effective_status !== t.status ? `effective: ${t.effective_status}` : '',
+    };
+    plan.ops.push(op);
+  }
+  validatePlanStructure(plan, cfg);
+  return plan;
+}
+
+// ---------- set-budget ----------
+export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = false } = {}) {
+  if (!id || amountRaw === undefined) throw new Error('Thiếu ID hoặc số tiền.');
+  const amount = parseVnd(amountRaw);
+  const field = 'daily_budget'; // quy tắc: luôn ngân sách ngày ở ad set, không dùng lifetime
+  const t = await client.fetchTarget(id);
+  const op = { method: 'POST', path: `/${t.id}`, params: { [field]: String(amount) }, force: !!force, target: snapshot(t) };
+  assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
+  const old = Number(t[field] || 0);
+  const pct = old ? (((amount - old) / old) * 100).toFixed(1) + '%' : 'n/a';
+  op.summary = {
+    action: 'Đổi ngân sách ngày',
+    object: objLabel(t),
+    field,
+    old: formatVnd(old || undefined),
+    new: formatVnd(amount),
+    note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}${t.campaign_name ? ` · camp ${t.campaign_name}` : ''}`,
+  };
+  const plan = newPlan(cfg, 'set-budget', `Ngân sách ngày của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
+  plan.ops.push(op);
+  validatePlanStructure(plan, cfg);
+  return plan;
+}
+
+// ---------- rename-campaign ----------
+export async function buildRenameCampaignPlan(client, cfg, id, newName) {
+  if (!id || typeof newName !== 'string' || !newName.trim()) throw new Error('Thiếu ID hoặc tên mới.');
+  const t = await client.fetchTarget(id);
+  if (t.type !== 'campaign') throw new Error(`${id} không phải campaign.`);
+  const op = { method: 'POST', path: `/${t.id}`, params: { name: newName }, force: false, target: snapshot(t) };
+  assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
+  op.summary = { action: 'Đổi tên', object: objLabel(t), field: 'name', old: t.name, new: newName, note: '' };
+  const plan = newPlan(cfg, 'rename-campaign', `Đổi tên ${objLabel(t)}`);
+  plan.ops.push(op);
+  validatePlanStructure(plan, cfg);
+  return plan;
+}
+
+// ---------- create-from-template ----------
+export function loadTemplate(name) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) throw new Error('Tên template chỉ gồm a-z, 0-9, dấu gạch ngang.');
+  const file = join(PATHS.templates, `${name}.json`);
+  if (!existsSync(file)) throw new Error(`Không có template ${name}.`);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export function buildCreatePlan(cfg, templateName, template, varsList) {
+  const builtins = { PREFIX: cfg.namePrefix };
+  if (cfg.pageId) builtins.PAGE_ID = cfg.pageId;
+  const ops = buildOpsFromTemplate(template, varsList, builtins);
+  const n = Array.isArray(varsList) ? varsList.length : 1;
+  const plan = newPlan(cfg, 'create-from-template', `Tạo từ template "${templateName}" cho ${n} bộ biến (tất cả PAUSED)`);
+  plan.template = templateName;
+  for (const o of ops) {
+    const op = { ref: o.ref, method: 'POST', path: `/act_${cfg.accountId}/${o.edge}`, params: o.params, force: false };
+    assertWriteAllowed(op, { config: guardConfig(cfg) });
+    const p = o.params;
+    const details = [];
+    if (p.daily_budget !== undefined) details.push(`ngân sách/ngày ${formatVnd(parseVnd(p.daily_budget))}`);
+    if (p.lifetime_budget !== undefined) details.push(`ngân sách trọn đời ${formatVnd(parseVnd(p.lifetime_budget))}`);
+    const loc = p.targeting?.geo_locations?.custom_locations?.[0];
+    if (loc) details.push(`${loc.latitude},${loc.longitude} bk ${loc.radius}${loc.distance_unit === 'kilometer' ? 'km' : loc.distance_unit || ''}`);
+    if (p.targeting?.age_min) details.push(`tuổi ${p.targeting.age_min}-${p.targeting.age_max ?? '65+'}`);
+    if (p.object_story_id) details.push(`bài ${p.object_story_id}`);
+    if (p.objective) details.push(p.objective);
+    op.summary = {
+      action: 'Tạo',
+      object: `${TYPE_VI[EDGE_TYPE[o.edge]]} "${p.name}"`,
+      field: o.edge === 'adcreatives' ? '—' : 'status',
+      old: '—',
+      new: o.edge === 'adcreatives' ? '—' : p.status,
+      note: details.join('; '),
+    };
+    plan.ops.push(op);
+  }
+  validatePlanStructure(plan, cfg);
+  return plan;
+}
+
+// ---------- bản ghi plan ----------
+export function newPlanId(nowMs = Date.now()) {
+  const ts = new Date(nowMs).toISOString().replace(/[-:]/g, '').slice(0, 15); // 20261222T091500
+  return `pl_${ts}_${randomBytes(6).toString('hex')}`;
+}
+
+/** Hoàn tất bản ghi plan (trạng thái chờ duyệt) và lưu vào kho. */
+export async function savePlan(store, cfg, plan, { requestedBy, via = 'mcp', now = Date.now() } = {}) {
+  const record = {
+    plan_id: newPlanId(now),
+    ...plan,
+    status: STATUS.PENDING,
+    created_at: new Date(now).toISOString(),
+    created_via: via,
+    requested_by: requestedBy || null,
+    expires_at: new Date(now + cfg.planTtlHours * 3_600_000).toISOString(),
+    approval: null,
+    apply_started_at: null,
+    result: null,
+  };
+  record.sha256 = planHash(record);
+  await store.createPlan(record);
+  await store.appendAction({ event: 'plan_created', plan_id: record.plan_id, plan_sha256: record.sha256, by: record.requested_by });
+  return record;
+}
+
+/** Trạng thái hiệu lực (plan chưa ở trạng thái cuối mà quá hạn thì coi là expired). */
+export function effectiveStatus(record, now = Date.now()) {
+  if (FINAL_STATUSES.includes(record.status) || record.status === STATUS.APPLYING) return record.status;
+  return Date.parse(record.expires_at) <= now ? STATUS.EXPIRED : record.status;
+}
+
+/** Người duyệt plan (chỉ gọi từ trang /approve sau khi đăng nhập Google). */
+export async function approvePlan(store, planId, { by, sha256, now = Date.now() }) {
+  if (!by) throw new Error('Thiếu người duyệt.');
+  const rec = await store.updatePlan(planId, (r) => {
+    const st = effectiveStatus(r, now);
+    if (st !== STATUS.PENDING) throw new Error(`Plan đang ở trạng thái ${st}, không duyệt được.`);
+    if (planHash(r) !== r.sha256) throw new Error('Nội dung plan không khớp mã băm lúc tạo. Không duyệt.');
+    if (sha256 !== r.sha256) throw new Error('Mã băm trên trang duyệt không khớp plan hiện tại (plan đã đổi?). Tải lại trang.');
+    return { ...r, status: STATUS.APPROVED, approval: { by, at: new Date(now).toISOString(), sha256: r.sha256 } };
+  });
+  await store.appendAction({ event: 'plan_approved', plan_id: planId, plan_sha256: rec.sha256, by });
+  return rec;
+}
+
+export async function rejectPlan(store, planId, { by, now = Date.now() }) {
+  const rec = await store.updatePlan(planId, (r) => {
+    const st = effectiveStatus(r, now);
+    if (st !== STATUS.PENDING && st !== STATUS.APPROVED) throw new Error(`Plan đang ở trạng thái ${st}, không từ chối được.`);
+    return { ...r, status: STATUS.REJECTED, result: { rejected_by: by, at: new Date(now).toISOString() } };
+  });
+  await store.appendAction({ event: 'plan_rejected_by_human', plan_id: planId, by });
+  return rec;
+}

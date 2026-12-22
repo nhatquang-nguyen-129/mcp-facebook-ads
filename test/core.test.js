@@ -1,0 +1,191 @@
+// Vòng đời plan v2: lập → duyệt (người) → apply, với kho bộ nhớ và client giả. KHÔNG gọi Meta.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { createMemoryStore } from '../src/store/memory.js';
+import { buildSetBudgetPlan, buildSetStatusPlan, savePlan, approvePlan, rejectPlan, planHash, STATUS } from '../src/core/plans.js';
+import { applyPlan } from '../src/core/apply.js';
+import { setHalt, pauseAiObjects } from '../src/core/emergency.js';
+import { planMarkdown } from '../src/core/render.js';
+import { GuardError, HaltError } from '../src/guard/index.js';
+import { startOfDayVN } from '../src/format.js';
+import { testConfig, fakeClient } from './helpers.js';
+
+const OWNER = 'owner@example.com';
+
+async function setup(over = {}) {
+  const cfg = testConfig(over);
+  const store = createMemoryStore();
+  const client = fakeClient(cfg);
+  const plan = await buildSetBudgetPlan(client, cfg, '555', '1.100.000');
+  const rec = await savePlan(store, cfg, plan, { requestedBy: OWNER });
+  return { cfg, store, client, rec };
+}
+const rejectsCode = (p, code) => assert.rejects(p, (e) => (e instanceof GuardError || e instanceof HaltError) && (!code || e.code === code));
+
+describe('Lập plan', () => {
+  test('bản ghi chờ duyệt, có hash, hạn dùng, chưa gửi gì', async () => {
+    const { rec, client, cfg } = await setup();
+    assert.equal(rec.status, STATUS.PENDING);
+    assert.equal(rec.sha256, planHash(rec));
+    assert.equal(Date.parse(rec.expires_at) - Date.parse(rec.created_at), 4 * 3_600_000);
+    assert.equal(client.posts.length, 0);
+    assert.match(rec.plan_id, /^pl_\d{8}T\d{6}_[0-9a-f]{12}$/);
+    assert.equal(rec.ops[0].params.daily_budget, '1100000'); // VND: không nhân 100
+    const md = planMarkdown(rec, cfg);
+    assert.match(md, /1\.000\.000 ₫/);
+    assert.match(md, /1\.100\.000 ₫/);
+    assert.match(md, /http:\/\/localhost:8080\/approve\/pl_/);
+  });
+  test('guard chặn ngay lúc lập plan: bước tăng > 20%, camp ngoài Category', async () => {
+    const cfg = testConfig();
+    const client = fakeClient(cfg);
+    await rejectsCode(buildSetBudgetPlan(client, cfg, '555', 1_300_000), 'BUDGET_STEP');
+    await rejectsCode(buildSetBudgetPlan(client, cfg, '888', 1_000_000), 'OUT_OF_SCOPE');
+  });
+});
+
+describe('Duyệt', () => {
+  test('apply khi chưa duyệt => NOT_APPROVED, không gửi gì', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'NOT_APPROVED');
+    assert.equal(client.posts.length, 0);
+    assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.PENDING);
+  });
+  test('duyệt với hash khác (plan đã đổi) => từ chối', async () => {
+    const { store, rec } = await setup();
+    await assert.rejects(approvePlan(store, rec.plan_id, { by: OWNER, sha256: 'x'.repeat(64) }), /không khớp/);
+  });
+  test('plan bị sửa trong kho sau khi tạo => không duyệt được', async () => {
+    const { store, rec } = await setup();
+    await store.updatePlan(rec.plan_id, (r) => ({ ...r, ops: [{ ...r.ops[0], params: { daily_budget: '1900000' } }] }));
+    await assert.rejects(approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 }), /không khớp/);
+  });
+  test('plan bị sửa sau khi duyệt => PLAN_TAMPERED, không gửi gì', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    await store.updatePlan(rec.plan_id, (r) => ({ ...r, ops: [{ ...r.ops[0], params: { daily_budget: '1200000' } }] }));
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_TAMPERED');
+    assert.equal(client.posts.length, 0);
+  });
+  test('quá hạn => không duyệt, không apply', async () => {
+    const { store, client, cfg, rec } = await setup();
+    const later = Date.parse(rec.expires_at) + 1;
+    await assert.rejects(approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256, now: later }), /expired/);
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id, { now: () => later }), 'PLAN_STATE');
+  });
+  test('từ chối => không apply được', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await rejectPlan(store, rec.plan_id, { by: OWNER });
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_STATE');
+  });
+});
+
+describe('Apply', () => {
+  test('đã duyệt => gửi đúng số VNĐ, xong, ghi log; chạy lại bị chặn', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    const r = await applyPlan(store, client, cfg, rec.plan_id, { by: OWNER });
+    assert.equal(r.ok, true);
+    assert.deepEqual(client.posts, [{ path: '/555', params: { daily_budget: '1100000' } }]);
+    const after = await store.getPlan(rec.plan_id);
+    assert.equal(after.status, STATUS.DONE);
+    assert.equal(after.approval.by, OWNER);
+    const events = (await store.listActions(rec.plan_id)).map((a) => a.event);
+    assert.deepEqual(events, ['plan_created', 'plan_approved', 'plan_start', 'op', 'plan_done']);
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_STATE');
+    assert.equal(client.posts.length, 1);
+  });
+  test('hai lệnh apply cùng lúc: chỉ một lệnh chạy', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    const rs = await Promise.allSettled([applyPlan(store, client, cfg, rec.plan_id), applyPlan(store, client, cfg, rec.plan_id)]);
+    assert.equal(rs.filter((x) => x.status === 'fulfilled').length, 1);
+    assert.equal(client.posts.length, 1);
+  });
+  test('dữ liệu trên Meta đổi sau khi duyệt => preflight chặn, plan rejected', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    client.db['555'].daily_budget = '800000'; // giờ 1.100.000 là tăng 37,5%
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_REJECTED');
+    assert.equal(client.posts.length, 0);
+    assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.REJECTED);
+  });
+  test('đổi bộ rule (deploy mới) => phải lập plan mới', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    await rejectsCode(applyPlan(store, client, { ...cfg, policyVersion: 'khac' }, rec.plan_id), 'PLAN_POLICY');
+  });
+  test('kill switch: chặn apply; bật giữa chừng thì dừng ở thao tác kế tiếp', async () => {
+    const { store, client, cfg, rec } = await setup();
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    await setHalt(store, { on: true, by: OWNER, reason: 'test' });
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'HALT');
+    assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.APPROVED);
+    await setHalt(store, { on: false, by: OWNER });
+
+    // bật kill switch ngay sau thao tác đầu tiên
+    const cfg2 = testConfig();
+    const store2 = createMemoryStore();
+    const c2 = fakeClient(cfg2);
+    const p2 = await buildSetBudgetPlan(c2, cfg2, '555', 1_100_000);
+    p2.ops.push({ ...(await buildSetBudgetPlan(c2, cfg2, '556', 550_000)).ops[0] });
+    const r2 = await savePlan(store2, cfg2, p2, { requestedBy: OWNER });
+    await approvePlan(store2, r2.plan_id, { by: OWNER, sha256: r2.sha256 });
+    const orig = c2.postGuarded;
+    c2.postGuarded = async (...a) => {
+      const out = await orig.apply(c2, a);
+      await setHalt(store2, { on: true, by: OWNER });
+      return out;
+    };
+    const res = await applyPlan(store2, c2, cfg2, r2.plan_id);
+    assert.equal(res.ok, false);
+    assert.equal(res.failedAt, 2);
+    assert.equal(c2.posts.length, 1);
+    assert.equal((await store2.getPlan(r2.plan_id)).status, STATUS.STOPPED);
+  });
+  test('lỗi Meta ở thao tác 2 => dừng, liệt kê thao tác 1 đã làm', async () => {
+    const cfg = testConfig();
+    const store = createMemoryStore();
+    const client = fakeClient(cfg);
+    const p = await buildSetBudgetPlan(client, cfg, '555', 1_100_000);
+    p.ops.push((await buildSetBudgetPlan(client, cfg, '556', 550_000)).ops[0]);
+    const rec = await savePlan(store, cfg, p, { requestedBy: OWNER });
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    client.failNextPostOn('556');
+    const r = await applyPlan(store, client, cfg, rec.plan_id);
+    assert.equal(r.ok, false);
+    assert.equal(r.failedAt, 2);
+    assert.deepEqual(r.done.map((d) => d.id), ['555']);
+    assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.STOPPED);
+  });
+  test('giới hạn số plan apply mỗi ngày', async () => {
+    const { store, client, cfg, rec } = await setup({ maxAppliesPerDay: 1 });
+    await store.createPlan({ plan_id: 'pl_khac', apply_started_at: new Date().toISOString() });
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'DAILY_LIMIT');
+  });
+});
+
+describe('Dừng khẩn cấp', () => {
+  test('tắt ad và campaign ACTIVE có tiền tố, kể cả ngoài phạm vi; không đụng thứ khác', async () => {
+    const cfg = testConfig();
+    const store = createMemoryStore();
+    const client = fakeClient(cfg, {
+      901: { id: '901', type: 'ad', name: '[AI] Bỉm tháng 12', account_id: cfg.accountId, status: 'ACTIVE' },
+      902: { id: '902', type: 'ad', name: 'Ad tạo tay', account_id: cfg.accountId, status: 'ACTIVE' },
+      903: { id: '903', type: 'ad', name: '[AI] đã tắt', account_id: cfg.accountId, status: 'PAUSED' },
+      904: { id: '904', type: 'campaign', name: '[AI] camp cũ', account_id: cfg.accountId, status: 'ACTIVE' },
+    });
+    const r = await pauseAiObjects(store, client, cfg, { by: OWNER });
+    assert.deepEqual(r.paused.map((o) => o.id).sort(), ['901', '904']);
+    assert.deepEqual(client.posts.map((p) => p.params), [{ status: 'PAUSED' }, { status: 'PAUSED' }]);
+  });
+});
+
+describe('Định dạng', () => {
+  test('00:00 hôm nay giờ Việt Nam', () => {
+    assert.equal(startOfDayVN(Date.parse('2026-12-22T16:59:00Z')), '2026-12-21T17:00:00.000Z');
+    assert.equal(startOfDayVN(Date.parse('2026-12-22T17:00:00Z')), '2026-12-22T17:00:00.000Z');
+  });
+});

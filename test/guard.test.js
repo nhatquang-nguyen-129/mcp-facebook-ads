@@ -1,19 +1,12 @@
 // Unit test cho src/guard/ — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, appendFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   assertWriteAllowed,
   parseVnd,
   toApiAmount,
   formatVnd,
-  checkHalt,
-  writePlan,
-  verifyPlan,
   GuardError,
-  HaltError,
 } from '../src/guard/index.js';
 
 const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
@@ -170,58 +163,5 @@ describe('Field cấm', () => {
   test('tạo mới thiếu tiền tố tên bị chặn', () => {
     rejects(() => create('campaigns', { name: 'Camp thường', status: 'PAUSED' }), 'NAME_PREFIX');
     rejects(() => create('adcreatives', { name: 'x [AI]' }), 'NAME_PREFIX');
-  });
-});
-
-describe('.halt', () => {
-  test('có .halt => HaltError', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'halt-'));
-    writeFileSync(join(dir, '.halt'), '');
-    assert.throws(() => checkHalt(dir), HaltError);
-  });
-  test('không có .halt => qua', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'nohalt-'));
-    assert.doesNotThrow(() => checkHalt(dir));
-  });
-});
-
-describe('Toàn vẹn plan (SHA-256 trong plans/.index)', () => {
-  const setup = () => {
-    const dir = mkdtempSync(join(tmpdir(), 'plans-'));
-    const content = JSON.stringify({ version: 1, ops: [{ method: 'POST', path: '/555', params: { daily_budget: '1100000' } }] });
-    const { file } = writePlan(dir, 'p1.json', content);
-    return { dir, file };
-  };
-  test('plan nguyên vẹn => qua', () => {
-    const { dir, file } = setup();
-    assert.doesNotThrow(() => verifyPlan(dir, file));
-  });
-  test('plan bị sửa => PLAN_TAMPERED', () => {
-    const { dir, file } = setup();
-    writeFileSync(file, JSON.stringify({ version: 1, ops: [{ method: 'POST', path: '/555', params: { daily_budget: '9000000' } }] }));
-    rejects(() => verifyPlan(dir, file), 'PLAN_TAMPERED');
-  });
-  test('thêm 1 ký tự cũng bị phát hiện', () => {
-    const { dir, file } = setup();
-    appendFileSync(file, ' ');
-    rejects(() => verifyPlan(dir, file), 'PLAN_TAMPERED');
-  });
-  test('plan không có trong .index => PLAN_INDEX', () => {
-    const { dir } = setup();
-    writeFileSync(join(dir, 'tu-viet.json'), '{}');
-    rejects(() => verifyPlan(dir, join(dir, 'tu-viet.json')), 'PLAN_INDEX');
-  });
-  test('plan nằm ngoài thư mục plans => PLAN_PATH', () => {
-    const { dir } = setup();
-    const other = mkdtempSync(join(tmpdir(), 'other-'));
-    writeFileSync(join(other, 'p1.json'), '{}');
-    rejects(() => verifyPlan(dir, join(other, 'p1.json')), 'PLAN_PATH');
-    mkdirSync(join(dir, 'sub'));
-    writeFileSync(join(dir, 'sub', 'p1.json'), '{}');
-    rejects(() => verifyPlan(dir, join(dir, 'sub', 'p1.json')), 'PLAN_PATH');
-  });
-  test('không ghi đè plan đã có', () => {
-    const { dir } = setup();
-    assert.throws(() => writePlan(dir, 'p1.json', '{}'));
   });
 });

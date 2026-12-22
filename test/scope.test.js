@@ -3,7 +3,6 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../src/guard/index.js';
 import { guardConfig } from '../src/config.js';
-import { panic } from '../src/panic.js';
 import { createClient } from '../src/meta.js';
 
 const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
@@ -63,12 +62,16 @@ describe('Phạm vi agent', () => {
     }
   });
   test('thiếu scope => từ chối', () => rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, { config: { ...CFG, scope: undefined }, target: camp(CAT) }), 'CONFIG'));
-  test('emergency chỉ mở cho việc TẮT campaign', () => {
+  test('emergency chỉ mở cho việc TẮT ad hoặc campaign', () => {
     const e = { emergency: true };
     assert.doesNotThrow(() => update(camp('[AI] cũ'), { status: 'PAUSED' }, e));
+    assert.doesNotThrow(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'PAUSED' }, e));
     rejects(() => update(camp(LOCAL), { status: 'ACTIVE' }, e));
+    rejects(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'ACTIVE' }, e));
     rejects(() => update(camp(LOCAL), { status: 'PAUSED', daily_budget: 1_000_000 }, e));
     rejects(() => update(camp(LOCAL, { type: 'adset' }), { status: 'PAUSED' }, e));
   });
-  test('panic.js truyền cờ emergency', () => assert.match(panic.toString(), /emergency: true/));
+  test('không có cờ emergency thì tắt ad ngoài phạm vi vẫn bị chặn', () => {
+    rejects(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'PAUSED' }));
+  });
 });

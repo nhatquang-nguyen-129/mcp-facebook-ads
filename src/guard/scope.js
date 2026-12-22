@@ -65,7 +65,15 @@ export function assertUpdateInScope(scope, target, params) {
   }
 }
 
-/** Lệnh panic: chỉ được bỏ qua phạm vi để TẮT campaign, không gì khác. */
+/**
+ * Dừng khẩn cấp (nút trên trang /halt, chỉ người bấm): chỉ được bỏ qua phạm vi để TẮT ad hoặc campaign, không gì khác.
+ * Quy ước mới tag `[AI] ` nằm ở tên ad (naming mục 7) nên dừng khẩn cấp tắt ad; campaign giữ để tắt camp cũ có tiền tố.
+ */
 export function isEmergencyPause(ctx, target, params) {
-  return ctx.emergency === true && target.type === 'campaign' && Object.keys(params).length === 1 && params.status === 'PAUSED';
+  return (
+    ctx.emergency === true &&
+    (target.type === 'ad' || target.type === 'campaign') &&
+    Object.keys(params).length === 1 &&
+    params.status === 'PAUSED'
+  );
 }

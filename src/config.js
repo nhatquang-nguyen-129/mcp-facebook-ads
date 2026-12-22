@@ -1,80 +1,124 @@
+// Cấu hình của MCP server.
+// - Bí mật (token Meta, ID tài khoản quảng cáo, Page ID, khoá ký, OAuth client secret) CHỈ đọc từ Google Secret Manager.
+// - Giá trị không bí mật (trần ngân sách, phiên bản API, URL công khai…) đọc từ biến môi trường do deploy đặt.
+// Không có file .env. Không bao giờ in/ghi giá trị bí mật: chúng được đăng ký với bộ che (redact).
+
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
   root: ROOT,
-  plans: join(ROOT, 'plans'),
-  logs: join(ROOT, 'logs'),
   templates: join(ROOT, 'templates'),
-  actionsLog: join(ROOT, 'logs', 'actions.jsonl'),
+  rules: join(ROOT, 'rules'),
 };
 
 export const DEFAULT_API_VERSION = 'v24.0';
 export const TIMEZONE = 'Asia/Saigon';
 export const CURRENCY = 'VND';
 
-let cached;
+/** Tên secret trong Secret Manager (đổi được qua biến môi trường SECRET_<KEY>, ví dụ SECRET_META_ACCESS_TOKEN). */
+export const SECRET_NAMES = Object.freeze({
+  META_ACCESS_TOKEN: 'meta-access-token',
+  META_AD_ACCOUNT_ID: 'meta-ad-account-id',
+  META_PAGE_ID: 'meta-page-id',
+  OAUTH_SIGNING_KEY: 'oauth-signing-key',
+  GOOGLE_OAUTH_CLIENT_SECRET: 'google-oauth-client-secret',
+});
 
 /**
- * Nạp cấu hình từ .env. KHÔNG bao giờ in/ghi giá trị token:
- * token chỉ được giữ trong bộ nhớ và đăng ký với bộ che (redact).
+ * Đọc bí mật từ Secret Manager. `version` mặc định lấy từ SECRET_VERSION_<KEY> (nên ghim số cố định khi deploy).
+ * fetchSecret(name, version) có thể được thay trong test.
  */
-export function loadConfig({ requireToken = true } = {}) {
-  if (cached) return cached;
-  const env = {};
-  dotenv.config({ path: join(ROOT, '.env'), processEnv: env, quiet: true });
-  // Chỉ đọc từ file .env, KHÔNG đọc biến môi trường của process:
-  // tránh việc nới trần kiểu `META_MAX_DAILY_BUDGET=... node cli.js apply`.
-  const get = (k) => (env[k] ?? '').trim();
+export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
+  const project = env.GCP_PROJECT || env.GOOGLE_CLOUD_PROJECT;
+  if (!fetchSecret) {
+    if (!project) throw new Error('Thiếu GCP_PROJECT: không biết đọc Secret Manager của project nào.');
+    const { SecretManagerServiceClient } = await import('@google-cloud/secret-manager');
+    const client = new SecretManagerServiceClient();
+    fetchSecret = async (name, version) => {
+      const [res] = await client.accessSecretVersion({ name: `projects/${project}/secrets/${name}/versions/${version}` });
+      return res.payload?.data ? Buffer.from(res.payload.data).toString('utf8').trim() : '';
+    };
+  }
+  const out = {};
+  for (const [key, defName] of Object.entries(SECRET_NAMES)) {
+    const name = env[`SECRET_${key}`] || defName;
+    const version = env[`SECRET_VERSION_${key}`] || 'latest';
+    try {
+      out[key] = (await fetchSecret(name, version)) || '';
+    } catch (e) {
+      // Không lặp lại nội dung lỗi có thể chứa dữ liệu; chỉ nêu secret nào thiếu.
+      throw new Error(`Không đọc được secret "${name}" (version ${version}) trong Secret Manager: ${e.code ?? e.message}`);
+    }
+    if (out[key].length >= 8) registerSecret(out[key]);
+  }
+  return out;
+}
 
-  const token = get('META_ACCESS_TOKEN');
-  if (token) registerSecret(token);
-  if (requireToken && !token) throw new Error('META_ACCESS_TOKEN chưa được đặt trong .env (con người tự dán, không nhờ agent).');
+function intEnv(v, def, name) {
+  if (v === undefined || v === '') return def;
+  const s = String(v).replace(/\./g, '');
+  if (!/^\d+$/.test(s) || Number(s) <= 0) throw new Error(`${name} phải là số nguyên dương.`);
+  return Number(s);
+}
 
-  const accountRaw = get('META_AD_ACCOUNT_ID').replace(/^act_/, '');
-  if (!/^\d+$/.test(accountRaw)) throw new Error('META_AD_ACCOUNT_ID chưa đặt hoặc không hợp lệ (chỉ chữ số, có thể có act_).');
+/** Ghép cấu hình từ bí mật + biến môi trường. Hàm thuần, dùng được trong test. */
+export function buildConfig(secrets, env = process.env) {
+  const token = (secrets.META_ACCESS_TOKEN || '').trim();
+  if (!token) throw new Error('Secret meta-access-token trống (con người tự thêm trên Secret Manager).');
 
-  const pageId = get('META_PAGE_ID');
-  if (pageId && !/^\d+$/.test(pageId)) throw new Error('META_PAGE_ID không hợp lệ (chỉ chữ số).');
+  const accountRaw = (secrets.META_AD_ACCOUNT_ID || '').trim().replace(/^act_/, '');
+  if (!/^\d+$/.test(accountRaw)) throw new Error('Secret meta-ad-account-id trống hoặc không hợp lệ (chỉ chữ số).');
 
-  const apiVersion = get('META_API_VERSION') || DEFAULT_API_VERSION;
+  const pageId = (secrets.META_PAGE_ID || '').trim();
+  if (pageId && !/^\d+$/.test(pageId)) throw new Error('Secret meta-page-id không hợp lệ (chỉ chữ số).');
+
+  const signingKey = (secrets.OAUTH_SIGNING_KEY || '').trim();
+  if (signingKey.length < 32) throw new Error('Secret oauth-signing-key phải dài ít nhất 32 ký tự.');
+
+  const apiVersion = env.META_API_VERSION || DEFAULT_API_VERSION;
   if (!/^v\d+\.\d+$/.test(apiVersion)) throw new Error('META_API_VERSION phải có dạng v24.0');
 
-  const maxDailyBudget = intEnv(get('META_MAX_DAILY_BUDGET'), 2_000_000, 'META_MAX_DAILY_BUDGET');
-  const maxStepPct = intEnv(get('META_MAX_BUDGET_STEP_PCT'), 20, 'META_MAX_BUDGET_STEP_PCT');
-  const namePrefix = get('META_NAME_PREFIX') || '[AI]';
+  const publicUrl = (env.PUBLIC_URL || '').replace(/\/+$/, '');
+  if (!/^https?:\/\/[^/]+/.test(publicUrl)) throw new Error('PUBLIC_URL phải là URL gốc của service (https://…).');
 
-  cached = Object.freeze({
+  const allowedEmails = String(env.ALLOWED_EMAILS || '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (!allowedEmails.length) throw new Error('ALLOWED_EMAILS trống: không ai đăng nhập được.');
+
+  return Object.freeze({
     token, // KHÔNG log
     accountId: accountRaw,
     actId: `act_${accountRaw}`,
     pageId,
     apiVersion,
-    maxDailyBudget,
-    maxStepPct,
-    namePrefix,
+    maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
+    maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
+    namePrefix: env.META_NAME_PREFIX || '[AI]',
+    business: env.BUSINESS || 'kidsplaza',
+    publicUrl,
+    allowedEmails,
+    planTtlHours: intEnv(env.PLAN_TTL_HOURS, 4, 'PLAN_TTL_HOURS'),
+    maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
+    policyVersion: env.GIT_SHA || 'dev',
+    googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
+    googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
+    signingKey, // KHÔNG log
   });
-  return cached;
 }
 
-function intEnv(v, def, name) {
-  if (v === '') return def;
-  const s = v.replace(/\./g, '');
-  if (!/^\d+$/.test(s) || Number(s) <= 0) throw new Error(`${name} phải là số nguyên dương.`);
-  return Number(s);
-}
-
-/** Phần cấu hình dùng cho guard (không chứa token). */
+/** Phần cấu hình dùng cho guard (không chứa bí mật). */
 export function guardConfig(cfg) {
   return {
     accountId: cfg.accountId,
     maxDailyBudget: cfg.maxDailyBudget,
     maxStepPct: cfg.maxStepPct,
     namePrefix: cfg.namePrefix,
-    scope: cfg.scope ?? AGENT_SCOPE, // loadConfig không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
+    scope: cfg.scope ?? AGENT_SCOPE, // cấu hình thật không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
   };
 }

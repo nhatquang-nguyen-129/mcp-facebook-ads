@@ -1,6 +1,6 @@
 // `report` / `analyze`: chỉ đọc Insights.
 import { formatVnd } from './guard/index.js';
-import { table, formatNum, todayVN, red, yellow, bold, dim } from './format.js';
+import { mdTable, formatNum, todayVN } from './format.js';
 
 export const DEFAULT_RESULT = 'onsite_conversion.messaging_conversation_started_7d';
 const LEVELS = ['campaign', 'adset', 'ad'];
@@ -8,17 +8,17 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function resolveRange({ since, until, days } = {}) {
   if (since || until) {
-    if (!DATE_RE.test(since || '') || !DATE_RE.test(until || '')) throw new Error('--since/--until phải dạng YYYY-MM-DD (cả hai).');
-    if (since > until) throw new Error('--since phải ≤ --until.');
+    if (!DATE_RE.test(since || '') || !DATE_RE.test(until || '')) throw new Error('since/until phải dạng YYYY-MM-DD (cả hai).');
+    if (since > until) throw new Error('since phải ≤ until.');
     return { since, until };
   }
   const n = days ? Number(days) : 7;
-  if (!Number.isInteger(n) || n < 1 || n > 90) throw new Error('--days từ 1 đến 90.');
+  if (!Number.isInteger(n) || n < 1 || n > 90) throw new Error('days từ 1 đến 90.');
   return { since: todayVN(-n), until: todayVN(-1) }; // n ngày gần nhất, không gồm hôm nay (giờ VN)
 }
 
 async function fetchInsights(client, cfg, level, range) {
-  if (!LEVELS.includes(level)) throw new Error('--level phải là campaign | adset | ad');
+  if (!LEVELS.includes(level)) throw new Error('level phải là campaign | adset | ad');
   const idFields = { campaign: 'campaign_id,campaign_name', adset: 'campaign_name,adset_id,adset_name', ad: 'campaign_name,adset_name,ad_id,ad_name' }[level];
   return client.getAll(`/${cfg.actId}/insights`, {
     level,
@@ -48,52 +48,49 @@ function enrich(rows, level, resultType) {
   });
 }
 
-function printRows(rows, level) {
+export function rowsMarkdown(rows, level) {
   const sorted = [...rows].sort((a, b) => b.spend - a.spend);
-  console.log(
-    table(
-      sorted.map((r) => ({
-        name: r.name,
-        parent: r.parent,
-        id: r.id,
-        spend: formatVnd(r.spend),
-        impr: formatNum(r.impressions),
-        reach: formatNum(r.reach),
-        freq: r.frequency >= 3 ? red(formatNum(r.frequency, 2)) : formatNum(r.frequency, 2),
-        ctr: formatNum(r.ctr, 2) + '%',
-        cpm: formatVnd(r.cpm),
-        res: formatNum(r.results),
-        cpr: r.cpr === null ? '—' : formatVnd(r.cpr),
-      })),
-      [
-        { key: 'name', label: level === 'campaign' ? 'Campaign' : level === 'adset' ? 'Ad set' : 'Ad' },
-        ...(level === 'campaign' ? [] : [{ key: 'parent', label: 'Campaign' }]),
-        { key: 'id', label: 'ID' },
-        { key: 'spend', label: 'Chi tiêu', align: 'right' },
-        { key: 'impr', label: 'Hiển thị', align: 'right' },
-        { key: 'reach', label: 'Tiếp cận', align: 'right' },
-        { key: 'freq', label: 'Tần suất', align: 'right' },
-        { key: 'ctr', label: 'CTR', align: 'right' },
-        { key: 'cpm', label: 'CPM', align: 'right' },
-        { key: 'res', label: 'Kết quả', align: 'right' },
-        { key: 'cpr', label: 'Giá/KQ', align: 'right' },
-      ]
-    )
+  const out = mdTable(
+    sorted.map((r) => ({
+      name: r.name,
+      parent: r.parent,
+      id: r.id,
+      spend: formatVnd(r.spend),
+      impr: formatNum(r.impressions),
+      reach: formatNum(r.reach),
+      freq: (r.frequency >= 3 ? '⚠️ ' : '') + formatNum(r.frequency, 2),
+      ctr: formatNum(r.ctr, 2) + '%',
+      cpm: formatVnd(r.cpm),
+      res: formatNum(r.results),
+      cpr: r.cpr === null ? '—' : formatVnd(r.cpr),
+    })),
+    [
+      { key: 'name', label: level === 'campaign' ? 'Campaign' : level === 'adset' ? 'Ad set' : 'Ad' },
+      ...(level === 'campaign' ? [] : [{ key: 'parent', label: 'Campaign' }]),
+      { key: 'id', label: 'ID' },
+      { key: 'spend', label: 'Chi tiêu', align: 'right' },
+      { key: 'impr', label: 'Hiển thị', align: 'right' },
+      { key: 'reach', label: 'Tiếp cận', align: 'right' },
+      { key: 'freq', label: 'Tần suất', align: 'right' },
+      { key: 'ctr', label: 'CTR', align: 'right' },
+      { key: 'cpm', label: 'CPM', align: 'right' },
+      { key: 'res', label: 'Kết quả', align: 'right' },
+      { key: 'cpr', label: 'Giá/KQ', align: 'right' },
+    ]
   );
   const total = rows.reduce((s, r) => s + r.spend, 0);
   const res = rows.reduce((s, r) => s + r.results, 0);
-  console.log(dim(`Tổng chi tiêu ${formatVnd(total)} · ${formatNum(res)} kết quả${res ? ' · TB ' + formatVnd(total / res) + '/KQ' : ''}`));
+  return `${out}\n\nTổng chi tiêu ${formatVnd(total)} · ${formatNum(res)} kết quả${res ? ' · TB ' + formatVnd(total / res) + '/KQ' : ''}`;
 }
 
-export async function report(client, cfg, opts) {
+export async function report(client, cfg, opts = {}) {
   const range = resolveRange(opts);
   const level = opts.level || 'campaign';
   const resultType = opts.result || DEFAULT_RESULT;
   const rows = enrich(await fetchInsights(client, cfg, level, range), level, resultType);
-  console.log(bold(`BÁO CÁO ${level.toUpperCase()} · ${cfg.actId} · ${range.since} → ${range.until} (giờ Asia/Saigon)`));
-  console.log(dim(`Kết quả = ${resultType}\n`));
-  if (!rows.length) return console.log('Không có số liệu trong khoảng này.');
-  printRows(rows, level);
+  const head = `**BÁO CÁO ${level.toUpperCase()}** · ${range.since} → ${range.until} (giờ Asia/Saigon) · kết quả = \`${resultType}\``;
+  if (!rows.length) return `${head}\n\nKhông có số liệu trong khoảng này.`;
+  return `${head}\n\n${rowsMarkdown(rows, level)}`;
 }
 
 function median(nums) {
@@ -122,7 +119,7 @@ export function analyzeRows(campaigns, adsets, ads, { expensiveRatio = 1.5, freq
   return { median: med, expensive, highFreq };
 }
 
-export async function analyze(client, cfg, opts) {
+export async function analyze(client, cfg, opts = {}) {
   const range = resolveRange(opts);
   const resultType = opts.result || DEFAULT_RESULT;
   const [c, s, a] = await Promise.all(LEVELS.map((lv) => fetchInsights(client, cfg, lv, range)));
@@ -131,18 +128,14 @@ export async function analyze(client, cfg, opts) {
   const ads = enrich(a, 'ad', resultType);
   const { median: med, expensive, highFreq } = analyzeRows(campaigns, adsets, ads);
 
-  console.log(bold(`PHÂN TÍCH · ${cfg.actId} · ${range.since} → ${range.until} (giờ Asia/Saigon)`));
-  console.log(dim(`Kết quả = ${resultType} · trung vị Giá/KQ theo campaign: ${med === null ? '—' : formatVnd(med)}\n`));
-  if (!campaigns.length) return console.log('Không có số liệu trong khoảng này.');
-  printRows(campaigns, 'campaign');
-
-  console.log(bold('\nCampaign ĐẮT'));
-  if (!expensive.length) console.log(dim('  Không có.'));
-  for (const e of expensive) console.log(red(`  • ${e.name} (${e.id}): ${e.reason}`));
-
-  console.log(bold('\nTần suất ≥ 3.0 (bão hoà tệp)'));
-  if (!highFreq.length) console.log(dim('  Không có.'));
-  for (const r of highFreq) console.log(yellow(`  • [${r.level}] ${r.name} (${r.id}): tần suất ${formatNum(r.frequency, 2)}, chi ${formatVnd(r.spend)}`));
-
-  console.log(dim('\nĐây chỉ là gợi ý. Mọi thay đổi phải qua `plan` → con người duyệt → `apply`.'));
+  const out = [
+    `**PHÂN TÍCH** · ${range.since} → ${range.until} (giờ Asia/Saigon) · kết quả = \`${resultType}\` · trung vị Giá/KQ theo campaign: ${med === null ? '—' : formatVnd(med)}`,
+  ];
+  if (!campaigns.length) return `${out[0]}\n\nKhông có số liệu trong khoảng này.`;
+  out.push('', rowsMarkdown(campaigns, 'campaign'), '', '**Campaign đắt**');
+  out.push(...(expensive.length ? expensive.map((e) => `- ${e.name} (${e.id}): ${e.reason}`) : ['- Không có.']));
+  out.push('', '**Tần suất ≥ 3.0 (bão hoà tệp)**');
+  out.push(...(highFreq.length ? highFreq.map((r) => `- [${r.level}] ${r.name} (${r.id}): tần suất ${formatNum(r.frequency, 2)}, chi ${formatVnd(r.spend)}`) : ['- Không có.']));
+  out.push('', 'Đây chỉ là gợi ý. Mọi thay đổi phải qua plan → người duyệt trên trang duyệt → apply.');
+  return out.join('\n');
 }

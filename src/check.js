@@ -1,7 +1,6 @@
 // `check`: kiểm tra quyền của token. Có vi phạm => CẢNH BÁO ĐỎ + mã thoát ≠ 0.
 import { CURRENCY } from './config.js';
 import { formatVnd } from './guard/index.js';
-import { red, yellow, green, bold } from './format.js';
 
 export const FORBIDDEN_SCOPES = ['business_management', 'pages_manage_posts', 'pages_messaging'];
 export const EXPECTED_SCOPES = ['ads_management', 'ads_read', 'pages_show_list', 'pages_read_engagement', 'public_profile'];
@@ -35,24 +34,24 @@ export function evaluateCheck({ permissions, account, pages }, cfg) {
   return { errors, warnings, granted, tasks };
 }
 
+/** Trả { ok, text }. ok = false khi token có quyền nguy hiểm. */
 export async function check(client, cfg) {
   const permissions = (await client.get('/me/permissions')).data;
   const account = await client.get(`/${cfg.actId}`, { fields: 'user_tasks,currency,timezone_name,account_status' });
   const pages = await client.getAll('/me/accounts', { fields: 'name,tasks' });
   const r = evaluateCheck({ permissions, account, pages }, cfg);
-
-  console.log(bold(`CHECK ${cfg.actId} · Graph ${cfg.apiVersion}`));
-  console.log(`Scopes:     ${r.granted.join(', ') || '(không có)'}`);
-  console.log(`Ad account: tasks=${r.tasks.join(',') || '—'} currency=${account.currency} tz=${account.timezone_name} status=${account.account_status}`);
-  console.log(`Pages:      ${(pages || []).map((p) => `${p.name} [${(p.tasks || []).join(',')}]`).join('; ') || '(không có)'}`);
-  console.log(`Giới hạn:   trần ${formatVnd(cfg.maxDailyBudget)}/ngày · bước ${cfg.maxStepPct}% · tiền tố "${cfg.namePrefix}"`);
-  for (const w of r.warnings) console.log(yellow(`⚠ ${w}`));
+  const lines = [
+    `**CHECK** · Graph ${cfg.apiVersion}`,
+    `- Scopes: ${r.granted.join(', ') || '(không có)'}`,
+    `- Ad account: tasks=${r.tasks.join(',') || '—'} currency=${account.currency} tz=${account.timezone_name} status=${account.account_status}`,
+    `- Pages: ${(pages || []).map((p) => `${p.name} [${(p.tasks || []).join(',')}]`).join('; ') || '(không có)'}`,
+    `- Giới hạn: trần ${formatVnd(cfg.maxDailyBudget)}/ngày · bước tăng ${cfg.maxStepPct}% · tiền tố "${cfg.namePrefix}"`,
+    ...r.warnings.map((w) => `⚠️ ${w}`),
+  ];
   if (r.errors.length) {
-    console.error(red('\n████ CẢNH BÁO ĐỎ — QUYỀN NGUY HIỂM ████'));
-    for (const e of r.errors) console.error(red(`✗ ${e}`));
-    console.error(red('Thu hẹp quyền trong Business Settings rồi chạy lại `check`. KHÔNG dùng công cụ cho tới khi sạch.'));
-    return 1;
+    lines.push('', '**CẢNH BÁO ĐỎ: QUYỀN NGUY HIỂM**', ...r.errors.map((e) => `- ✗ ${e}`), 'Người dùng phải thu hẹp quyền trong Business Settings. Không dùng công cụ cho tới khi sạch.');
+    return { ok: false, text: lines.join('\n') };
   }
-  console.log(green('\n✓ Quyền đạt yêu cầu tối thiểu.'));
-  return 0;
+  lines.push('', '✓ Quyền đạt yêu cầu tối thiểu.');
+  return { ok: true, text: lines.join('\n') };
 }
