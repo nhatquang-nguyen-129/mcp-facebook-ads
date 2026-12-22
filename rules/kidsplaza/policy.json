@@ -19,7 +19,7 @@
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
-  "version": 46,
+  "version": 47,
   "company": "kidsplaza",
   "budget_source": {
     "type": "google_sheet",
@@ -1769,7 +1769,14 @@
               }
             },
             "if_unknown": "hỏi người dùng",
-            "match_campaign_category_level_1": "đề xuất, chờ xác nhận",
+            "match_campaign_category_level_1": {
+              "required": true,
+              "on_mismatch": "dừng, không lập plan, báo người dùng",
+              "exceptions": {
+                "FWR": ["Infant", "Fashion"]
+              },
+              "exceptions_status": "tạm, chờ người dùng chốt"
+            },
             "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã",
             "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách",
             "rarely_run": {

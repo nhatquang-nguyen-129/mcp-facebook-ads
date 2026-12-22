@@ -11,8 +11,9 @@
 
 | # | Việc | Ghi chú | File sẽ sửa |
 |---|---|---|---|
-| 2 | `content`, `type` của `angle = Acquisition` và `Announcement` | `Catalog` đã chốt (naming AS7–AS9, mã cấp 3 ở taxonomy-san-pham.md). Có cần mã `content` thuộc `category_level_1` của campaign không (AS8, đề xuất của Claude)? | naming |
+| 2 | `content`, `type` của `angle = Acquisition` và `Announcement` | `Catalog` đã chốt (naming AS7–AS9, mã cấp 3 ở taxonomy-san-pham.md). Người dùng sẽ quy định ở phần `Announcement` cách đặt tên cho bài có sản phẩm thuộc nhiều nhóm cấp 3 mà mã thực tế không gộp | naming |
 | 11 | Phân loại sản phẩm: ngành Đồ chơi chưa có `category_level_1` (ít ưu tiên: ngành này gần như không chạy ads, đã có cảnh báo TX1) | Xem cuối taxonomy-san-pham.md | taxonomy, naming A.3 |
+| 12 | Mã thực tế: `FWR` trải 2 ngành cấp 1 (giày tập đi thuộc `Infant`, giày thời trang thuộc `Fashion`); `MML` vừa là mã chi tiết vừa là mã gộp; `PGR`, `DER` chỉ có 1 nhóm nên không cần khác mã chi tiết | Đang tạm cho `FWR` dùng ở cả 2 camp (AS8) | taxonomy, policy, sheet |
 | 4 | Ad set chỉ chọn vài tỉnh | Phần `location` trong tên ghi thế nào? | naming |
 | 5 | Tỉnh miền Trung | Chưa thuộc `region` nào (naming A.2 R4); chốt trước khi mở cửa hàng ở đó | naming, adset S11 |
 | 6 | Tên ad và creative, các tuỳ chọn cấp ad | Chưa bắt đầu | naming, ad |
