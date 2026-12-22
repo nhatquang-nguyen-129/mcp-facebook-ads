@@ -20,7 +20,7 @@ Nguyên tắc: điều gì viết được thành điều kiện cụ thể (reg
 ## Lộ trình chốt quy tắc
 
 Quy tắc được đưa ra **tuần tự theo từng nền tảng**, mỗi nền tảng lần lượt từng thành phần.
-Thứ tự hiện tại: **Facebook** trước, đang ở cấp ad set, bắt đầu với `track = Category`. Việc còn dở: [viec-dang-do.md](viec-dang-do.md). Google, TikTok và Zalo làm sau.
+Thứ tự hiện tại: **Facebook** trước, đang ở cấp ad set, bắt đầu với `track = Category`. Việc còn dở: mục "Việc đang tiến hành" trong `CLAUDE.md` ở thư mục gốc. Google, TikTok và Zalo làm sau.
 Trạng thái chi tiết ở `naming-convention.md` mục 0 và `policy.json` → `rollout`.
 
 Thành phần chưa chốt thì tạm theo tab Taxonomy của file ngân sách, và **có thể còn thay đổi**. Claude không được
@@ -73,7 +73,6 @@ theo campaign. Cần sửa code mới chạy được theo quy ước mới (xem
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
 | [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
-| [viec-dang-do.md](viec-dang-do.md) | Quy tắc chờ chốt, việc của người dùng, code còn thiếu |
 
 ## Thứ tự ưu tiên khi mâu thuẫn
 
@@ -97,3 +96,4 @@ theo campaign. Cần sửa code mới chạy được theo quy ước mới (xem
 | 2026-12-21 | Người dùng chốt, Claude soạn | Thêm nguyên tắc mặc định cho mọi tầng và bảng mặc định | Người dùng không nói gì thì agent tự dùng mặc định, chỉ hỏi mục không có mặc định |
 | 2026-12-21 | Người dùng chốt, Claude soạn | Bảng mặc định: ngân sách post set sau hạ dần theo mốc | Theo adset S18, S19 |
 | 2026-12-21 | Claude soạn | Thêm `viec-dang-do.md` | Ghi lại phần đang dở để làm tiếp |
+| 2026-12-22 | Claude soạn | Chuyển nội dung `viec-dang-do.md` vào `CLAUDE.md` mục "Việc đang tiến hành" rồi xoá file | Giữ một nơi duy nhất cho việc tồn đọng, mở ở máy nào cũng thấy |

@@ -14,25 +14,52 @@ Công cụ nội bộ vận hành Meta Ads qua Marketing API. **An toàn hơn ti
 ## Quy tắc setup KidsPlaza
 
 Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân sách: đọc `rules/kidsplaza/README.md` và các file liên quan
-(`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `duplicate.md`). Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
+(`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `taxonomy-san-pham.md`). Quy trình thêm bài mới nằm ở `adset.md`. Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
 
 - **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
   của ad set. **Chưa tạo mới, chưa nhân bản.** Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
 - Các giai đoạn sau: agent chỉ tạo camp `Reach` / `Engage` từ bài viết có sẵn. `Lead`, `Traffic`, `Sales`, `App` luôn tạo thủ công.
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
-  thêm `|AI` ở cuối chỉ khi agent tạo. `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
+  không gắn tag AI (ad set cũng vậy). `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
+- **Tag AI chỉ ở tên ad:** ad và creative do agent tạo có tên bắt đầu bằng `[AI] `, phần sau tự do (agent gợi ý theo hook
+  bài viết, người dùng chốt), trùng tên không sao. Bài viết phải thuộc Page `META_PAGE_ID` (ad.md A8).
 - Camp `Category` chỉ chạy cho đúng một tháng, sang tháng mới là campaign mới.
 - **Ngân sách:** luôn là ngân sách ngày ở ad set, không dùng lifetime. Cấu trúc 1-N-N, mỗi ad set đúng 1 ad.
   Ngân sách tổng = `initial_budget` + `adjusted_budget` (âm hoặc dương) + `additional_budget`; không đặt số tổng vào ngân sách ngày.
 
-## Việc đang tiến hành (cập nhật 2026-12-21)
+## Việc đang tiến hành (cập nhật 2026-12-22)
 
-- [ ] Áp `docs/patches/01-guard-chi-camp-category.patch` để guard tự chặn camp ngoài `Category`. Trước khi áp, giới hạn
-  giai đoạn 1 chỉ dựa vào Claude tự tuân thủ.
-- [ ] Code vẫn dùng tiền tố `[AI]` (guard, `panic`, template, `/tao-camp`), chưa theo đuôi `|AI`. `policy.json` là bản nháp, code chưa đọc.
-- [ ] Chốt cấp ad set: tên, ad set nguồn để nhân bản, `end_time`.
-- [ ] Chốt pillar cho các track ngoài `Category` và `SUP`.
-- [ ] CLI còn thiếu: liệt kê camp, thêm ad set vào camp có sẵn, tạo camp theo tên mới, `audit`.
+Đọc mục này trước khi làm tiếp. Xong việc nào thì xoá dòng đó và ghi quy tắc vào file tương ứng trong `rules/kidsplaza/`.
+
+**Đã chốt** (chi tiết trong `rules/kidsplaza/`):
+- Campaign `Category`: tên, tham số gửi Meta, campaign spending limit, chọn `Reach` / `Engage`.
+- Ad set `Category`: vị trí, đối tượng, placement, giá thầu (`billing_event` IMPRESSIONS, `destination_type` ON_POST cho Engage·PPE),
+  tần suất, giờ chạy (bài khuyến mại đến cuối tuần: từ lúc set đến 23:59 Chủ nhật), barem và cách hạ ngân sách (S18–S20).
+- Tên ad set: `location` (mã 3 ký tự, `NAT` / `NOR` / `SOU`), `angle` = `Catalog` / `Announcement` / `Acquisition` (naming AS3–AS13).
+- Tên ad / creative: tiền tố `[AI] ` + tên tự do; kiểm tra trước khi tạo ad: Page KidsPlaza, bài công khai, định dạng khớp (ad.md A7–A10).
+
+**Quy tắc chờ người dùng chốt:**
+- [ ] Mặc định cấp ad còn lại. Claude đề xuất, chưa chốt: tắt Advantage+ creative (`degrees_of_freedom_spec`); tắt multi-advertiser ads
+  (`contextual_multi_ads`); IG theo tài khoản gắn với Page; không gửi `url_tags`, tracking; A4 (CTA), A6 (nội dung) ghi "không áp dụng" → ad.md, policy.
+- [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng; thiếu thì chưa gửi được targeting. Người dùng hẹn làm sau → policy, adset S11.
+- [ ] Mức tối thiểu của campaign spending limit (người dùng kiểm tra trên Ads Manager) → campaign C22.
+- [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
+- [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
+- [ ] Tỉnh miền Trung: chưa thuộc `region` nào (naming A.2 R4), chốt trước khi mở cửa hàng ở đó.
+- [ ] Ngành Đồ chơi chưa có `category_level_1` (ít ưu tiên, đã có cảnh báo TX1) → taxonomy, naming A.3.
+
+**Việc của người dùng:**
+- [ ] Tạo `.env` theo `docs/01-cai-dat-env.md` (có `META_PAGE_ID`), rồi `node cli.js check`. Chưa có token nên chưa thử API thật.
+- [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
+
+**Code còn thiếu** (Claude không tự sửa):
+- [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign.
+- [ ] Guard bắt tiền tố `[AI]` ở mọi đối tượng tạo mới; quy ước mới chỉ ở ad / creative. `panic` tắt campaign có `[AI]`; quy ước mới là tắt
+  ad có `[AI]` (naming mục 7). Guard chưa kiểm tra `object_story_id` thuộc `META_PAGE_ID`. Code chưa đọc `policy.json` (bản nháp).
+- [ ] CLI chưa có lệnh: đọc sheet ngân sách, liệt kê campaign, thêm ad set vào campaign có sẵn, đọc bài viết (định dạng), tra mã tỉnh, `audit`.
+- [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
+- [ ] Windows: `npm test` không mở rộng `test/*.test.js` với Node 20; tạm chạy
+  `node --test test/guard.test.js test/scope.test.js test/tooling.test.js`. 3 test `.halt` / `panic` / `apply` lỗi `EPERM` (symlink).
 
 ## Quy trình bắt buộc cho MỌI thay đổi
 
@@ -50,7 +77,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 
 - Không gọi Marketing API trực tiếp (curl, wget, fetch, script tự viết, `node -e`…). Chỉ dùng `node cli.js`.
 - Không đọc, in, hỏi, hay nhờ dán token; không đọc `.env` dưới bất kỳ hình thức nào. Nếu thiếu token: nhờ người dùng tự điền `.env`.
-- Không sửa `src/guard/`, `src/`, `cli.js`, `plans/`, `logs/`, `.claude/`, `CLAUDE.md`, `package.json`, `test/`.
+- Không sửa `src/guard/`, `src/`, `cli.js`, `plans/`, `logs/`, `.claude/`, `package.json`, `test/`. Chỉ sửa `CLAUDE.md` khi người dùng yêu cầu.
   Không tự tạo hay sửa file plan; plan chỉ được sinh bởi `node cli.js plan`.
 - Không dùng `--force` nếu người dùng chưa yêu cầu rõ ràng việc vượt bước 20% cho đúng đối tượng đó.
 - Không chạy `node cli.js panic` — lệnh này chỉ dành cho con người.
