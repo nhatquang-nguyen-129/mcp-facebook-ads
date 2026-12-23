@@ -1,5 +1,6 @@
 // Dựng các thao tác tạo mới từ template JSON có biến {{ten_bien}}.
-// Biến có sẵn: {{PREFIX}} (META_NAME_PREFIX), {{PAGE_ID}} (default_page trong pages.json).
+// Biến có sẵn: {{PREFIX}} (META_NAME_PREFIX), {{PAGE_ID}} (default_page trong pages.json),
+// {{URL_TAGS}}, {{TRACKING_SPECS}} (ad-defaults.json, dùng nguyên giá trị: Meta tự thay {{…}} bên trong url_tags).
 // Tham chiếu giữa các bước: "$ref:<ref>" sẽ được thay bằng ID thật khi apply.
 
 const VAR_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;

@@ -1,7 +1,7 @@
 // Nối lệnh tạo ad với campaign và bài viết (core/adlink.js) — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdLink, buildAdLinks, adLinkIdsToRead, readCampaignNames } from '../src/core/adlink.js';
+import { buildAdLink, buildAdLinks, adLinkIdsToRead, readCampaignNames, oneAdPerAdsetProblems } from '../src/core/adlink.js';
 import { CAT } from './helpers.js';
 
 const A = '/act_111222333';
@@ -22,10 +22,17 @@ describe('Nối lệnh tạo ad', () => {
     assert.equal(buildAdLinks(ops)[3].campaignName, CAT);
     assert.equal(buildAdLinks(ops)[0], undefined);
   });
-  test('ad vào ad set có sẵn: đọc camp của ad set', () => {
+  test('ad vào ad set có sẵn bị báo lỗi (A3)', () => {
     const ops = [creative, ad({ adset_id: '555' })];
-    assert.deepEqual(adLinkIdsToRead(ops), ['555']);
-    assert.equal(buildAdLink(ops, 1, { 555: CAT }).campaignName, CAT);
+    assert.deepEqual(adLinkIdsToRead(ops), []);
+    assert.match(buildAdLink(ops, 1, { 555: CAT }).problem, /A3/);
+  });
+  test('mỗi ad set tạo mới đúng 1 ad (A3)', () => {
+    const as = op('as', 'adsets', { campaign_id: '777' });
+    assert.deepEqual(oneAdPerAdsetProblems([as, creative, ad()]), []);
+    assert.match(oneAdPerAdsetProblems([as, creative]).join(), /có 0 ad/);
+    assert.match(oneAdPerAdsetProblems([as, creative, ad(), { ...ad(), ref: 'ad2' }]).join(), /có 2 ad/);
+    assert.match(oneAdPerAdsetProblems([{ ...as, ref: undefined }]).join(), /phải có ref/);
   });
   test('creative có sẵn hoặc ref sai bị báo lỗi', () => {
     const ops = [op('as', 'adsets', { campaign_id: '777' }), creative];

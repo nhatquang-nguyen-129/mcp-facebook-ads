@@ -120,6 +120,42 @@ export function checkPageForTrack(pages, pageId, track) {
   return { ok: true, page, reason: null };
 }
 
+/** Page ID → Instagram ID khai báo (chỉ Page mode linked có instagram_id) cho guard. */
+export function pageInstagramForGuard(pages) {
+  return Object.fromEntries(configuredPages(pages).filter((p) => p.instagram.mode === 'linked' && p.instagram.id).map((p) => [p.id, p.instagram.id]));
+}
+
+/**
+ * Giá trị cố định của creative: đọc rules/<business>/ad-defaults.json. Hàm thuần parseAdDefaults dùng được trong test.
+ */
+export function parseAdDefaults(json) {
+  const urlTags = json?.creative?.url_tags;
+  if (typeof urlTags !== 'string' || !urlTags.trim() || /\s/.test(urlTags)) throw new Error('ad-defaults.json: creative.url_tags phải là chuỗi không rỗng, không có khoảng trắng.');
+  const ts = json?.ad?.tracking_specs ?? null;
+  if (ts !== null) {
+    const ok =
+      Array.isArray(ts) &&
+      ts.length > 0 &&
+      ts.every(
+        (spec) =>
+          spec &&
+          typeof spec === 'object' &&
+          !Array.isArray(spec) &&
+          Array.isArray(spec['action.type']) &&
+          Object.values(spec).every((v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim()))
+      );
+    if (!ok) throw new Error('ad-defaults.json: ad.tracking_specs phải là null hoặc mảng spec, mỗi spec có "action.type" và mọi giá trị là mảng chuỗi.');
+  }
+  return Object.freeze({ urlTags, trackingSpecs: ts === null ? null : structuredClone(ts) });
+}
+
+export function loadAdDefaults(rulesDir, business) {
+  if (!/^[a-z0-9-]+$/.test(business || '')) throw new Error('Tên business không hợp lệ.');
+  const file = join(rulesDir, business, 'ad-defaults.json');
+  if (!existsSync(file)) throw new Error(`Không có file rules/${business}/ad-defaults.json.`);
+  return parseAdDefaults(JSON.parse(readFileSync(file, 'utf8')));
+}
+
 /** Bảng track → [{ id, alias }] cho guard (chỉ Page đã điền ID). */
 export function pagesByTrackForGuard(pages) {
   return Object.fromEntries(Object.keys(pages?.byTrack ?? {}).map((t) => [t, pagesForTrack(pages, t).map((p) => ({ id: p.id, alias: p.alias }))]));

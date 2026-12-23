@@ -42,10 +42,10 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   tần suất, giờ chạy (bài khuyến mại đến cuối tuần: từ lúc set đến 23:59 Chủ nhật), barem và cách hạ ngân sách (S18–S20).
 - Tên ad set: `location` (mã 3 ký tự, `NAT` / `NOR` / `SOU`), `angle` = `Catalog` / `Announcement` / `Acquisition` (naming AS3–AS13).
 - Tên ad / creative do agent tạo: cố định `[AI] Ad` (guard kiểm tra ở ad); kiểm tra trước khi tạo ad: Page KidsPlaza, bài công khai, định dạng khớp (ad.md A7–A10).
-- Mặc định ad: không gắn nút, tắt Advantage+ creative và multi-advertiser ads, Instagram `cuahangmevabekidsplaza`, `url_tags` UTM cố định (ad.md A4–A6, A11–A13).
+- Mặc định ad: chỉ Use existing post, không gắn nút, tắt Advantage+ creative và multi-advertiser ads, Instagram `cuahangmevabekidsplaza` (chỉ Page chính),
+  `url_tags` UTM cố định, `tracking_specs` = Pixel + app KidsPlaza như ad tạo tay, Product events để mặc định (ad.md A2–A6, A11–A14, giá trị trong `ad-defaults.json`).
 
 **Quy tắc chờ người dùng chốt:**
-- [ ] `tracking_specs` của ad (ad.md A5): người dùng đang xem xét. Đến khi chốt: không gửi. (`url_tags` đã chốt.)
 - [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng; thiếu thì chưa gửi được targeting. Người dùng hẹn làm sau → policy, adset S11.
 - [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
@@ -61,7 +61,9 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   Gán từng Page cho system user trong Business Settings.
 
 **Code còn thiếu:**
-- [ ] Guard chưa đọc `policy.json` (bản nháp): các quy tắc đã chốt (tên, UTM, không CTA, spending limit tối thiểu 2.000.000 ₫…) chưa được máy kiểm tra.
+- [ ] Guard chưa đọc `policy.json` (bản nháp): một số quy tắc đã chốt (tên campaign / ad set, spending limit tối thiểu 2.000.000 ₫…) chưa được máy kiểm tra.
+  Phần ad đã vào guard: chỉ Use existing post (danh sách field được phép), `[AI] Ad`, `url_tags` và `tracking_specs` (`ad-defaults.json`), không CTA, tắt multi-advertiser ads, 1 ad mỗi ad set.
+- [ ] Ad A11: chưa bắt buộc gửi `degrees_of_freedom_spec` (cần tra danh sách mục của Graph API v24). A13: chưa đọc Instagram thật của Page để so `username`, có thể cần quyền `instagram_basic`. A10: chưa so định dạng bài với `format` của ad set.
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.

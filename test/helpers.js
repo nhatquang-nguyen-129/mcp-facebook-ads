@@ -1,7 +1,7 @@
 // Dụng cụ test dùng chung: cấu hình giả, client Meta giả (không gọi mạng), Google giả.
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { guardConfig } from '../src/config.js';
-import { parsePages } from '../src/pages.js';
+import { parsePages, parseAdDefaults } from '../src/pages.js';
 
 /** Hai Page giả: kidsplaza (Page chính, Instagram gắn sẵn) và vetinh_a (Page vệ tinh, chưa có Instagram). */
 export const TEST_PAGES = parsePages({
@@ -14,6 +14,12 @@ export const TEST_PAGES = parsePages({
   default_page: 'kidsplaza',
 });
 
+export const TEST_TRACKING_SPECS = [
+  { 'action.type': ['offsite_conversion'], fb_pixel: ['111'] },
+  { 'action.type': ['app_custom_event'], application: ['222'] },
+];
+export const TEST_AD_DEFAULTS = parseAdDefaults({ ad: { tracking_specs: TEST_TRACKING_SPECS }, creative: { url_tags: 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}' } });
+
 export const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
 export const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot';
 
@@ -23,6 +29,7 @@ export function testConfig(over = {}) {
     accountId: '111222333',
     actId: 'act_111222333',
     pages: TEST_PAGES,
+    adDefaults: TEST_AD_DEFAULTS,
     apiVersion: 'v24.0',
     maxDailyBudget: 2_000_000,
     maxStepPct: 20,

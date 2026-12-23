@@ -1885,7 +1885,7 @@
         "status": "rule_final, code_todo"
       },
       "pending_defaults": [
-        "tracking_specs (A5, người dùng xem xét; đến khi chốt: không gửi)"
+        "tracking_specs (A5, đã chốt 2026-12-23: Pixel + app KidsPlaza, giá trị trong ad-defaults.json)"
       ]
     },
     "adcreative": {

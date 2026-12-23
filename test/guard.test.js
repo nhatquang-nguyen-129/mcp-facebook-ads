@@ -9,7 +9,8 @@ import {
   GuardError,
 } from '../src/guard/index.js';
 
-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, scope: { tracks: null, fields: null, create: true } };
+const URL_TAGS = 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}';
+const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, scope: { tracks: null, fields: null, create: true } };
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const ctx = (target) => ({ config: CFG, target, now: NOW });
 const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
@@ -18,6 +19,9 @@ const update = (params, target = adset(), force = false) =>
 const create = (edge, params) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, ctx());
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
 const LINK_OK = { campaignName: CAT, objectStoryId: '999888_1' };
+// Creative hợp lệ tối thiểu theo Use existing post: bài có sẵn + url_tags cố định + tắt multi-advertiser ads.
+const CR = (over = {}) => ({ name: '[AI] Ad', object_story_id: '999888_1', url_tags: URL_TAGS, contextual_multi_ads: { enroll_status: 'OPT_OUT' }, ...over });
+const AD_OK = { name: '[AI] Ad', status: 'PAUSED', adset_id: '1', creative: { creative_id: '2' } };
 const createAd = (params, adLink = LINK_OK) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params }, { ...ctx(), adLink });
 const rejects = (fn, code) =>
   assert.throws(fn, (e) => e instanceof GuardError && (!code || e.code === code), `mong đợi GuardError ${code ?? ''}`);
@@ -135,8 +139,8 @@ describe('Endpoint cấm', () => {
   });
   test('4 edge tạo mới hợp lệ được phép', () => {
     for (const edge of ['campaigns', 'adsets']) assert.doesNotThrow(() => create(edge, { name: 'x', status: 'PAUSED' }));
-    assert.doesNotThrow(() => createAd({ name: '[AI] Ad', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_2' }));
+    assert.doesNotThrow(() => createAd(AD_OK));
+    assert.doesNotThrow(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '999888_2' })));
   });
 });
 
@@ -183,25 +187,25 @@ describe('Field cấm', () => {
     rejects(() => createAd({ name: 'Ad thường', status: 'PAUSED' }), 'AD_NAME');
     rejects(() => createAd({ name: '[AI] Bỉm tháng 12', status: 'PAUSED' }), 'AD_NAME');
     rejects(() => createAd({ status: 'PAUSED' }), 'AD_NAME');
-    assert.doesNotThrow(() => createAd({ name: '[AI] Ad', status: 'PAUSED' }));
+    assert.doesNotThrow(() => createAd(AD_OK));
   });
   test('tạo campaign / ad set / creative không bắt tiền tố', () => {
     assert.doesNotThrow(() => create('campaigns', { name: 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot', status: 'PAUSED' }));
     assert.doesNotThrow(() => create('adsets', { name: 'NAT|Catalog', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('adcreatives', { name: 'Bỉm tháng 12', object_story_id: '777666_2' }));
+    assert.doesNotThrow(() => create('adcreatives', CR({ name: 'Bỉm tháng 12', object_story_id: '777666_2' })));
   });
 });
 
 describe('Creative: chỉ bài viết có sẵn của Page trong pages.json (ad.md A2, A8)', () => {
   test('bài của Page có trong danh sách được phép', () => {
-    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_1' }));
-    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '777666_1' }));
+    assert.doesNotThrow(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '999888_1' })));
+    assert.doesNotThrow(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '777666_1' })));
   });
-  test('bài của Page lạ bị chặn', () => rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '123_1' }), 'PAGE_NOT_ALLOWED'));
+  test('bài của Page lạ bị chặn', () => rejects(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '123_1' })), 'PAGE_NOT_ALLOWED'));
   test('thiếu hoặc sai dạng object_story_id bị chặn', () => {
-    rejects(() => create('adcreatives', { name: '[AI] Ad' }), 'CREATIVE_SOURCE');
-    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888' }), 'CREATIVE_SOURCE');
-    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: 999888 }), 'CREATIVE_SOURCE');
+    rejects(() => create('adcreatives', CR({ object_story_id: undefined })), 'CREATIVE_SOURCE');
+    rejects(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '999888' })), 'CREATIVE_SOURCE');
+    rejects(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: 999888 })), 'CREATIVE_SOURCE');
   });
   test('dựng nội dung mới bằng object_story_spec / asset_feed_spec bị chặn', () => {
     rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_1', object_story_spec: { page_id: '999888' } }), 'FORBIDDEN_FIELD');
@@ -209,7 +213,7 @@ describe('Creative: chỉ bài viết có sẵn của Page trong pages.json (ad.
   });
   test('chưa điền Page nào thì không tạo được creative', () => {
     const c = { ...CFG, pageIds: [] };
-    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params: { name: '[AI] Ad', object_story_id: '999888_1' } }, { config: c }), 'PAGE_NOT_CONFIGURED');
+    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params: CR() }, { config: c }), 'PAGE_NOT_CONFIGURED');
   });
   test('pageIds sai kiểu => lỗi cấu hình', () => {
     rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/campaigns', params: { name: 'x', status: 'PAUSED' } }, { config: { ...CFG, pageIds: [999888] } }), 'CONFIG');
@@ -217,7 +221,7 @@ describe('Creative: chỉ bài viết có sẵn của Page trong pages.json (ad.
 });
 
 describe('Tạo ad: Page của bài phải được phép cho track của campaign (ad.md A8)', () => {
-  const AD = { name: '[AI] Ad', status: 'PAUSED' };
+  const AD = AD_OK;
   test('bài Page kidsplaza vào camp Category được phép', () => assert.doesNotThrow(() => createAd(AD)));
   test('bài Page vệ tinh vào camp Category bị chặn, nêu Page được phép', () => {
     assert.throws(() => createAd(AD, { campaignName: CAT, objectStoryId: '777666_1' }), (e) => e.code === 'PAGE_TRACK' && /kidsplaza/.test(e.message));
@@ -231,5 +235,58 @@ describe('Tạo ad: Page của bài phải được phép cho track của campai
     rejects(() => createAd(AD, null), 'AD_LINK');
     rejects(() => createAd(AD, { problem: 'ad phải dùng creative tạo trong cùng plan' }), 'AD_LINK');
     rejects(() => createAd(AD, { campaignName: CAT, objectStoryId: undefined }), 'AD_LINK');
+  });
+});
+
+describe('Chỉ Use existing post: field được phép và giá trị cố định của creative / ad', () => {
+  test('creative hợp lệ đủ field được phép', () => {
+    assert.doesNotThrow(() => create('adcreatives', CR()));
+    assert.doesNotThrow(() => create('adcreatives', CR({ instagram_user_id: '17841400000000000' })));
+    assert.doesNotThrow(() => create('adcreatives', CR({ degrees_of_freedom_spec: { creative_features_spec: { a: { enroll_status: 'OPT_OUT' }, b: { enroll_status: 'OPT_OUT' } } } })));
+  });
+  test('field ngoài danh sách bị chặn: nút CTA, ảnh, nội dung, link (A2, A4)', () => {
+    for (const k of ['call_to_action', 'image_hash', 'image_url', 'video_id', 'body', 'title', 'link_url', 'object_url', 'thumbnail_url']) {
+      rejects(() => create('adcreatives', CR({ [k]: 'x' })), 'FORBIDDEN_FIELD');
+    }
+  });
+  test('url_tags sai, thiếu, hoặc chưa cấu hình bị chặn (A5)', () => {
+    rejects(() => create('adcreatives', CR({ url_tags: 'utm_source=fb' })), 'URL_TAGS');
+    rejects(() => create('adcreatives', CR({ url_tags: undefined })), 'URL_TAGS');
+    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params: CR() }, { config: { ...CFG, urlTags: undefined } }), 'CONFIG');
+  });
+  test('multi-advertiser ads phải tắt (A12)', () => {
+    rejects(() => create('adcreatives', CR({ contextual_multi_ads: undefined })), 'MULTI_ADVERTISER');
+    rejects(() => create('adcreatives', CR({ contextual_multi_ads: { enroll_status: 'OPT_IN' } })), 'MULTI_ADVERTISER');
+    rejects(() => create('adcreatives', CR({ contextual_multi_ads: { enroll_status: 'OPT_OUT', x: 1 } })), 'MULTI_ADVERTISER');
+  });
+  test('Advantage+ creative: có mục OPT_IN hoặc không có mục nào bị chặn (A11)', () => {
+    rejects(() => create('adcreatives', CR({ degrees_of_freedom_spec: { creative_features_spec: { a: { enroll_status: 'OPT_OUT' }, b: { enroll_status: 'OPT_IN' } } } })), 'ADVANTAGE_CREATIVE');
+    rejects(() => create('adcreatives', CR({ degrees_of_freedom_spec: {} })), 'ADVANTAGE_CREATIVE');
+  });
+  test('instagram_user_id chỉ được là Instagram khai báo của Page (A13)', () => {
+    rejects(() => create('adcreatives', CR({ instagram_user_id: '123' })), 'INSTAGRAM');
+    rejects(() => create('adcreatives', CR({ object_story_id: '777666_1', instagram_user_id: '17841400000000000' })), 'INSTAGRAM');
+  });
+  test('ad: field lạ bị chặn', () => rejects(() => createAd({ ...AD_OK, conversion_domain: 'x.vn' }), 'FORBIDDEN_FIELD'));
+  test('ad: ad-defaults không khai báo tracking_specs => không được gửi (A5)', () => {
+    rejects(() => createAd({ ...AD_OK, tracking_specs: [{ 'action.type': ['offsite_conversion'], fb_pixel: ['1'] }] }), 'TRACKING_SPECS');
+  });
+  test('ad: có khai báo tracking_specs => bắt buộc gửi đúng, không phụ thuộc thứ tự (A5)', () => {
+    const TS = [
+      { 'action.type': ['offsite_conversion'], fb_pixel: ['717758208292927'] },
+      { 'action.type': ['app_custom_event'], application: ['389408764508634'] },
+    ];
+    const adWith = (p) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params: { ...AD_OK, ...p } }, { ...ctx(), config: { ...CFG, trackingSpecs: TS }, adLink: LINK_OK });
+    assert.doesNotThrow(() => adWith({ tracking_specs: TS }));
+    assert.doesNotThrow(() => adWith({ tracking_specs: [{ fb_pixel: ['717758208292927'], 'action.type': ['offsite_conversion'] }, TS[1]].reverse() }));
+    rejects(() => adWith({}), 'TRACKING_SPECS');
+    rejects(() => adWith({ tracking_specs: [TS[0]] }), 'TRACKING_SPECS');
+    rejects(() => adWith({ tracking_specs: [TS[0], { 'action.type': ['app_custom_event'], application: ['999'] }] }), 'TRACKING_SPECS');
+    rejects(() => adWith({ tracking_specs: [...TS, { 'action.type': ['offline_conversion'], dataset: ['1'] }] }), 'TRACKING_SPECS');
+  });
+  test('ad: không nhúng creative mới, chỉ { creative_id } (A2)', () => {
+    rejects(() => createAd({ ...AD_OK, creative: { object_story_spec: { page_id: '999888' } } }), 'FORBIDDEN_FIELD');
+    rejects(() => createAd({ ...AD_OK, creative: { creative_id: '2', object_story_id: '999888_1' } }), 'FORBIDDEN_FIELD');
+    rejects(() => createAd({ ...AD_OK, creative: undefined }), 'FORBIDDEN_FIELD');
   });
 });

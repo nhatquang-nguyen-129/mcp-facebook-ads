@@ -54,7 +54,9 @@
       "edge": "adcreatives",
       "params": {
         "name": "{{PREFIX}} Ad",
-        "object_story_id": "{{PAGE_ID}}_{{post_id}}"
+        "object_story_id": "{{PAGE_ID}}_{{post_id}}",
+        "url_tags": "{{URL_TAGS}}",
+        "contextual_multi_ads": { "enroll_status": "OPT_OUT" }
       }
     },
     {
@@ -64,6 +66,7 @@
         "name": "{{PREFIX}} Ad",
         "adset_id": "$ref:adset",
         "creative": { "creative_id": "$ref:creative" },
+        "tracking_specs": "{{TRACKING_SPECS}}",
         "status": "PAUSED"
       }
     }

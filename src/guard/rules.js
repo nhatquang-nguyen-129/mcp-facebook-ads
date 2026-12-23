@@ -33,19 +33,98 @@ const CREATE_FORBIDDEN_KEYS = Object.freeze([
 
 const DAY_MS = 86_400_000;
 
-// Creative chỉ dùng bài viết có sẵn (ad.md A2): cấm các field dựng nội dung mới.
-const CREATIVE_FORBIDDEN_KEYS = Object.freeze(['object_story_spec', 'asset_feed_spec']);
+// Ràng buộc bắt buộc: chỉ "Use existing post" (ad.md A2). Creative và ad chỉ nhận đúng các field dưới đây;
+// field khác (nút CTA, ảnh, video, nội dung, object_story_spec, asset_feed_spec, tracking_specs, creative nhúng…) đều bị chặn.
+// Danh sách nằm trong code, không trong rule: rule không nới được guard.
+export const CREATIVE_FIELDS = Object.freeze([
+  'name', // [AI] Ad (A7)
+  'object_story_id', // bài có sẵn (A2, A8)
+  'url_tags', // URL parameters cố định (A5)
+  'contextual_multi_ads', // multi-advertiser ads: OPT_OUT (A12)
+  'degrees_of_freedom_spec', // Advantage+ creative: mọi mục OPT_OUT (A11)
+  'instagram_user_id', // Instagram của Page (A13)
+]);
+export const AD_FIELDS = Object.freeze(['name', 'status', 'adset_id', 'creative', 'tracking_specs']);
 
-/** Creative: bắt buộc object_story_id của bài thuộc một Page trong pages.json (ad.md A2, A8). */
-function checkCreativeSource(params, pageIds) {
-  for (const k of CREATIVE_FORBIDDEN_KEYS) {
-    if (k in params) fail('FORBIDDEN_FIELD', `Tạo adcreatives: không được gửi "${k}", chỉ dùng bài viết có sẵn qua object_story_id (ad.md A2).`);
+/** Mọi khoá enroll_status trong object (ở mọi tầng). */
+function enrollStatuses(v, out = []) {
+  if (Array.isArray(v)) v.forEach((x) => enrollStatuses(x, out));
+  else if (v && typeof v === 'object') {
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'enroll_status') out.push(x);
+      else enrollStatuses(x, out);
+    }
   }
+  return out;
+}
+
+/** Creative: chỉ Use existing post với các thiết lập đã chốt (ad.md A2, A4, A5, A8, A11, A12, A13). */
+function checkCreative(params, cfg) {
+  for (const k of Object.keys(params)) {
+    if (!CREATIVE_FIELDS.includes(k)) {
+      fail('FORBIDDEN_FIELD', `Tạo adcreatives: field "${k}" bị cấm. Chỉ dùng bài có sẵn (Use existing post), chỉ nhận ${CREATIVE_FIELDS.join(', ')} (ad.md A2, A4).`);
+    }
+  }
+  const pageIds = cfg.pageIds ?? [];
   const story = params.object_story_id;
   const m = typeof story === 'string' ? story.match(/^(\d+)_(\d+)$/) : null;
   if (!m) fail('CREATIVE_SOURCE', `Tạo adcreatives: cần object_story_id dạng <page_id>_<post_id> (nhận: ${JSON.stringify(story)}).`);
   if (!pageIds.length) fail('PAGE_NOT_CONFIGURED', 'Chưa có Page nào được điền page_id trong pages.json: không tạo được creative.');
   if (!pageIds.includes(m[1])) fail('PAGE_NOT_ALLOWED', `Tạo adcreatives: bài thuộc Page ${m[1]}, không có trong pages.json (ad.md A8).`);
+
+  if (typeof cfg.urlTags !== 'string' || !cfg.urlTags) fail('CONFIG', 'Chưa có url_tags trong ad-defaults.json: không tạo được creative.');
+  if (params.url_tags !== cfg.urlTags) {
+    fail('URL_TAGS', `Tạo adcreatives: url_tags phải đúng chuỗi trong ad-defaults.json (ad.md A5). Nhận: ${JSON.stringify(params.url_tags)}.`);
+  }
+  const cma = params.contextual_multi_ads;
+  if (!cma || typeof cma !== 'object' || Object.keys(cma).length !== 1 || cma.enroll_status !== 'OPT_OUT') {
+    fail('MULTI_ADVERTISER', 'Tạo adcreatives: contextual_multi_ads phải là { enroll_status: "OPT_OUT" } (tắt multi-advertiser ads, ad.md A12).');
+  }
+  if ('degrees_of_freedom_spec' in params) {
+    const st = enrollStatuses(params.degrees_of_freedom_spec);
+    if (!st.length || st.some((x) => x !== 'OPT_OUT')) {
+      fail('ADVANTAGE_CREATIVE', 'Tạo adcreatives: mọi mục trong degrees_of_freedom_spec phải là enroll_status OPT_OUT (tắt Advantage+ creative, ad.md A11).');
+    }
+  }
+  if ('instagram_user_id' in params) {
+    const expected = cfg.pageInstagram?.[m[1]] ?? null;
+    if (!expected) fail('INSTAGRAM', `Tạo adcreatives: Page ${m[1]} không khai báo instagram_id trong pages.json, không được gửi instagram_user_id (ad.md A13).`);
+    if (String(params.instagram_user_id) !== expected) {
+      fail('INSTAGRAM', `Tạo adcreatives: instagram_user_id phải là tài khoản Instagram khai báo cho Page ${m[1]} trong pages.json (ad.md A13).`);
+    }
+  }
+}
+
+/** Ad: chỉ nối ad set với creative đã tạo, không nhúng creative mới (A2). */
+function checkAdFields(params) {
+  for (const k of Object.keys(params)) {
+    if (!AD_FIELDS.includes(k)) fail('FORBIDDEN_FIELD', `Tạo ad: field "${k}" bị cấm, chỉ nhận ${AD_FIELDS.join(', ')}.`);
+  }
+}
+
+/** Dạng chuẩn để so tracking_specs không phụ thuộc thứ tự khoá / phần tử. */
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).sort().join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+
+/** tracking_specs của ad phải đúng như ad-defaults.json; null trong file = không được gửi (ad.md A5). */
+function checkTrackingSpecs(params, expected) {
+  if (expected === null || expected === undefined) {
+    if ('tracking_specs' in params) fail('TRACKING_SPECS', 'Tạo ad: ad-defaults.json không khai báo tracking_specs nên không được gửi (ad.md A5).');
+    return;
+  }
+  if (canonical(params.tracking_specs) !== canonical(expected)) {
+    fail('TRACKING_SPECS', 'Tạo ad: tracking_specs phải đúng như ad-defaults.json (Pixel và app đã chốt, ad.md A5).');
+  }
+}
+
+function checkAdCreativeRef(params) {
+  const c = params.creative;
+  if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1 || typeof c.creative_id !== 'string' || !c.creative_id) {
+    fail('FORBIDDEN_FIELD', 'Tạo ad: creative chỉ được là { creative_id } của creative đã tạo từ bài có sẵn, không nhúng creative mới (ad.md A2).');
+  }
 }
 
 function fail(code, msg) {
@@ -170,7 +249,7 @@ function checkGuardConfig(cfg) {
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, scope },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, scope },
  *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
@@ -192,6 +271,7 @@ export function assertWriteAllowed(req, ctx) {
     for (const k of Object.keys(params)) {
       if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
     }
+    if (ep.edge === 'ads') checkAdFields(params);
     // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
     if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
     if (ep.edge === 'ads') checkAdPageTrack(ctx.adLink, cfg.pagesByTrack);
@@ -199,7 +279,11 @@ export function assertWriteAllowed(req, ctx) {
       if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
     } else {
       if ('status' in params) fail('FORBIDDEN_FIELD', 'Tạo adcreatives: không được đặt status.');
-      checkCreativeSource(params, cfg.pageIds ?? []);
+      checkCreative(params, cfg);
+    }
+    if (ep.edge === 'ads') {
+      checkAdCreativeRef(params);
+      checkTrackingSpecs(params, cfg.trackingSpecs);
     }
     for (const f of BUDGET_FIELDS) {
       if (params[f] !== undefined) checkBudgetCap(f, parseVnd(params[f], f), params, null, cfg, now);

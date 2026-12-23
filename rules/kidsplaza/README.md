@@ -73,6 +73,7 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
 | [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
 | [pages.json](pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
+| [ad-defaults.json](ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
 
 ## Thứ tự ưu tiên khi mâu thuẫn

@@ -4,11 +4,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertWriteAllowed, parseVnd, formatVnd, UPDATE_STATUSES } from '../guard/index.js';
+import { assertWriteAllowed, parseVnd, formatVnd, UPDATE_STATUSES, GuardError } from '../guard/index.js';
 import { guardConfig, PATHS } from '../config.js';
 import { buildOpsFromTemplate, collectRefs } from '../template.js';
 import { defaultPage } from '../pages.js';
-import { buildAdLinks } from './adlink.js';
+import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 
 export const SCHEMA_VERSION = 2;
 export const STATUS = Object.freeze({
@@ -167,6 +167,8 @@ export function buildCreatePlan(cfg, templateName, template, varsList) {
   const builtins = { PREFIX: cfg.namePrefix };
   const page = defaultPage(cfg.pages);
   if (page) builtins.PAGE_ID = page.id;
+  if (cfg.adDefaults?.urlTags) builtins.URL_TAGS = cfg.adDefaults.urlTags;
+  if (cfg.adDefaults?.trackingSpecs) builtins.TRACKING_SPECS = cfg.adDefaults.trackingSpecs;
   const ops = buildOpsFromTemplate(template, varsList, builtins);
   const n = Array.isArray(varsList) ? varsList.length : 1;
   const plan = newPlan(cfg, 'create-from-template', `Tạo từ template "${templateName}" cho ${n} bộ biến (tất cả PAUSED)`);
@@ -174,6 +176,8 @@ export function buildCreatePlan(cfg, templateName, template, varsList) {
   const planOps = ops.map((o) => ({ ref: o.ref, method: 'POST', path: `/act_${cfg.accountId}/${o.edge}`, params: o.params, force: false }));
   // Template chỉ nối tới campaign tạo trong cùng plan: không cần đọc tên campaign có sẵn từ Meta.
   const adLinks = buildAdLinks(planOps);
+  const structure = oneAdPerAdsetProblems(planOps);
+  if (structure.length) throw new GuardError('ONE_AD_PER_ADSET', `Plan sai cấu trúc 1-N-N:\n  ${structure.join('\n  ')}`);
   for (const [i, o] of ops.entries()) {
     const op = planOps[i];
     assertWriteAllowed(op, { config: guardConfig(cfg), adLink: adLinks[i] });

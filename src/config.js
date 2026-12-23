@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
-import { loadPages, configuredPages, pagesByTrackForGuard } from './pages.js';
+import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, loadAdDefaults } from './pages.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
@@ -68,9 +68,9 @@ function intEnv(v, def, name) {
 
 /**
  * Ghép cấu hình từ bí mật + biến môi trường + pages.json của business.
- * `pages` truyền vào được (test); mặc định đọc rules/<business>/pages.json.
+ * `pages`, `adDefaults` truyền vào được (test); mặc định đọc rules/<business>/pages.json và ad-defaults.json.
  */
-export function buildConfig(secrets, env = process.env, { pages } = {}) {
+export function buildConfig(secrets, env = process.env, { pages, adDefaults } = {}) {
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
   if (!token) throw new Error('Secret meta-access-token trống (con người tự thêm trên Secret Manager).');
 
@@ -99,6 +99,7 @@ export function buildConfig(secrets, env = process.env, { pages } = {}) {
     accountId: accountRaw,
     actId: `act_${accountRaw}`,
     pages: pages ?? loadPages(PATHS.rules, business),
+    adDefaults: adDefaults ?? loadAdDefaults(PATHS.rules, business),
     apiVersion,
     maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
@@ -124,6 +125,9 @@ export function guardConfig(cfg) {
     namePrefix: cfg.namePrefix,
     pageIds: configuredPages(cfg.pages).map((p) => p.id),
     pagesByTrack: pagesByTrackForGuard(cfg.pages),
+    pageInstagram: pageInstagramForGuard(cfg.pages),
+    urlTags: cfg.adDefaults?.urlTags,
+    trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     scope: cfg.scope ?? AGENT_SCOPE, // cấu hình thật không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
   };
 }

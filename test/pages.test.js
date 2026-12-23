@@ -1,7 +1,7 @@
 // Danh sách Page trong rules/<business>/pages.json — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePages, loadPages, configuredPages, pageById, pagesForTrack, tracksForPage, defaultPage } from '../src/pages.js';
+import { parsePages, loadPages, loadAdDefaults, parseAdDefaults, configuredPages, pageById, pagesForTrack, tracksForPage, defaultPage } from '../src/pages.js';
 import { PATHS } from '../src/config.js';
 import { TEST_PAGES } from './helpers.js';
 
@@ -40,5 +40,28 @@ describe('pages.json', () => {
     assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: ig }, b: { page_id: '1', instagram: ig } } }), /trùng/);
     assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: ig } }, pages_by_track: { Category: ['x'] } }), /"x"/);
     assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: ig } }, default_page: 'x' }), /default_page/);
+  });
+});
+
+describe('ad-defaults.json', () => {
+  test('file thật của kidsplaza có url_tags đã chốt (ad.md A5)', () => {
+    assert.equal(loadAdDefaults(PATHS.rules, 'kidsplaza').urlTags, 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}');
+  });
+  test('file thật có tracking_specs: Pixel và app KidsPlaza, không offline (ad.md A5)', () => {
+    const ts = loadAdDefaults(PATHS.rules, 'kidsplaza').trackingSpecs;
+    assert.deepEqual(ts.map((x) => x['action.type'][0]).sort(), ['app_custom_event', 'offsite_conversion']);
+    assert.deepEqual(ts.find((x) => x.fb_pixel).fb_pixel, ['717758208292927']);
+    assert.deepEqual(ts.find((x) => x.application).application, ['389408764508634']);
+  });
+  test('tracking_specs sai dạng => từ chối; null => không gửi', () => {
+    const c = { url_tags: 'a=b' };
+    assert.equal(parseAdDefaults({ creative: c }).trackingSpecs, null);
+    assert.throws(() => parseAdDefaults({ creative: c, ad: { tracking_specs: [] } }), /tracking_specs/);
+    assert.throws(() => parseAdDefaults({ creative: c, ad: { tracking_specs: [{ fb_pixel: ['1'] }] } }), /tracking_specs/);
+    assert.throws(() => parseAdDefaults({ creative: c, ad: { tracking_specs: [{ 'action.type': 'offsite_conversion' }] } }), /tracking_specs/);
+  });
+  test('url_tags trống hoặc có khoảng trắng => từ chối', () => {
+    assert.throws(() => parseAdDefaults({}), /url_tags/);
+    assert.throws(() => parseAdDefaults({ creative: { url_tags: 'a b' } }), /url_tags/);
   });
 });

@@ -5,6 +5,8 @@ export { AGENT_SCOPE, campaignTrack } from './scope.js';
 export {
   assertWriteAllowed,
   aiAdName,
+  CREATIVE_FIELDS,
+  AD_FIELDS,
   classifyEndpoint,
   CREATE_EDGES,
   UPDATE_TYPES,
