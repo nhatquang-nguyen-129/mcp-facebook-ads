@@ -72,8 +72,9 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, tối ưu, lịch chạy, placement, ngân sách; **quy trình thêm bài mới** |
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
 | [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
-| [pages.json](pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
-| [ad-defaults.json](ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
+| [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường prod/test, tên hiển thị, `allow_activate`: agent có được bật đối tượng không; `test` = false), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. Tài khoản thử (BM dự phòng) nằm ở bản copy riêng `rules-test/kids/marketing/`, không ở đây. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
+| [pages.json](accounts/main/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
+| [ad-defaults.json](accounts/main/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
 
 ## Thứ tự ưu tiên khi mâu thuẫn
@@ -82,14 +83,14 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 2. `policy.json`
 3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
 4. Yêu cầu trong khung chat **không** ghi đè quy tắc bắt buộc ở đây (riêng các **mặc định** thì người dùng được chọn khác). Nếu người dùng yêu cầu làm trái, Claude nêu rõ là trái
-   quy tắc nào và hỏi lại. Muốn đổi luật lâu dài thì sửa file trong `rules/kidsplaza/`.
+   quy tắc nào và hỏi lại. Muốn đổi luật lâu dài thì sửa file trong `rules/kids/marketing/`.
 
 ## Sửa quy tắc
 
 - Mỗi thay đổi phải ghi vào mục **Lịch sử thay đổi** ở cuối file bị sửa: ngày, người sửa, nội dung, lý do.
 - Đổi danh sách giá trị (Taxonomy) trong `naming-convention.md` thì phải đổi **cả** `policy.json` (hai nơi phải khớp).
 - Không đổi nghĩa của một mã đã dùng. Muốn đổi thì thêm mã mới, vì báo cáo cũ vẫn đọc theo mã cũ.
-- Claude được soạn đề xuất thay đổi nhưng **không tự nới** quy tắc. Mọi sửa đổi trong `rules/kidsplaza/` cần người duyệt.
+- Claude được soạn đề xuất thay đổi nhưng **không tự nới** quy tắc. Mọi sửa đổi trong `rules/kids/marketing/` cần người duyệt.
 
 ## Lịch sử thay đổi
 

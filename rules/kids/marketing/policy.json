@@ -1,6 +1,6 @@
 {
   "_status": "draft",
-  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kidsplaza/naming-convention.md.",
+  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kids/marketing/naming-convention.md.",
   "defaults_principle": {
     "applies_to": [
       "campaign",
@@ -20,7 +20,8 @@
     "_note": "README.md, mục Nguyên tắc mặc định"
   },
   "version": 57,
-  "company": "kidsplaza",
+  "company": "kids",
+  "department": "marketing",
   "budget_source": {
     "type": "google_sheet",
     "spreadsheet_title": "kids-gspread-budget-marketing-main",
@@ -2676,7 +2677,14 @@
       "total": "ngân sách của dòng trong file ngân sách, ứng với một campaign",
       "projection": "đã chi + tổng daily_budget các ad set đang bật × số ngày còn lại",
       "on_exceed": "warn",
-      "days_left": "đến end_date của dòng ngân sách, gồm hôm nay"
+      "days_left": "đến ngày cuối tháng của camp, gồm hôm nay; không dùng start_date / end_date",
+      "budget_row": {
+        "required": false,
+        "match_by": "các thành phần tên campaign (naming mục 1), không dùng start_date / end_date",
+        "if_found": "lấy ngân sách tổng cho spend_cap và phép so",
+        "if_not_found": "cảnh báo và hỏi: Campaign … không có trong bảng ngân sách, có chắc chắn tạo không? Người dùng đồng ý rõ ràng mới lập plan; plan ghi cảnh báo, không đặt spend_cap, bỏ qua phép so",
+        "_note": "C25"
+      }
     },
     "category_lifecycle": {
       "one_campaign_per_budget_row_per_month": "default — được nhiều hơn 1 khi set lại hoặc người dùng chủ ý",
@@ -2703,7 +2711,8 @@
       "meta_minimum_vnd": 2000000,
       "new_cap_below_spent": "dừng và báo",
       "unit": "VND, 1 đơn vị API = 1 VNĐ",
-      "if_no_row_or_total_not_positive": "không tạo",
+      "if_no_row": "theo C25: cảnh báo, người dùng xác nhận mới tạo, không đặt spend_cap",
+      "if_total_not_positive": "không tạo",
       "other_cases": "không đặt, không sửa",
       "_note": "C6, C19, C21, C22. Guard hiện chặn mọi spend_cap, cần sửa src/guard/rules.js"
     },
@@ -2735,7 +2744,7 @@
     }
   },
   "adset": {
-    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kidsplaza/adset.md",
+    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kids/marketing/adset.md",
     "defaults": {
       "_note": "S7, S9–S15. Áp dụng khi người dùng không nói khác",
       "schedule": {
@@ -2873,7 +2882,7 @@
     }
   },
   "ad": {
-    "_todo": "xem rules/kidsplaza/ad.md",
+    "_todo": "xem rules/kids/marketing/ad.md",
     "ads_per_adset": 1
   },
   "rollout": {

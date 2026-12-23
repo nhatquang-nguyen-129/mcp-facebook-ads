@@ -66,15 +66,17 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
 
 ### Quy trình: thêm một bài mới từ một dòng ngân sách
 
-1. **Đọc dòng ngân sách**, lấy các thành phần tên và ngân sách tổng ([campaign.md](campaign.md) C15). Tổng = 0 thì dừng.
+1. **Tìm dòng ngân sách** khớp với camp định tạo hoặc định thêm bài, lấy ngân sách tổng ([campaign.md](campaign.md) C15). Không dùng `start_date` / `end_date`.
+   Tìm được mà tổng = 0 thì dừng (C16). **Không tìm được thì không chặn:** hỏi *"Campaign … không có trong bảng ngân sách, có chắc chắn tạo không?"*,
+   người dùng đồng ý rõ ràng mới làm tiếp, plan ghi cảnh báo (C25).
 2. **Tìm campaign đang có** cho hạng mục này: khớp **mọi** thành phần tên, gồm cả `year` / `month` ([campaign.md](campaign.md) C17); tính cả camp đang tắt. Tên campaign không có tag AI (naming N14); camp cũ lỡ có đuôi `|AI` thì bỏ đuôi này khi so.
 3. Rẽ nhánh:
    - **Có đúng 1 campaign:** tạo ad set mới trong campaign đó (S21, S22).
    - **Chưa có campaign** (kể cả khi chỉ có camp của tháng khác): tạo campaign mới, đặt tên theo naming mục 1, kèm 1 ad set và 1 ad.
    - **Có từ 2 campaign trở lên** trong cùng tháng: dừng và hỏi.
-4. **Tính ngân sách ngày** cho ad set mới theo S18, đối chiếu phần còn lại của ngân sách tổng (C14, S20).
+4. **Tính ngân sách ngày** cho ad set mới theo S18, đối chiếu phần còn lại của ngân sách tổng (C14, S20). Không có dòng ngân sách thì vẫn tính theo S18, bỏ qua phép đối chiếu.
 5. **Kiểm tra bài trước khi lập plan:** gọi `read_post` với link bài và `campaign_id` của camp ở bước 3 (camp mới thì đưa `track`).
-   Tool đọc Page thật của bài trên Meta và đối chiếu với `pages_by_track` trong [pages.json](pages.json) (ad.md A8), kiểm tra bài còn công khai (A9).
+   Tool đọc Page thật của bài trên Meta và đối chiếu với `pages_by_track` trong [pages.json](accounts/main/pages.json) (ad.md A8), kiểm tra bài còn công khai (A9).
    **KHÔNG ĐƯỢC CHẠY** thì dừng, báo lý do, không lập plan. Người dùng chỉ gửi bài, không cần nói bài thuộc Page nào.
 6. Ad set mới có đúng 1 ad, chạy bài mới (`object_story_id`), creative tạo mới trong cùng plan. Mọi thứ tạo ra đều `PAUSED`.
    Guard kiểm tra lại Page với track ở lệnh tạo ad, cả lúc lập plan và lúc chạy plan đã duyệt.
@@ -111,3 +113,4 @@ và phương án, người dùng tự thao tác trên Ads Manager.
 | 2026-12-22 | Người dùng chốt, Claude soạn | S14: `billing_event` mặc định `IMPRESSIONS`. S17: bài khuyến mại đến cuối tuần chạy từ lúc set đến 23:59 Chủ nhật, ngân sách chia theo số ngày đó | Rà payload POST ad set |
 | 2026-12-22 | Người dùng chốt, Claude soạn | S14: `destination_type` = `ON_POST` cho camp `Engage` · `PPE` ("On your ad"); camp `Reach` không gửi. Giá trị `ON_POST` kiểm lại ở lần tạo thật đầu tiên | Rà payload POST ad set |
 | 2026-12-23 | Người dùng chốt, Claude sửa code | Quy trình thêm bài mới: thêm bước kiểm tra bài bằng `read_post` với camp / track; guard đối chiếu Page với track ở lệnh tạo ad | Người dùng gửi bài, công cụ tự xác định Page và quyền chạy |
+| 2026-12-23 | Người dùng chốt, Claude soạn | Quy trình thêm bài mới bước 1 và 4: không có dòng ngân sách thì cảnh báo, hỏi xác nhận rồi làm tiếp (campaign.md C25) | Bảng nhập tay, có thể quên nhập |
