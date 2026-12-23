@@ -12,7 +12,7 @@
 - **An toàn bằng code, không bằng lời hứa.** Mọi việc tiêu tiền phải qua guard và qua bước duyệt của người, cả hai đều chạy
   trên server. Claude hiểu sai hay bị lừa cũng không tự apply được.
 - **Token Meta chỉ nằm trong Secret Manager.** Không tool nào trả token về cho Claude.
-- **Nhiều business model:** mỗi business một bộ `rules/<business>/` có `policy.json` máy đọc được. Thêm business là thêm rule, không sửa code.
+- **Nhiều business model:** mỗi bộ `COMPANY` / `DEPARTMENT` một thư mục `rules/{COMPANY}/{DEPARTMENT}/` (phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`). Thêm business là thêm rule và deploy service mới với bộ biến môi trường mới, không sửa code.
 
 Không nằm trong phạm vi v2: mở rộng quyền ngoài mục Phạm vi của `CLAUDE.md` (thanh toán, tài khoản, Business Manager, đăng bài,
 nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn áp dụng, và giờ được guard thực thi.
@@ -25,16 +25,17 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
    Custom connector         ── URL Cloud Run, đăng nhập OAuth bằng Google
         │ MCP (HTTPS)
         ▼
- ┌──────────────── GCP project: ops-agents (asia-southeast1) ────────────────┐
+ ┌────── GCP project: mcp-ads-external-agent-prod (asia-southeast1) ─────────┐
  │                                                                            │
- │  Cloud Run: meta-ads-agent  (service account: meta-ads-runtime)            │
+ │  Cloud Run: {COMPANY}-service-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}      │
+ │   (mỗi tài khoản một service, cùng image, biến môi trường riêng)          │
  │   ├─ /mcp        tool cho Claude: rules, report, plan, apply …             │
  │   ├─ /approve    trang duyệt plan cho NGƯỜI (đăng nhập Google)             │
  │   ├─ /halt       kill switch cho NGƯỜI                                     │
  │   └─ core (dùng lại src/ của v1): guard · money · plan · apply · meta      │
  │        │                │                       │                          │
  │  Secret Manager     Firestore               Cloud Logging                  │
- │  meta-access-token  plans · actions ·       log có che token               │
+ │  {COMPANY}_secret_… plans · actions ·       log có che token               │
  │                     control/halt                                           │
  │                                                                            │
  │  Cloud Scheduler (giai đoạn sau): cảnh báo cuối tháng, vượt ngân sách …    │
@@ -52,7 +53,7 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 
 | Mục | Giá trị đề xuất | Ghi chú |
 |---|---|---|
-| Project | `ops-agents` (mới, tách khỏi project report) | Tách mức rủi ro, phân quyền, log, chi phí |
+| Project | `mcp-ads-external-agent-prod` (mới, tách khỏi project report). Mỗi tài khoản (`ACCOUNT=test` BM dự phòng, `ACCOUNT=main` KidsPlaza) có service, secret, Firestore database, service account riêng, tên ghép từ biến môi trường như các repo ETL (tài liệu 03) | Tách mức rủi ro, phân quyền, log, chi phí; thử trên BM dự phòng trước |
 | Vùng | `asia-southeast1` (Singapore) | Gần Việt Nam nhất có đủ Cloud Run, Firestore |
 | Billing | Gắn tài khoản billing hiện có, đặt **budget alert** riêng (ví dụ 10 USD/tháng) | Cảnh báo chi phí GCP, không liên quan ngân sách ads |
 
@@ -60,31 +61,34 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 
 | Secret | Nội dung | Ai đọc được |
 |---|---|---|
-| `meta-access-token` | Token system user (như `META_ACCESS_TOKEN` của v1) | Chỉ `meta-ads-runtime` |
-| `meta-ad-account-id` | ID tài khoản quảng cáo (như `META_AD_ACCOUNT_ID` của v1) | Chỉ `meta-ads-runtime` |
-| `meta-app-secret` | App secret, nếu bật `appsecret_proof` | Chỉ `meta-ads-runtime` |
-| `google-oauth-client-secret` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | Chỉ `meta-ads-runtime` |
-| `oauth-signing-key` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | Chỉ `meta-ads-runtime` |
+Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, ghép trong `src/deployment.js`:
+
+| Secret (`…` = `{COMPANY}_secret_{DEPARTMENT}`) | Nội dung | Ai đọc được |
+|---|---|---|
+| `…_facebook_token_access_{ACCOUNT}` | Token system user có quyền ghi quảng cáo | Chỉ service account của tài khoản đó |
+| `…_facebook_account_id_{ACCOUNT}` | ID tài khoản quảng cáo | như trên |
+| `…_budget_account_id_{ACCOUNT}` | ID sheet ngân sách (không bắt buộc) | như trên |
+| `…_google_oauth_client_{ACCOUNT}` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | như trên |
+| `…_mcp_key_signing_{ACCOUNT}` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | như trên |
 
 - **Con người tự tạo secret và dán giá trị** trên Console hoặc `gcloud secrets versions add`. Claude không tạo, không đọc, không được hỏi giá trị.
-- Cloud Run gắn secret theo **số version cố định**, không dùng `latest`. Xoay token: thêm version mới, đổi số version, deploy lại,
-  rồi disable version cũ.
+- Server đọc version `latest` lúc khởi động (giống ETL). Xoay token: thêm version mới, deploy lại service, rồi disable version cũ.
 - **Token và ID tài khoản quảng cáo chỉ đi qua Secret Manager** (quyết định của người dùng 2026-12-22): không ghi vào repo, không gõ
   vào terminal hay tham số lệnh, không đặt làm biến môi trường dạng chữ thường của Cloud Run.
-- Page ID và Instagram ID không bí mật (quyết định 2026-12-23): nằm trong `rules/<business>/pages.json` cùng track được dùng mỗi Page.
+- Page ID và Instagram ID không bí mật (quyết định 2026-12-23): nằm trong `rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}/pages.json` cùng track được dùng mỗi Page.
 - `META_API_VERSION` và các trần (`META_MAX_DAILY_BUDGET`, `META_MAX_BUDGET_STEP_PCT`) không bí mật: là biến môi trường của Cloud Run,
   đổi phải deploy lại, giống v1 chỉ đọc từ `.env`.
-- **Chạy thử server trên máy khi phát triển** cũng đọc bí mật từ Secret Manager, đăng nhập bằng `gcloud auth application-default login`
-  của chính người dùng (tài khoản có quyền `secretAccessor` trên các secret ở trên). Không còn file `.env`.
+- **Không chạy server trên máy khi phát triển:** `npm test` giả lập Meta, Google và Firestore; thử thật thì dùng môi trường test trên
+  Cloud Run (BM dự phòng). Không chạy `gcloud auth application-default login` (ghi đè đăng nhập của project khác trên máy). Không còn file `.env`.
 
 ### 3.3 Service account
 
 | Service account | Quyền | Dùng cho |
 |---|---|---|
-| `meta-ads-runtime` | `secretmanager.secretAccessor` **trên từng secret ở 3.2**, `datastore.user`, `logging.logWriter` | Cloud Run chạy agent |
-| `deployer` | Deploy Cloud Run, đọc Artifact Registry | Cloud Build từ `branch_1x` |
+| `{COMPANY}-sa-mcpads-{DEPARTMENT}-{ACCOUNT}` | `secretmanager.secretAccessor` **trên từng secret của tài khoản đó**, `datastore.user` chỉ trên database của tài khoản đó, Viewer trên sheet ngân sách | Cloud Run của tài khoản |
+| Cloud Build mặc định | Push Artifact Registry | Build image (không deploy) |
 
-Không cấp quyền mức project cho `meta-ads-runtime`. Agent khác sau này (Google Ads, TikTok…) có service account và secret riêng.
+Không cấp quyền mức project cho service account của tài khoản. Agent khác sau này (Google Ads, TikTok…) có service account và secret riêng.
 
 ### 3.4 Firestore (Native mode, cùng vùng)
 
@@ -98,8 +102,9 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 
 ### 3.5 Deploy
 
-- Cloud Build trigger theo push lên `branch_1x` → build image → Artifact Registry → deploy Cloud Run.
-- Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = git commit, nên biết plan được kiểm tra theo bản rule nào.
+- Giống ETL: Cloud Build theo push lên `branch_1x` → test → build image `mcp-facebook-ads/v{version}` → Artifact Registry. Deploy làm tay
+  cho từng tài khoản (`gcloud run deploy` với bộ biến môi trường của tài khoản).
+- Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = version + băm thư mục rule, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
   (cần cho connector của Claude), mọi đường dẫn đều bắt đăng nhập.
 
@@ -114,14 +119,14 @@ Plan v2 là **một document trong Firestore** thay cho file JSON + `plans/.inde
 {
   "plan_id": "pl_20261222T0915_7f3a",          // do server sinh, không đoán được
   "schema_version": 2,
-  "business": "kidsplaza",                       // chọn rules/<business>/
-  "policy_version": "e8bb82f",                   // git commit của image đã kiểm tra plan
+  "context": "kids · marketing · main",           // ngữ cảnh của service (COMPANY · DEPARTMENT · ACCOUNT)
+  "policy_version": "1.0.0+3f9a0c1d2e4b",        // version + băm thư mục rule của image đã kiểm tra plan
   "account_id": "…",                             // act_ id, đối chiếu với biến môi trường lúc apply
   "action": "set-budget",
   "description": "Đổi ngân sách ngày ad set … 500.000 ₫ → 600.000 ₫",
   "ops": [ /* giữ nguyên cấu trúc v1: method, path, params, ref, summary, force */ ],
   "warnings": [ "…" ],                           // cảnh báo của policy (vd. Đồ chơi, STORE+NAT) để hiện trong bảng
-  "sha256": "…",                                 // băm của bản chuẩn hoá {business, policy_version, account_id, ops}
+  "sha256": "…",                                 // băm của bản chuẩn hoá {context, policy_version, account_id, ops}
   "status": "pending_approval",
   "created_at": "2026-12-22T09:15:00+07:00",
   "created_via": "mcp",                          // mcp | cli
@@ -172,7 +177,7 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 
 | Tool | Ghi lên Meta? | Mô tả |
 |---|---|---|
-| `get_rules(business, topic?)` | Không | Trả rule markdown và policy của business. Nguồn duy nhất, không copy rule vào Project |
+| `get_rules(topic?)` | Không | Trả rule markdown và policy của ngữ cảnh service đang chạy. Nguồn duy nhất, không copy rule vào Project |
 | `check()` | Không | Kiểm tra quyền token và tài khoản, báo đỏ nếu quyền nguy hiểm |
 | `report(...)`, `analyze(...)` | Không | Như v1 |
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
@@ -240,7 +245,7 @@ Lệnh `panic` (tắt mọi ad `[AI]`) chuyển thành nút trên `/halt`, chỉ
 
 | Giai đoạn | Làm gì | Ghi lên Meta? | Xong khi |
 |---|---|---|---|
-| 0 ✅ (trừ policy) | Bỏ phần local; guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo `ops-agents` + secret; config đọc Secret Manager | Không | `npm test` đạt hết, lõi chạy được không cần `.env` |
+| 0 ✅ (trừ policy) | Bỏ phần local; guard đọc `policy.json`; sửa `npm test` trên Windows; tách lõi plan/apply khỏi terminal; tạo project GCP + secret; config đọc Secret Manager | Không | `npm test` đạt hết, lõi chạy được không cần `.env` |
 | 1 ✅ code, chờ deploy | Service account Cloud Run; MCP server chỉ có tool đọc; OAuth; thêm connector | **Không** | Gọi `report` từ app Claude trên điện thoại |
 | 2 ✅ code, chờ deploy | Bản ghi plan Firestore, `/approve`, `apply_plan`, `/halt`, audit log | Có | Đổi ngân sách 1 ad set thử từ điện thoại, có duyệt |
 | 3 ⏳ có `list_campaigns`, `read_post` | `list_campaigns`, `read_post`, tra mã tỉnh, đọc sheet ngân sách | Không | Lập được plan set ads 1 bài từ link |
@@ -258,7 +263,7 @@ Lượt dùng Claude tính vào gói Pro: mỗi lệnh set ads tốn nhiều lư
 
 ## 12. Cần chốt trước khi bắt đầu
 
-- [ ] Tên project (`ops-agents`?) và vùng `asia-southeast1`.
+- [x] Tên project: `mcp-ads-external-agent-prod` (chung test và prod), vùng `asia-southeast1`.
 - [ ] Hạn dùng mặc định của plan (đề xuất 4 giờ).
 - [ ] Giới hạn số plan apply mỗi ngày.
 - [ ] Kênh nhận cảnh báo ở giai đoạn 4 (email, Google Chat, Zalo…).

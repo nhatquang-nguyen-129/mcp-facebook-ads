@@ -9,7 +9,7 @@ Tiền tệ VND (1 đơn vị API = 1 ₫), múi giờ Asia/Saigon. Nguyên tắ
 | [02 — Kiến trúc](02-kien-truc.md) | Người quyết định, người sửa code | Cloud Run, Secret Manager, Firestore, bản ghi plan, duyệt phía server, MCP tool, lộ trình |
 | [03 — Triển khai và nối với Claude](03-trien-khai.md) | Người cài đặt | Firestore, service account, OAuth Google, deploy, biến môi trường, thêm connector, xoay token |
 | [04 — Quy trình đầu cuối](04-quy-trinh.md) | Người set ads, người mới | Một lệnh đi từ app Claude qua Cloud Run, Firestore đến lệnh POST lên Meta; ai làm được gì |
-| [rules/kidsplaza/](../rules/kidsplaza/README.md) | Người set ads, agent | Quy tắc đặt tên, campaign, ad set, ad của KidsPlaza |
+| [rules/kids/marketing/](../rules/kids/marketing/README.md) | Người set ads, agent | Quy tắc đặt tên, campaign, ad set, ad của KidsPlaza |
 
 ## Ba điều không bao giờ được quên
 

@@ -11,7 +11,7 @@ Ví dụ xuyên suốt: **tăng ngân sách ngày của ad set `555` từ 1.000.
 |---|---|---|
 | **App Claude** | Điện thoại | Chỉ hiển thị chat. Không gọi server của mình |
 | **Claude (model)** | Server của Anthropic | Hiểu câu lệnh, quyết định gọi tool nào. Lời gọi tool **xuất phát từ đây** |
-| **Cloud Run** `meta-ads-agent` | GCP, project `ops-agents` | Server của repo này: nhận lời gọi tool, chạy guard, gọi Meta |
+| **Cloud Run** `kids-service-mcp-facebook-ads-marketing-main` | GCP, project `mcp-ads-external-agent-prod` (test: `…-marketing-test`). Mỗi tài khoản một service, ngữ cảnh cố định bằng biến môi trường `COMPANY` / `DEPARTMENT` / `ACCOUNT` | Server của repo này: nhận lời gọi tool, chạy guard, gọi Meta |
 | **Secret Manager** | GCP | Giữ token Meta, ID tài khoản… |
 | **Firestore** | GCP | Trí nhớ của server: plan, trạng thái duyệt, audit log, kill switch (mục 7) |
 | **Trình duyệt** | Điện thoại | Mở trang `/approve` để duyệt |
@@ -30,9 +30,9 @@ Lệnh **ghi** lên Meta chỉ đi theo đường 2, tức là khi người bấ
 
 [src/server.js](../src/server.js):
 
-1. Đọc bí mật từ **Secret Manager** vào bộ nhớ. Bí mật không nằm trong repo, image hay biến môi trường.
-2. Kết nối **Firestore**.
-3. Mở cổng HTTPS tại URL Cloud Run cấp, ví dụ `https://meta-ads-agent-xxxx.a.run.app` (biến `PUBLIC_URL`).
+1. Đọc `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT`, kiểm tra tên service khớp bộ biến. Đọc bí mật từ **Secret Manager** (tên ghép từ bộ biến) vào bộ nhớ. Bí mật không nằm trong repo, image hay biến môi trường.
+2. Kết nối **Firestore** database riêng của tài khoản.
+3. Mở cổng HTTPS tại URL Cloud Run cấp, ví dụ `https://kids-service-mcp-facebook-ads-marketing-main-xxxx.a.run.app` (biến `PUBLIC_URL`).
 
 ## 3. Kết nối connector (làm một lần)
 

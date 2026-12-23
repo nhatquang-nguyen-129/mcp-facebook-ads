@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-22, `branch_1x`, version 1.0.0):** code MCP server (giai đoạn 0–2 của `docs/02-kien-truc.md`) đã có và có test,
+**Trạng thái (2026-12-23, `branch_1x`, version 1.0.0):** code MCP server (giai đoạn 0–2 của `docs/02-kien-truc.md`) đã có và có test,
 chưa deploy, chưa thử với Meta thật. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm ở `main`).
 
@@ -17,7 +17,7 @@ Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có 
 
 ## Quy tắc setup KidsPlaza
 
-Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân sách: đọc `rules/kidsplaza/README.md` và các file liên quan
+Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân sách: đọc `rules/kids/marketing/README.md` và các file liên quan
 (`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `taxonomy-san-pham.md`). Quy trình thêm bài mới nằm ở `adset.md`. Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
 
 - **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
@@ -26,7 +26,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
   không gắn tag AI (ad set cũng vậy). `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
 - **Tag AI chỉ ở tên ad:** ad do agent tạo luôn tên đúng là `[AI] Ad` (creative cũng vậy), không đặt tên khác, trùng tên không sao.
-  Tên campaign và ad set không kiểm tra và không bao giờ gắn tiền tố, kể cả khi tạo mới hay đổi tên. Bài viết phải thuộc một Page trong `rules/kidsplaza/pages.json` và Page đó phải được phép cho track của camp (ad.md A8):
+  Tên campaign và ad set không kiểm tra và không bao giờ gắn tiền tố, kể cả khi tạo mới hay đổi tên. Bài viết phải thuộc một Page trong `rules/kids/marketing/accounts/main/pages.json` và Page đó phải được phép cho track của camp (ad.md A8):
   người dùng chỉ gửi bài, Claude gọi `read_post` với `campaign_id` (hoặc `track`) trước khi lập plan; KHÔNG ĐƯỢC CHẠY thì dừng.
 - Camp `Category` chỉ chạy cho đúng một tháng, sang tháng mới là campaign mới.
 - **Ngân sách:** luôn là ngân sách ngày ở ad set, không dùng lifetime. Cấu trúc 1-N-N, mỗi ad set đúng 1 ad.
@@ -34,9 +34,9 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 
 ## Việc đang tiến hành (cập nhật 2026-12-22)
 
-Đọc mục này trước khi làm tiếp. Xong việc nào thì xoá dòng đó và ghi quy tắc vào file tương ứng trong `rules/kidsplaza/`.
+Đọc mục này trước khi làm tiếp. Xong việc nào thì xoá dòng đó và ghi quy tắc vào file tương ứng trong `rules/kids/marketing/`.
 
-**Đã chốt** (chi tiết trong `rules/kidsplaza/`):
+**Đã chốt** (chi tiết trong `rules/kids/marketing/`):
 - Campaign `Category`: tên, tham số gửi Meta, campaign spending limit, chọn `Reach` / `Engage`.
 - Ad set `Category`: vị trí, đối tượng, placement, giá thầu (`billing_event` IMPRESSIONS, `destination_type` ON_POST cho Engage·PPE),
   tần suất, giờ chạy (bài khuyến mại đến cuối tuần: từ lúc set đến 23:59 Chủ nhật), barem và cách hạ ngân sách (S18–S20).
@@ -51,13 +51,16 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Cài đặt và deploy theo `docs/01-cai-dat.md` và `docs/03-trien-khai.md`: system user Meta, project GCP `ops-agents`, 4 secret
-  (nhập qua Console), Google OAuth client, Cloud Run, thêm custom connector trên claude.ai. Chưa có token nên chưa thử API thật.
+- [ ] **Môi trường test trước:** deploy theo `docs/03-trien-khai.md` mục 9 với BM dự phòng, project `mcp-ads-external-agent-prod`
+  (`COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=test`: service, secret, Firestore đều mang tên `…_test`), rule test ở bản copy riêng `rules-test/kids/marketing/` (`RULES_ROOT=rules-test`, Page test đã điền), connector `Meta Ads · kids · TEST`.
+  Chạy thử ổn rồi mới làm prod. Tài khoản test có `allow_activate: false`: agent không bật được gì, mọi đối tượng nằm ở PAUSED; chỉ `main` mới cho bật.
+- [ ] Prod (`ACCOUNT=main`): system user Meta KidsPlaza, cùng project `mcp-ads-external-agent-prod`, 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account, Google OAuth client, Cloud Run,
+  custom connector trên claude.ai. Chưa có token nên chưa thử API thật.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
-- [ ] Lấy và điền `page_id` (và `instagram_id` nếu có) của các Page vào `rules/kidsplaza/pages.json`; thêm Page vệ tinh khi cần. Chưa điền thì không tạo được creative.
+- [ ] Lấy và điền `page_id` (và `instagram_id` nếu có) của các Page vào `rules/kids/marketing/accounts/main/pages.json`; thêm Page vệ tinh khi cần. Chưa điền thì không tạo được creative.
   Gán từng Page cho system user trong Business Settings.
 
 **Code còn thiếu:**
@@ -65,6 +68,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   Phần ad đã vào guard: chỉ Use existing post (danh sách field được phép), `[AI] Ad`, `url_tags` và `tracking_specs` (`ad-defaults.json`), không CTA, tắt multi-advertiser ads, 1 ad mỗi ad set.
 - [ ] Ad A11: chưa bắt buộc gửi `degrees_of_freedom_spec` (cần tra danh sách mục của Graph API v24). A13: chưa đọc Instagram thật của Page để so `username`, có thể cần quyền `instagram_basic`. A10: chưa so định dạng bài với `format` của ad set.
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
+- [ ] Link bài dạng `pfbid`: server tra `permalink_url` trong 300 bài gần nhất của Page (`read_post`, `checkPost`). Chưa thử với Meta thật: nếu `permalink_url` API trả không chứa đúng chuỗi `pfbid` của link chia sẻ thì phải gửi ID bài `<page>_<post>`.
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
@@ -92,8 +96,14 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   ghi vào repo, gõ vào terminal, dán vào chat hay đặt làm tham số lệnh. Con người tự đưa giá trị vào Google Secret Manager; code đọc
   từ đó lúc chạy. Claude không đọc, in, hỏi, nhờ dán hay tự tạo giá trị bí mật, không đọc `.env` dưới bất kỳ hình thức nào.
   Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager.
+- **Ngữ cảnh theo biến môi trường, giống các repo ETL:** mỗi service Cloud Run có `COMPANY` / `PROJECT` / `DEPARTMENT` / `ACCOUNT` cố định;
+  tên secret (`{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`), service, Firestore database và thư mục rule đều ghép từ đó (`src/deployment.js`).
+  KidsPlaza: `kids` · `marketing` · `main` (prod) và `test` (BM dự phòng), chung project `mcp-ads-external-agent-prod`. Kết quả tool có nhãn **[TEST]**
+  thì đang ở tài khoản thử. Rule của tài khoản test là bản copy riêng ở `rules-test/kids/marketing/` (`RULES_ROOT=rules-test`), xoá khi thử xong; không đưa ID tài sản của `main` vào đó. Sửa rule để thử: sửa trong `rules-test/`, chỉ chép sang `rules/` khi người dùng duyệt. Không thêm tool nhận company / account làm tham số.
+- **Code generic, phần riêng của business chỉ nằm trong `rules/{COMPANY}/{DEPARTMENT}/` hoặc biến môi trường** (quyết định của người dùng 2026-12-23):
+  không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`.
 - **Page ID và Instagram ID không phải bí mật** (ai có Facebook cũng xem được; quyết định của người dùng 2026-12-23): ghi thẳng
-  trong `rules/kidsplaza/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
+  trong `rules/kids/marketing/accounts/main/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
 - **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `templates/`, `docs/`,
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.
