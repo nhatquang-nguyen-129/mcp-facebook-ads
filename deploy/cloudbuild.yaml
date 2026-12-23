@@ -24,3 +24,5 @@ images:
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  # Cho phép ${PROJECT_ID} bên trong _IMAGE được thay khi chạy tay bằng gcloud builds submit (trigger thường bật sẵn).
+  dynamicSubstitutions: true
