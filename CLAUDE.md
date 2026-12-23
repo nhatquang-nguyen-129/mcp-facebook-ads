@@ -72,6 +72,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
+- [ ] Quy trình deploy như ETL, làm khi test ổn: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod; nếu thêm trigger test theo `branch_1x` thì phải dùng image riêng (`_IMAGE=…/v1.0.0-test`) để không ghi đè image prod. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện test deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
