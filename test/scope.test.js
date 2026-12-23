@@ -5,7 +5,7 @@ import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../s
 import { guardConfig } from '../src/config.js';
 import { createClient } from '../src/meta.js';
 
-const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
+const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true });
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
 const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
 const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });

@@ -249,7 +249,7 @@ function checkGuardConfig(cfg) {
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, scope },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, scope },
  *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
@@ -314,6 +314,11 @@ export function assertWriteAllowed(req, ctx) {
   }
   if ('status' in params && !UPDATE_STATUSES.includes(params.status)) {
     fail('FORBIDDEN_FIELD', `status=${params.status} bị cấm (chỉ ACTIVE/PAUSED).`);
+  }
+  // Bật (ACTIVE) chỉ được ở tài khoản cho phép rõ ràng (account.json allow_activate: true). Thiếu cờ => chặn.
+  // Tài khoản test để false: mọi thứ agent tạo hay sửa đều nằm im ở PAUSED, không tiêu tiền.
+  if (params.status === 'ACTIVE' && cfg.allowActivate !== true) {
+    fail('ACTIVATE_DISABLED', `Bật ${target.type} ${target.id}: tài khoản này không cho agent bật (chỉ PAUSED). Bật tay trên Ads Manager nếu thật sự cần.`);
   }
   if ('name' in params) {
     if (typeof params.name !== 'string' || !params.name.trim()) fail('INVALID_PARAMS', 'name trống.');

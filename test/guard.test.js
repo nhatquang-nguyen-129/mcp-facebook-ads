@@ -10,7 +10,7 @@ import {
 } from '../src/guard/index.js';
 
 const URL_TAGS = 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}';
-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, allowActivate: true, scope: { tracks: null, fields: null, create: true } };
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const ctx = (target) => ({ config: CFG, target, now: NOW });
 const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
@@ -289,4 +289,25 @@ describe('Chỉ Use existing post: field được phép và giá trị cố đ�
     rejects(() => createAd({ ...AD_OK, creative: { creative_id: '2', object_story_id: '999888_1' } }), 'FORBIDDEN_FIELD');
     rejects(() => createAd({ ...AD_OK, creative: undefined }), 'FORBIDDEN_FIELD');
   });
+});
+
+describe('Bật (ACTIVE) theo tài khoản (account.json allow_activate)', () => {
+  const NO = { ...CFG, allowActivate: false };
+  const upd = (cfg, params, target = adset()) => assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: cfg, target, now: NOW });
+  test('tài khoản không cho bật: chặn ACTIVE ở mọi loại đối tượng', () => {
+    for (const type of ['campaign', 'adset', 'ad']) {
+      assert.throws(() => upd(NO, { status: 'ACTIVE' }, adset({ type, name: type === 'ad' ? '[AI] Ad' : 'x' })), (e) => e.code === 'ACTIVATE_DISABLED');
+    }
+  });
+  test('thiếu cờ => coi như không cho bật', () => {
+    const { allowActivate, ...noFlag } = CFG;
+    assert.throws(() => upd(noFlag, { status: 'ACTIVE' }), (e) => e.code === 'ACTIVATE_DISABLED');
+    assert.throws(() => upd({ ...CFG, allowActivate: 'true' }, { status: 'ACTIVE' }), (e) => e.code === 'ACTIVATE_DISABLED');
+  });
+  test('vẫn tắt, đổi ngân sách được; tạo mới vẫn bắt buộc PAUSED', () => {
+    assert.doesNotThrow(() => upd(NO, { status: 'PAUSED' }));
+    assert.doesNotThrow(() => upd(NO, { daily_budget: '1100000' }));
+    assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/campaigns', params: { name: 'x', status: 'ACTIVE' } }, { config: NO, now: NOW }), (e) => e.code === 'CREATE_NOT_PAUSED');
+  });
+  test('tài khoản cho bật: ACTIVE qua được', () => assert.doesNotThrow(() => upd(CFG, { status: 'ACTIVE' })));
 });
