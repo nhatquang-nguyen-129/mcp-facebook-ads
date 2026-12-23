@@ -60,9 +60,15 @@ export function classifyEndpoint(path, accountId) {
   fail('FORBIDDEN_ENDPOINT', `Endpoint bị cấm: POST ${path}`);
 }
 
-function checkName(name, prefix, where) {
-  if (typeof name !== 'string' || !name.startsWith(prefix)) {
-    fail('NAME_PREFIX', `${where}: tên phải bắt đầu bằng tiền tố "${prefix}" (nhận: ${JSON.stringify(name)}).`);
+/** Tên cố định của ad do AI tạo (naming AD1–AD2): `<tiền tố> Ad`, ví dụ `[AI] Ad`. */
+export function aiAdName(prefix) {
+  return `${prefix} Ad`;
+}
+
+function checkAiAdName(name, prefix, where) {
+  const expected = aiAdName(prefix);
+  if (name !== expected) {
+    fail('AD_NAME', `${where}: tên ad do AI tạo phải đúng là "${expected}" (nhận: ${JSON.stringify(name)}).`);
   }
 }
 
@@ -147,7 +153,8 @@ export function assertWriteAllowed(req, ctx) {
     for (const k of Object.keys(params)) {
       if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
     }
-    checkName(params.name, cfg.namePrefix, `Tạo ${ep.edge}`);
+    // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
+    if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
     if (ep.edge !== 'adcreatives') {
       if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
     } else if ('status' in params) {
@@ -185,8 +192,13 @@ export function assertWriteAllowed(req, ctx) {
   }
   if ('name' in params) {
     if (typeof params.name !== 'string' || !params.name.trim()) fail('INVALID_PARAMS', 'name trống.');
-    if (typeof target.name === 'string' && target.name.startsWith(cfg.namePrefix)) {
-      checkName(params.name, cfg.namePrefix, 'Đổi tên đối tượng do AI tạo');
+    // Chỉ kiểm tra ad: ad do AI tạo giữ nguyên tên cố định; ad tạo tay không được gắn tiền tố (AD1, AD4).
+    if (target.type === 'ad') {
+      if (typeof target.name === 'string' && target.name.startsWith(cfg.namePrefix)) {
+        checkAiAdName(params.name, cfg.namePrefix, 'Đổi tên ad do AI tạo');
+      } else if (params.name.startsWith(cfg.namePrefix)) {
+        fail('AD_NAME', `Đổi tên ad tạo tay: không được gắn tiền tố "${cfg.namePrefix}" (nhận: ${JSON.stringify(params.name)}).`);
+      }
     }
   }
   if (('daily_budget' in params || 'lifetime_budget' in params) && target.type === 'ad') {

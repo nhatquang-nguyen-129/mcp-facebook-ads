@@ -4,6 +4,7 @@ export { parseVnd, toApiAmount, formatVnd } from './money.js';
 export { AGENT_SCOPE, campaignTrack } from './scope.js';
 export {
   assertWriteAllowed,
+  aiAdName,
   classifyEndpoint,
   CREATE_EDGES,
   UPDATE_TYPES,

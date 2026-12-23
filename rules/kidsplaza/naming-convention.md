@@ -619,22 +619,19 @@ Tỉnh miền Trung không thuộc `region` nào và không được dùng (A.2 
 ## 3. Ad Facebook ✅
 
 ```
-[AI] <tên tự do>
+[AI] Ad
 ```
 
 | # | Quy tắc | Trạng thái |
 |---|---|---|
-| AD1 | Ad do agent tạo **bắt đầu bằng `[AI] `** (có một dấu cách sau `]`). Đây là dấu hiệu duy nhất cho biết phần do agent làm (N14). Agent không thêm / bỏ tiền tố này trên ad đang có. | ✅ |
-| AD2 | Phần sau tiền tố **tự do, không ràng buộc**. Agent gợi ý một tên theo dòng hook của bài viết (bỏ dấu, viết hoa chữ đầu mỗi từ, viết liền), người dùng sửa hoặc chốt trên bảng plan. Gợi ý không phải quy tắc. | ✅ |
-| AD3 | **Trùng tên ad cũ không sao**, không cần kiểm tra. Người dùng tự xử lý tay nếu cần. | ✅ |
-| AD4 | Ad tạo tay không có `[AI] `. Tên ad không dùng để ghép ngân sách hay báo cáo theo dòng. | ✅ |
-
-Ví dụ: bài có hook "😱 GIẢM GẦN 100K/LON 😱 / SỮA HEALTHY CARE GIẢM GIÁ CHẤN ĐỘNG CHỈ TỪ 459K/LON" →
-`[AI] GiamGan100K/LonSuaHealthyCareGiamGiaChanDongChiTu459K/Lon`.
+| AD1 | Ad do agent tạo **luôn tên đúng là `[AI] Ad`** (một dấu cách sau `]`). Đây là dấu hiệu duy nhất cho biết phần do agent làm (N14). Agent không thêm tiền tố vào ad tạo tay và không đổi tên ad `[AI] Ad`. | ✅ guard |
+| AD2 | **Không đặt tên khác, không gợi ý tên** theo bài viết (bỏ quy tắc tên tự do ngày 2026-12-23). | ✅ guard |
+| AD3 | **Trùng tên ad không sao**: mọi ad do agent tạo cùng tên `[AI] Ad`. Phân biệt bằng ID ad và bài viết. | ✅ |
+| AD4 | Ad tạo tay không có `[AI] `. Tên ad không dùng để ghép ngân sách hay báo cáo theo dòng. | ✅ guard (khi đổi tên) |
 
 ## 4. Ad creative Facebook ✅
 
-Tên creative **giống tên ad**, kể cả tiền tố `[AI] `. Không có quy tắc riêng.
+Tên creative **giống tên ad**: `[AI] Ad`. Guard không kiểm tra tên creative.
 
 ## 5. Checklist cho Claude trước khi lập plan tạo / đổi tên campaign
 
@@ -658,17 +655,17 @@ Tên creative **giống tên ad**, kể cả tiền tố `[AI] `. Không có quy
 4. Mẫu tên cửa hàng cho `Opening` (`So10ChoCoDienHanoi` vs `88TonDucThangHaiPhong`)?
 5. Ngoài SUP (TG7), có cho ghi thời gian trong `pillar` / `group` không?
 
-## 7. Ảnh hưởng tới code (chưa làm)
+## 7. Ảnh hưởng tới code
 
-Tag AI chuyển xuống tên ad (2026-12-22). Code hiện tại lệch quy ước ở hai chỗ:
+Tag AI chuyển xuống tên ad (2026-12-22). Trạng thái code:
 
-- **Guard** (`src/guard/rules.js`, `checkName`) bắt **mọi** đối tượng tạo mới (campaign, ad set, ad) có tên bắt đầu bằng
-  `META_NAME_PREFIX` (`[AI]`). Cần sửa để chỉ bắt tiền tố ở **ad** (và creative); tên campaign / ad set theo quy ước 10 và 9 thành phần.
-  Cho tới khi sửa, guard sẽ **chặn** tên campaign / ad set đúng quy ước.
-- **`panic`** (`src/panic.js`) tạm dừng **campaign** có tên bắt đầu bằng `[AI]`. Theo quy ước mới phải tạm dừng **ad** có tiền tố `[AI]`
-  (không tắt camp người tạo đang chứa ad đó). Trước khi sửa, `panic` sẽ không tìm thấy gì để dừng.
+- **Guard** (`src/guard/rules.js`, `checkAiAdName`) — ✅ đã sửa 2026-12-23: chỉ kiểm tra tên **ad**. Tạo ad phải đúng
+  `META_NAME_PREFIX` + ` Ad` (`[AI] Ad`); ad đang tên `[AI]…` chỉ được giữ tên `[AI] Ad`; ad tạo tay không được gắn tiền tố.
+  Tên campaign, ad set, creative không kiểm tra; không gắn tiền tố vào campaign / ad set là việc Claude tự tuân thủ (N2).
+- **Dừng khẩn cấp** (`src/core/emergency.js`) tắt mọi ad, ad set, campaign đang chạy có tên bắt đầu bằng `[AI]`: gồm ad của agent
+  và campaign cũ lỡ có tiền tố.
 
-Giá trị `META_NAME_PREFIX` mặc định `[AI]` vẫn dùng được. Claude không được tự sửa `src/`, template, test hay `.env`.
+Giá trị `META_NAME_PREFIX` mặc định `[AI]` vẫn dùng được.
 
 Guard hiện **chưa giới hạn objective** khi tạo ([campaign.md](campaign.md) C7–C8). Cần thêm vào `src/guard/rules.js`:
 chỉ cho tạo campaign `OUTCOME_AWARENESS` / `OUTCOME_ENGAGEMENT`; từ chối `OUTCOME_LEADS`, `OUTCOME_TRAFFIC`, `OUTCOME_SALES`,
@@ -742,3 +739,5 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-22 | Người dùng xác nhận | AS3: ad set chạy vài tỉnh cùng miền dùng chung mã miền `NOR` / `SOU` | Xác nhận đề xuất của Claude |
 | 2026-12-22 | Người dùng chốt | R4, mục 6: miền Trung chưa có kế hoạch triển khai, không đặt `region`, không xử lý; agent gặp tỉnh miền Trung thì dừng và báo | Không cần chốt mã vùng lúc này |
 | 2026-12-22 | Người dùng chốt, Claude soạn | Bỏ đuôi `|AI` ở tên campaign (mọi camp 10 thành phần); tag AI chuyển xuống tên ad dạng tiền tố `[AI] `; bỏ N3; sửa 1.1, N1, N2, N9, N14, N15, ví dụ, 1.7, checklist, mục 7. Chốt mục 3 (AD1–AD4: phần sau tiền tố tự do, trùng tên không sao) và mục 4 (creative giống tên ad) | Agent chủ yếu thêm ad set / ad vào camp người tạo, chỉ tag ở ad mới phân biệt được; tên ad khó ràng buộc bằng rule và ít ảnh hưởng hơn tên camp / ad set |
+| 2026-12-23 | Người dùng chốt, Claude sửa code | Mục 7: guard chỉ bắt tiền tố `[AI]` ở ad | Tag AI chỉ áp dụng cho ad |
+| 2026-12-23 | Người dùng chốt, Claude soạn | Mục 3–4: tên ad và creative do agent tạo cố định `[AI] Ad`, bỏ AD2 tên tự do và ví dụ theo hook; campaign / ad set không kiểm tra, không gắn tiền tố | Không cần đặt tên mới cho ad |

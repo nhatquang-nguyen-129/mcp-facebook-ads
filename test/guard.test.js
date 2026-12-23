@@ -131,7 +131,8 @@ describe('Endpoint cấm', () => {
     rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, ctx(undefined)), 'TARGET_UNKNOWN');
   });
   test('4 edge tạo mới hợp lệ được phép', () => {
-    for (const edge of ['campaigns', 'adsets', 'ads']) assert.doesNotThrow(() => create(edge, { name: '[AI] x', status: 'PAUSED' }));
+    for (const edge of ['campaigns', 'adsets']) assert.doesNotThrow(() => create(edge, { name: 'x', status: 'PAUSED' }));
+    assert.doesNotThrow(() => create('ads', { name: '[AI] Ad', status: 'PAUSED' }));
     assert.doesNotThrow(() => create('adcreatives', { name: '[AI] x', object_story_id: '1_2' }));
   });
 });
@@ -151,17 +152,39 @@ describe('Field cấm', () => {
     assert.doesNotThrow(() => update({ end_time: '2026-12-31T23:59:00+0700' }));
   });
   test('end_time trong quá khứ bị chặn', () => rejects(() => update({ end_time: '2020-01-01T00:00:00+0700' }), 'INVALID_TIME'));
-  test('đổi tên bỏ tiền tố của đối tượng [AI] bị chặn', () => rejects(() => update({ name: 'Q1 thường' }), 'NAME_PREFIX'));
+  test('ad do AI tạo giữ tên cố định [AI] Ad khi đổi tên', () => {
+    const ad = adset({ type: 'ad', name: '[AI] Ad' });
+    rejects(() => update({ name: 'Bỉm thường' }, ad), 'AD_NAME');
+    rejects(() => update({ name: '[AI] Bỉm v2' }, ad), 'AD_NAME');
+    assert.doesNotThrow(() => update({ name: '[AI] Ad' }, ad));
+  });
+  test('ad tạo tay không được gắn tiền tố khi đổi tên', () => {
+    const ad = adset({ type: 'ad', name: 'Bỉm tay' });
+    rejects(() => update({ name: '[AI] Ad' }, ad), 'AD_NAME');
+    assert.doesNotThrow(() => update({ name: 'Bỉm tay v2' }, ad));
+  });
+  test('đổi tên campaign / ad set không kiểm tra tiền tố', () => {
+    assert.doesNotThrow(() => update({ name: 'Q1 thường' }));
+    assert.doesNotThrow(() => update({ name: '[AI] Q1' }));
+    assert.doesNotThrow(() => update({ name: 'Engage|KIDS' }, adset({ type: 'campaign', name: '[AI] camp cũ' })));
+  });
   test('tạo mới có field thanh toán / spend_cap bị chặn', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', spend_cap: 1 }), 'FORBIDDEN_FIELD');
     rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', funding_source: '1' }), 'FORBIDDEN_FIELD');
   });
   test('tạo mới không PAUSED bị chặn', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'ACTIVE' }), 'CREATE_NOT_PAUSED');
-    rejects(() => create('ads', { name: '[AI] c' }), 'CREATE_NOT_PAUSED');
+    rejects(() => create('ads', { name: '[AI] Ad' }), 'CREATE_NOT_PAUSED');
   });
-  test('tạo mới thiếu tiền tố tên bị chặn', () => {
-    rejects(() => create('campaigns', { name: 'Camp thường', status: 'PAUSED' }), 'NAME_PREFIX');
-    rejects(() => create('adcreatives', { name: 'x [AI]' }), 'NAME_PREFIX');
+  test('tạo ad phải đúng tên [AI] Ad', () => {
+    rejects(() => create('ads', { name: 'Ad thường', status: 'PAUSED' }), 'AD_NAME');
+    rejects(() => create('ads', { name: '[AI] Bỉm tháng 12', status: 'PAUSED' }), 'AD_NAME');
+    rejects(() => create('ads', { status: 'PAUSED' }), 'AD_NAME');
+    assert.doesNotThrow(() => create('ads', { name: '[AI] Ad', status: 'PAUSED' }));
+  });
+  test('tạo campaign / ad set / creative không bắt tiền tố', () => {
+    assert.doesNotThrow(() => create('campaigns', { name: 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot', status: 'PAUSED' }));
+    assert.doesNotThrow(() => create('adsets', { name: 'NAT|Catalog', status: 'PAUSED' }));
+    assert.doesNotThrow(() => create('adcreatives', { name: 'Bỉm tháng 12', object_story_id: '1_2' }));
   });
 });

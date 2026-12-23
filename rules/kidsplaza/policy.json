@@ -1853,10 +1853,10 @@
       "status": "final",
       "name": {
         "prefix": "[AI] ",
-        "rest": "free",
-        "agent_suggests_from_post_hook": true,
-        "user_confirms_in_plan": true,
+        "fixed": "[AI] Ad",
+        "agent_suggests_name": false,
         "duplicates_allowed": true,
+        "creative_name": "same_as_ad",
         "manual_ads_have_no_prefix": true
       },
       "pre_create_checks": {

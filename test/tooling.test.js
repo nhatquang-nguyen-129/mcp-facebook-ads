@@ -17,11 +17,13 @@ describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
 
-  test('vars mẫu sinh plan hàng loạt, tất cả PAUSED + có tiền tố, qua guard', () => {
+  test('vars mẫu sinh plan hàng loạt, PAUSED, tiền tố chỉ ở ad và creative, qua guard', () => {
     const plan = buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tpl, vars);
     assert.equal(plan.ops.length, vars.length * 4);
     for (const op of plan.ops) {
-      assert.ok(op.params.name.startsWith('[AI]'), op.params.name);
+      const edge = op.path.split('/').pop();
+      if (edge === 'ads' || edge === 'adcreatives') assert.equal(op.params.name, '[AI] Ad');
+      else assert.ok(!op.params.name.includes('[AI]'), op.params.name);
       if (!op.path.endsWith('/adcreatives')) assert.equal(op.params.status, 'PAUSED');
     }
     const adset2 = plan.ops[5];
