@@ -1,5 +1,5 @@
 // Dựng các thao tác tạo mới từ template JSON có biến {{ten_bien}}.
-// Biến có sẵn: {{PREFIX}} (META_NAME_PREFIX), {{PAGE_ID}} (META_PAGE_ID).
+// Biến có sẵn: {{PREFIX}} (META_NAME_PREFIX), {{PAGE_ID}} (default_page trong pages.json).
 // Tham chiếu giữa các bước: "$ref:<ref>" sẽ được thay bằng ID thật khi apply.
 
 const VAR_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;

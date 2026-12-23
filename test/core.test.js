@@ -8,7 +8,7 @@ import { setHalt, pauseAiObjects } from '../src/core/emergency.js';
 import { planMarkdown, planSummary, planHtmlCards } from '../src/core/render.js';
 import { GuardError, HaltError } from '../src/guard/index.js';
 import { startOfDayVN } from '../src/format.js';
-import { testConfig, fakeClient } from './helpers.js';
+import { testConfig, fakeClient, CAT, LOCAL } from './helpers.js';
 
 const OWNER = 'owner@example.com';
 
@@ -205,5 +205,52 @@ describe('Trình bày cho điện thoại', () => {
     const html = planHtmlCards(b);
     assert.ok(!html.includes('<b>x</b>'));
     assert.match(html, /500\.000 ₫ → <b>400\.000 ₫<\/b>/);
+  });
+});
+
+describe('Apply: tạo ad đối chiếu Page của bài với track của camp (ad.md A8)', () => {
+  async function createPostAdPlan(campaignId, storyId) {
+    const cfg = testConfig({ scope: { tracks: null, fields: null, create: true } });
+    const store = createMemoryStore();
+    const client = fakeClient(cfg, { 779: { id: '779', type: 'campaign', name: LOCAL, account_id: cfg.accountId, status: 'PAUSED' } });
+    const base = await buildSetStatusPlan(client, cfg, 'PAUSED', ['777']);
+    const A = `/act_${cfg.accountId}`;
+    const plan = {
+      ...base,
+      action: 'create-post-ad',
+      ops: [
+        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000' }, force: false },
+        { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId }, force: false },
+        { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' } }, force: false },
+      ],
+    };
+    const rec = await savePlan(store, cfg, plan, { requestedBy: OWNER });
+    await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
+    return { cfg, store, client, rec };
+  }
+
+  test('camp Category có sẵn + bài Page kidsplaza => chạy xong, ad nối đúng ID thật', async () => {
+    const { cfg, store, client, rec } = await createPostAdPlan('777', '999888_1');
+    const r = await applyPlan(store, client, cfg, rec.plan_id, { by: OWNER });
+    assert.equal(r.ok, true);
+    assert.equal(client.posts.length, 3);
+    const adPost = client.posts[2];
+    assert.equal(adPost.params.adset_id, r.done[0].id);
+    assert.equal(adPost.params.creative.creative_id, r.done[1].id);
+  });
+  test('bài Page vệ tinh vào camp Category => preflight chặn, không gửi gì', async () => {
+    const { cfg, store, client, rec } = await createPostAdPlan('777', '777666_1');
+    await assert.rejects(applyPlan(store, client, cfg, rec.plan_id), (e) => e.code === 'PLAN_REJECTED' && /kidsplaza/.test(e.message));
+    assert.equal(client.posts.length, 0);
+  });
+  test('camp track Local (chưa khai báo Page) => chặn', async () => {
+    const { cfg, store, client, rec } = await createPostAdPlan('779', '999888_1');
+    await assert.rejects(applyPlan(store, client, cfg, rec.plan_id), (e) => e.code === 'PLAN_REJECTED' && /Local/.test(e.message));
+    assert.equal(client.posts.length, 0);
+  });
+  test('không đọc được camp => chặn, không đoán', async () => {
+    const { cfg, store, client, rec } = await createPostAdPlan('123456', '999888_1');
+    await assert.rejects(applyPlan(store, client, cfg, rec.plan_id), (e) => e.code === 'PLAN_REJECTED' && /chưa đọc được tên campaign/.test(e.message));
+    assert.equal(client.posts.length, 0);
   });
 });

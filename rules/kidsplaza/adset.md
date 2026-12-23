@@ -73,8 +73,12 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
    - **Chưa có campaign** (kể cả khi chỉ có camp của tháng khác): tạo campaign mới, đặt tên theo naming mục 1, kèm 1 ad set và 1 ad.
    - **Có từ 2 campaign trở lên** trong cùng tháng: dừng và hỏi.
 4. **Tính ngân sách ngày** cho ad set mới theo S18, đối chiếu phần còn lại của ngân sách tổng (C14, S20).
-5. Ad set mới có đúng 1 ad, chạy bài mới (`object_story_id`). Mọi thứ tạo ra đều `PAUSED`.
-6. Trình bảng plan, chờ duyệt, rồi mới apply.
+5. **Kiểm tra bài trước khi lập plan:** gọi `read_post` với link bài và `campaign_id` của camp ở bước 3 (camp mới thì đưa `track`).
+   Tool đọc Page thật của bài trên Meta và đối chiếu với `pages_by_track` trong [pages.json](pages.json) (ad.md A8), kiểm tra bài còn công khai (A9).
+   **KHÔNG ĐƯỢC CHẠY** thì dừng, báo lý do, không lập plan. Người dùng chỉ gửi bài, không cần nói bài thuộc Page nào.
+6. Ad set mới có đúng 1 ad, chạy bài mới (`object_story_id`), creative tạo mới trong cùng plan. Mọi thứ tạo ra đều `PAUSED`.
+   Guard kiểm tra lại Page với track ở lệnh tạo ad, cả lúc lập plan và lúc chạy plan đã duyệt.
+7. Trình bảng plan, chờ duyệt, rồi mới apply.
 
 **Chưa chạy được bằng công cụ:** CLI chưa có lệnh liệt kê campaign, thêm ad set / ad vào campaign đã có, hay tạo campaign theo tên mới;
 `report` chỉ hiện camp có chi tiêu nên **không** đủ để kết luận "chưa có camp". Trước khi có lệnh, agent chỉ chuẩn bị tên, số tiền
@@ -106,3 +110,4 @@ và phương án, người dùng tự thao tác trên Ads Manager.
 | 2026-12-22 | Người dùng chốt, Claude soạn | S11: `location` mặc định ghi đúng mã `region` của campaign (`NAT`, `NOR`, `SOU`), bỏ `VN` / `MB` / `MN` | Đồng bộ mã 3 ký tự (naming AS3) |
 | 2026-12-22 | Người dùng chốt, Claude soạn | S14: `billing_event` mặc định `IMPRESSIONS`. S17: bài khuyến mại đến cuối tuần chạy từ lúc set đến 23:59 Chủ nhật, ngân sách chia theo số ngày đó | Rà payload POST ad set |
 | 2026-12-22 | Người dùng chốt, Claude soạn | S14: `destination_type` = `ON_POST` cho camp `Engage` · `PPE` ("On your ad"); camp `Reach` không gửi. Giá trị `ON_POST` kiểm lại ở lần tạo thật đầu tiên | Rà payload POST ad set |
+| 2026-12-23 | Người dùng chốt, Claude sửa code | Quy trình thêm bài mới: thêm bước kiểm tra bài bằng `read_post` với camp / track; guard đối chiếu Page với track ở lệnh tạo ad | Người dùng gửi bài, công cụ tự xác định Page và quyền chạy |

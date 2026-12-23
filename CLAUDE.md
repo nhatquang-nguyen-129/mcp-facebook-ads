@@ -26,7 +26,8 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
   không gắn tag AI (ad set cũng vậy). `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
 - **Tag AI chỉ ở tên ad:** ad do agent tạo luôn tên đúng là `[AI] Ad` (creative cũng vậy), không đặt tên khác, trùng tên không sao.
-  Tên campaign và ad set không kiểm tra và không bao giờ gắn tiền tố, kể cả khi tạo mới hay đổi tên. Bài viết phải thuộc Page `META_PAGE_ID` (ad.md A8).
+  Tên campaign và ad set không kiểm tra và không bao giờ gắn tiền tố, kể cả khi tạo mới hay đổi tên. Bài viết phải thuộc một Page trong `rules/kidsplaza/pages.json` và Page đó phải được phép cho track của camp (ad.md A8):
+  người dùng chỉ gửi bài, Claude gọi `read_post` với `campaign_id` (hoặc `track`) trước khi lập plan; KHÔNG ĐƯỢC CHẠY thì dừng.
 - Camp `Category` chỉ chạy cho đúng một tháng, sang tháng mới là campaign mới.
 - **Ngân sách:** luôn là ngân sách ngày ở ad set, không dùng lifetime. Cấu trúc 1-N-N, mỗi ad set đúng 1 ad.
   Ngân sách tổng = `initial_budget` + `adjusted_budget` (âm hoặc dương) + `additional_budget`; không đặt số tổng vào ngân sách ngày.
@@ -50,16 +51,20 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Cài đặt và deploy theo `docs/01-cai-dat.md` và `docs/03-trien-khai.md`: system user Meta, project GCP `ops-agents`, 5 secret
+- [ ] Cài đặt và deploy theo `docs/01-cai-dat.md` và `docs/03-trien-khai.md`: system user Meta, project GCP `ops-agents`, 4 secret
   (nhập qua Console), Google OAuth client, Cloud Run, thêm custom connector trên claude.ai. Chưa có token nên chưa thử API thật.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
+- [ ] Lấy và điền `page_id` (và `instagram_id` nếu có) của các Page vào `rules/kidsplaza/pages.json`; thêm Page vệ tinh khi cần. Chưa điền thì không tạo được creative.
+  Gán từng Page cho system user trong Business Settings.
+
 **Code còn thiếu:**
 - [ ] Guard chưa đọc `policy.json` (bản nháp): các quy tắc đã chốt (tên, UTM, không CTA, spending limit tối thiểu 2.000.000 ₫…) chưa được máy kiểm tra.
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
-- [ ] Guard chưa kiểm tra `object_story_id` thuộc Page ID (tool `read_post` đã báo, nhưng chưa chặn).
+- [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
+  tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
@@ -81,10 +86,12 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
 ## Cấm với agent
 
 - Không gọi Marketing API trực tiếp (curl, wget, fetch, script tự viết, `node -e`…). Chỉ qua tool của MCP server.
-- **Bí mật chỉ qua Secret Manager.** Token Meta, ID tài khoản quảng cáo (và các ID nhạy cảm khác như Page ID) không bao giờ được
+- **Bí mật chỉ qua Secret Manager.** Token Meta, ID tài khoản quảng cáo không bao giờ được
   ghi vào repo, gõ vào terminal, dán vào chat hay đặt làm tham số lệnh. Con người tự đưa giá trị vào Google Secret Manager; code đọc
   từ đó lúc chạy. Claude không đọc, in, hỏi, nhờ dán hay tự tạo giá trị bí mật, không đọc `.env` dưới bất kỳ hình thức nào.
   Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager.
+- **Page ID và Instagram ID không phải bí mật** (ai có Facebook cũng xem được; quyết định của người dùng 2026-12-23): ghi thẳng
+  trong `rules/kidsplaza/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
 - **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `templates/`, `docs/`,
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.

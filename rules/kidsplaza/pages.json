@@ -1,0 +1,23 @@
+{
+  "_note": "Danh sách Page dùng để chạy quảng cáo. Page ID và Instagram ID là thông tin công khai nên ghi thẳng ở đây (quyết định 2026-12-23). Page có page_id trống coi là chưa điền, chưa dùng được. Thêm Page vệ tinh: thêm một mục trong pages với tên gọi mới (a-z, 0-9, _), rồi thêm tên gọi vào pages_by_track của track được phép. Track không có trong pages_by_track thì không được dùng Page nào.",
+  "_fields": {
+    "page_id": "ID Page (chỉ chữ số). Lấy ở Page > Giới thiệu > Minh bạch trang, hoặc Business Settings > Pages",
+    "name": "Tên hiển thị của Page, chỉ để đọc",
+    "slug": "Phần sau facebook.com/ trong link Page (ví dụ KidsPlaza.vn), để nhận ra Page từ link bài viết. Không bắt buộc",
+    "instagram.mode": "linked = dùng tài khoản Instagram gắn với Page (phải khớp username); page = Page chưa có Instagram, quảng cáo trên Instagram hiển thị bằng chính Page",
+    "instagram.username": "Chỉ với linked: tên tài khoản Instagram",
+    "instagram.instagram_id": "Chỉ với linked: ID tài khoản Instagram (chỉ chữ số), gửi Meta làm instagram_user_id. Không bắt buộc"
+  },
+  "pages": {
+    "kidsplaza": {
+      "page_id": "",
+      "name": "KidsPlaza.vn",
+      "slug": "KidsPlaza.vn",
+      "instagram": { "mode": "linked", "username": "cuahangmevabekidsplaza", "instagram_id": "" }
+    }
+  },
+  "pages_by_track": {
+    "Category": ["kidsplaza"]
+  },
+  "default_page": "kidsplaza"
+}

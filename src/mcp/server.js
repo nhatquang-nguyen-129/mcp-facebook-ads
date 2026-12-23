@@ -135,11 +135,18 @@ export function createMcpServer({ store, client, cfg }) {
     'read_post',
     {
       title: 'Đọc bài viết',
-      description: 'Đọc bài viết của Page: có đúng Page đã cấu hình không, còn công khai không, định dạng gì, object_story_id.',
-      inputSchema: { post: z.string().describe('Link bài (facebook.com/.../posts/<số>) hoặc ID <page>_<post> hoặc ID bài') },
+      description:
+        'Đọc bài viết: thuộc Page nào trong pages.json, còn công khai không, định dạng gì, object_story_id. ' +
+        'Đưa thêm campaign_id (hoặc track) thì kết luận bài có được chạy cho camp đó không (Page phải được phép cho track). ' +
+        'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan.',
+      inputSchema: {
+        post: z.string().describe('Link bài (facebook.com/.../posts/<số>) hoặc ID <page>_<post> hoặc ID bài'),
+        campaign_id: z.string().regex(/^\d+$/).optional().describe('Campaign sẽ chạy bài (ưu tiên hơn track)'),
+        track: z.string().regex(/^[A-Za-z0-9]+$/).optional().describe('Track của camp, ví dụ Category, khi chưa có campaign'),
+      },
       annotations: READ,
     },
-    run(async ({ post }) => readPost(client, cfg, post))
+    run(async ({ post, campaign_id, track }) => readPost(client, cfg, post, { campaignId: campaign_id, track }))
   );
 
   server.registerTool(

@@ -3,7 +3,7 @@
 
 import { GuardError } from './errors.js';
 import { parseVnd, formatVnd } from './money.js';
-import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, isEmergencyPause } from './scope.js';
+import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, isEmergencyPause, campaignTrack } from './scope.js';
 
 export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
 export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
@@ -32,6 +32,21 @@ const CREATE_FORBIDDEN_KEYS = Object.freeze([
 ]);
 
 const DAY_MS = 86_400_000;
+
+// Creative chỉ dùng bài viết có sẵn (ad.md A2): cấm các field dựng nội dung mới.
+const CREATIVE_FORBIDDEN_KEYS = Object.freeze(['object_story_spec', 'asset_feed_spec']);
+
+/** Creative: bắt buộc object_story_id của bài thuộc một Page trong pages.json (ad.md A2, A8). */
+function checkCreativeSource(params, pageIds) {
+  for (const k of CREATIVE_FORBIDDEN_KEYS) {
+    if (k in params) fail('FORBIDDEN_FIELD', `Tạo adcreatives: không được gửi "${k}", chỉ dùng bài viết có sẵn qua object_story_id (ad.md A2).`);
+  }
+  const story = params.object_story_id;
+  const m = typeof story === 'string' ? story.match(/^(\d+)_(\d+)$/) : null;
+  if (!m) fail('CREATIVE_SOURCE', `Tạo adcreatives: cần object_story_id dạng <page_id>_<post_id> (nhận: ${JSON.stringify(story)}).`);
+  if (!pageIds.length) fail('PAGE_NOT_CONFIGURED', 'Chưa có Page nào được điền page_id trong pages.json: không tạo được creative.');
+  if (!pageIds.includes(m[1])) fail('PAGE_NOT_ALLOWED', `Tạo adcreatives: bài thuộc Page ${m[1]}, không có trong pages.json (ad.md A8).`);
+}
 
 function fail(code, msg) {
   throw new GuardError(code, msg);
@@ -69,6 +84,26 @@ function checkAiAdName(name, prefix, where) {
   const expected = aiAdName(prefix);
   if (name !== expected) {
     fail('AD_NAME', `${where}: tên ad do AI tạo phải đúng là "${expected}" (nhận: ${JSON.stringify(name)}).`);
+  }
+}
+
+/**
+ * Tạo ad: Page của bài phải được phép cho track của campaign (ad.md A8, pages_by_track trong pages.json).
+ * adLink do core/adlink.js nối từ plan: { campaignName, objectStoryId } hoặc { problem }.
+ */
+function checkAdPageTrack(adLink, pagesByTrack) {
+  if (!adLink) fail('AD_LINK', 'Tạo ad: chưa nối được campaign và bài viết của ad, không đối chiếu được Page với track.');
+  if (adLink.problem) fail('AD_LINK', `Tạo ad: ${adLink.problem}`);
+  const m = typeof adLink.objectStoryId === 'string' ? adLink.objectStoryId.match(/^(\d+)_\d+$/) : null;
+  if (!m) fail('AD_LINK', `Tạo ad: creative không có object_story_id hợp lệ (nhận: ${JSON.stringify(adLink.objectStoryId)}).`);
+  const track = campaignTrack(adLink.campaignName);
+  if (!track) {
+    fail('PAGE_TRACK', `Tạo ad: tên campaign ${JSON.stringify(adLink.campaignName)} sai quy ước nên không xác định được track: không Page nào được dùng.`);
+  }
+  const allowed = pagesByTrack?.[track] ?? [];
+  if (!allowed.length) fail('PAGE_TRACK', `Tạo ad: track ${track} chưa được khai báo Page nào trong pages_by_track (pages.json).`);
+  if (!allowed.some((p) => p.id === m[1])) {
+    fail('PAGE_TRACK', `Tạo ad: bài thuộc Page ${m[1]}; camp track ${track} chỉ được dùng Page: ${allowed.map((p) => p.alias).join(', ')} (pages.json).`);
   }
 }
 
@@ -124,6 +159,9 @@ function checkGuardConfig(cfg) {
   if (!cfg || !Number.isSafeInteger(cfg.maxDailyBudget) || cfg.maxDailyBudget <= 0) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
+  if (cfg.pageIds !== undefined && (!Array.isArray(cfg.pageIds) || cfg.pageIds.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)))) {
+    fail('CONFIG', 'pageIds phải là mảng ID chỉ gồm chữ số.');
+  }
   normalizeAccountDigits(cfg.accountId);
   checkScopeConfig(cfg.scope);
 }
@@ -132,7 +170,8 @@ function checkGuardConfig(cfg) {
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, scope },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, scope },
+ *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
  *        now?: ms }
@@ -155,10 +194,12 @@ export function assertWriteAllowed(req, ctx) {
     }
     // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
     if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
+    if (ep.edge === 'ads') checkAdPageTrack(ctx.adLink, cfg.pagesByTrack);
     if (ep.edge !== 'adcreatives') {
       if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
-    } else if ('status' in params) {
-      fail('FORBIDDEN_FIELD', 'Tạo adcreatives: không được đặt status.');
+    } else {
+      if ('status' in params) fail('FORBIDDEN_FIELD', 'Tạo adcreatives: không được đặt status.');
+      checkCreativeSource(params, cfg.pageIds ?? []);
     }
     for (const f of BUDGET_FIELDS) {
       if (params[f] !== undefined) checkBudgetCap(f, parseVnd(params[f], f), params, null, cfg, now);

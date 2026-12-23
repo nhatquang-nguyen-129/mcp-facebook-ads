@@ -12,7 +12,7 @@ Ví dụ xuyên suốt: **tăng ngân sách ngày của ad set `555` từ 1.000.
 | **App Claude** | Điện thoại | Chỉ hiển thị chat. Không gọi server của mình |
 | **Claude (model)** | Server của Anthropic | Hiểu câu lệnh, quyết định gọi tool nào. Lời gọi tool **xuất phát từ đây** |
 | **Cloud Run** `meta-ads-agent` | GCP, project `ops-agents` | Server của repo này: nhận lời gọi tool, chạy guard, gọi Meta |
-| **Secret Manager** | GCP | Giữ token Meta, ID tài khoản, Page ID… |
+| **Secret Manager** | GCP | Giữ token Meta, ID tài khoản… |
 | **Firestore** | GCP | Trí nhớ của server: plan, trạng thái duyệt, audit log, kill switch (mục 7) |
 | **Trình duyệt** | Điện thoại | Mở trang `/approve` để duyệt |
 | **Meta Graph API** | `graph.facebook.com` | Nhận lệnh đọc (GET) và ghi (POST) |

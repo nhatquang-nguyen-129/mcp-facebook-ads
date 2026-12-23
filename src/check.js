@@ -1,6 +1,7 @@
 // `check`: kiểm tra quyền của token. Có vi phạm => CẢNH BÁO ĐỎ + mã thoát ≠ 0.
 import { CURRENCY } from './config.js';
 import { formatVnd } from './guard/index.js';
+import { configuredPages } from './pages.js';
 
 export const FORBIDDEN_SCOPES = ['business_management', 'pages_manage_posts', 'pages_messaging'];
 export const EXPECTED_SCOPES = ['ads_management', 'ads_read', 'pages_show_list', 'pages_read_engagement', 'public_profile'];
@@ -28,8 +29,13 @@ export function evaluateCheck({ permissions, account, pages }, cfg) {
     const bad = (p.tasks || []).filter((t) => !PAGE_TASKS_OK.includes(t));
     if (bad.length) errors.push(`Page "${p.name}" (${p.id}) cấp thừa task: ${bad.join(', ')} — chỉ được Quảng cáo/Phân tích.`);
   }
-  if (cfg.pageId && pages && !pages.some((p) => String(p.id) === cfg.pageId)) {
-    warnings.push(`META_PAGE_ID ${cfg.pageId} không có trong /me/accounts.`);
+  for (const p of cfg.pages?.list ?? []) {
+    if (!p.id) warnings.push(`Page "${p.alias}" trong pages.json chưa điền page_id.`);
+  }
+  if (pages) {
+    for (const p of configuredPages(cfg.pages)) {
+      if (!pages.some((x) => String(x.id) === p.id)) warnings.push(`Page "${p.alias}" (${p.id}) không có trong /me/accounts: system user chưa được gán Page này.`);
+    }
   }
   return { errors, warnings, granted, tasks };
 }

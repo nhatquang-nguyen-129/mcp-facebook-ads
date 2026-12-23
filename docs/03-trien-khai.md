@@ -46,7 +46,7 @@ Console → **APIs & Services**:
 
 ## 4. Thêm hai secret còn lại
 
-Ngoài ba secret ở tài liệu 01 (`meta-access-token`, `meta-ad-account-id`, `meta-page-id`):
+Ngoài hai secret ở tài liệu 01 (`meta-access-token`, `meta-ad-account-id`):
 
 | Secret | Cách tạo |
 |---|---|
@@ -56,7 +56,7 @@ Ngoài ba secret ở tài liệu 01 (`meta-access-token`, `meta-ad-account-id`, 
 Cấp quyền đọc cho service account trên **từng** secret:
 
 ```bash
-for s in meta-access-token meta-ad-account-id meta-page-id google-oauth-client-secret oauth-signing-key; do
+for s in meta-access-token meta-ad-account-id google-oauth-client-secret oauth-signing-key; do
   gcloud secrets add-iam-policy-binding $s --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
 done
 ```

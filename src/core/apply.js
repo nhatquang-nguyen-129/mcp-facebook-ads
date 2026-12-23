@@ -7,6 +7,7 @@ import { guardConfig } from '../config.js';
 import { resolveRefs } from '../template.js';
 import { STATUS, planHash, validatePlanStructure, effectiveStatus } from './plans.js';
 import { startOfDayVN } from '../format.js';
+import { adLinkIdsToRead, readCampaignNames, buildAdLinks } from './adlink.js';
 
 async function assertNotHalted(store) {
   const h = await store.getHalt();
@@ -48,11 +49,13 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
   const gcfg = guardConfig(cfg);
   const targets = [];
   const problems = [];
+  // Lệnh tạo ad: nối campaign + bài viết theo plan gốc (chưa thay $ref) và tên campaign đọc MỚI từ Meta.
+  const adLinks = buildAdLinks(plan.ops, await readCampaignNames(client, adLinkIdsToRead(plan.ops)));
   for (const [i, op] of plan.ops.entries()) {
     try {
       let target;
       if (/^\/\d+$/.test(op.path)) target = await client.fetchTarget(op.path.slice(1));
-      assertWriteAllowed({ method: op.method, path: op.path, params: op.params, force: !!op.force }, { config: gcfg, target, now: now() });
+      assertWriteAllowed({ method: op.method, path: op.path, params: op.params, force: !!op.force }, { config: gcfg, target, now: now(), adLink: adLinks[i] });
       targets[i] = target;
     } catch (e) {
       problems.push(`#${i + 1}: ${e.message}`);
@@ -74,7 +77,7 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
     try {
       await assertNotHalted(store); // kill switch bật giữa chừng => dừng ngay
       params = resolveRefs(op.params, refs);
-      const res = await client.postGuarded(op.path, params, { target: targets[i], force: !!op.force });
+      const res = await client.postGuarded(op.path, params, { target: targets[i], force: !!op.force, adLink: adLinks[i] });
       if (op.ref && res.id) refs[op.ref] = String(res.id);
       await store.appendAction({ ...entry, payload: params, result: { ok: true, response: res } });
       done.push({ n: i + 1, id: String(res.id || op.path.slice(1)), what: op.summary?.object ?? op.path });

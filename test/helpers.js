@@ -1,6 +1,18 @@
 // Dụng cụ test dùng chung: cấu hình giả, client Meta giả (không gọi mạng), Google giả.
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { guardConfig } from '../src/config.js';
+import { parsePages } from '../src/pages.js';
+
+/** Hai Page giả: kidsplaza (Page chính, Instagram gắn sẵn) và vetinh_a (Page vệ tinh, chưa có Instagram). */
+export const TEST_PAGES = parsePages({
+  pages: {
+    kidsplaza: { page_id: '999888', name: 'KidsPlaza.vn', slug: 'KidsPlaza.vn', instagram: { mode: 'linked', username: 'cuahangmevabekidsplaza', instagram_id: '17841400000000000' } },
+    vetinh_a: { page_id: '777666', name: 'Vệ tinh A', slug: 'vetinh.a', instagram: { mode: 'page' } },
+    vetinh_b: { page_id: '', name: 'Vệ tinh B chưa điền', instagram: { mode: 'page' } },
+  },
+  pages_by_track: { Category: ['kidsplaza'] },
+  default_page: 'kidsplaza',
+});
 
 export const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
 export const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot';
@@ -10,7 +22,7 @@ export function testConfig(over = {}) {
     token: 'TOKEN_GIA_123456789',
     accountId: '111222333',
     actId: 'act_111222333',
-    pageId: '999888',
+    pages: TEST_PAGES,
     apiVersion: 'v24.0',
     maxDailyBudget: 2_000_000,
     maxStepPct: 20,
@@ -39,6 +51,7 @@ export function fakeClient(cfg, objects = {}) {
   };
   const posts = [];
   let failOn = null;
+  let nextId = 900000;
   return {
     db,
     posts,
@@ -58,14 +71,15 @@ export function fakeClient(cfg, objects = {}) {
       if (path.endsWith('/campaigns')) return Object.values(db).filter((o) => o.type === 'campaign');
       return [];
     },
-    async postGuarded(path, params, { target, force = false, emergency = false } = {}) {
-      assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency });
+    async postGuarded(path, params, { target, force = false, emergency = false, adLink } = {}) {
+      assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency, adLink });
       const id = path.slice(1);
       if (failOn === id) {
         failOn = null;
         throw new Error('Meta API lỗi giả');
       }
       posts.push({ path, params });
+      if (/^act_\d+\/\w+$/.test(id)) return { id: String(nextId++) }; // tạo mới: trả ID giả để $ref nối được
       if (db[id]) Object.assign(db[id], params);
       return { success: true };
     },

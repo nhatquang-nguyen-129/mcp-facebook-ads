@@ -1860,9 +1860,9 @@
         "manual_ads_have_no_prefix": true
       },
       "pre_create_checks": {
-        "post_page_must_equal_META_PAGE_ID": {
-          "scope": "ít nhất track Category",
-          "object_story_id_prefix": "<META_PAGE_ID>_",
+        "post_page_must_be_in_pages_json": {
+          "scope": "Page phải có trong pages.json và được phép cho track (pages_by_track)",
+          "object_story_id_prefix": "<page_id>_",
           "on_mismatch": "dừng và báo"
         },
         "post_must_be_public": true,
@@ -1877,8 +1877,8 @@
         "url_tags": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}",
         "url_tags_rule": "A5: gửi đúng chuỗi này, không đổi",
         "identity": {
-          "facebook_page": "KidsPlaza.vn (META_PAGE_ID)",
-          "instagram": "tài khoản gắn với Page, hiện là cuahangmevabekidsplaza",
+          "facebook_page": "Page của bài viết, theo pages.json",
+          "instagram": "theo instagram.mode trong pages.json: linked (kidsplaza: cuahangmevabekidsplaza) hoặc page (dùng chính Page)",
           "on_missing_or_other_instagram": "dừng và báo",
           "rule": "A13"
         },

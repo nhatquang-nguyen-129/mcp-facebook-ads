@@ -1,7 +1,8 @@
 # 01 — Cài đặt phía Meta và Google Cloud
 
-Toàn bộ trang này **do con người tự làm**. Token, ID tài khoản quảng cáo và Page ID chỉ được đưa vào **Google Secret Manager
+Toàn bộ trang này **do con người tự làm**. Token và ID tài khoản quảng cáo chỉ được đưa vào **Google Secret Manager
 qua giao diện Console**: không ghi vào repo, không gõ ở terminal, không dán vào chat với Claude.
+Page ID và Instagram ID không phải bí mật: điền thẳng vào `rules/kidsplaza/pages.json` (mục 3).
 
 ## 1. Meta: system user và token
 
@@ -33,7 +34,9 @@ Console → **Security → Secret Manager → Create secret**. Tạo từng secr
 |---|---|
 | `meta-access-token` | Token ở bước 1.3 |
 | `meta-ad-account-id` | ID tài khoản quảng cáo, chỉ chữ số (bỏ `act_`) |
-| `meta-page-id` | Page ID của KidsPlaza.vn |
+
+Page không đặt trong Secret Manager: điền `page_id` (và `instagram_id` nếu có) của từng Page vào
+[`rules/kidsplaza/pages.json`](../rules/kidsplaza/pages.json), commit rồi deploy. Mỗi Page phải được gán cho system user ở bước 1.
 
 Sau đó cấp quyền **Secret Manager Secret Accessor** trên **từng secret** (không cấp ở mức project) cho:
 - tài khoản Google của người phát triển, để chạy thử trên máy bằng `gcloud auth application-default login`;

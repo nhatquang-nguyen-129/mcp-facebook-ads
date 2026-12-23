@@ -9,13 +9,16 @@ import {
   GuardError,
 } from '../src/guard/index.js';
 
-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, scope: { tracks: null, fields: null, create: true } };
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const ctx = (target) => ({ config: CFG, target, now: NOW });
 const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
 const update = (params, target = adset(), force = false) =>
   assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params, force }, ctx(target));
 const create = (edge, params) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, ctx());
+const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
+const LINK_OK = { campaignName: CAT, objectStoryId: '999888_1' };
+const createAd = (params, adLink = LINK_OK) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params }, { ...ctx(), adLink });
 const rejects = (fn, code) =>
   assert.throws(fn, (e) => e instanceof GuardError && (!code || e.code === code), `mong đợi GuardError ${code ?? ''}`);
 
@@ -132,8 +135,8 @@ describe('Endpoint cấm', () => {
   });
   test('4 edge tạo mới hợp lệ được phép', () => {
     for (const edge of ['campaigns', 'adsets']) assert.doesNotThrow(() => create(edge, { name: 'x', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('ads', { name: '[AI] Ad', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] x', object_story_id: '1_2' }));
+    assert.doesNotThrow(() => createAd({ name: '[AI] Ad', status: 'PAUSED' }));
+    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_2' }));
   });
 });
 
@@ -174,17 +177,59 @@ describe('Field cấm', () => {
   });
   test('tạo mới không PAUSED bị chặn', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'ACTIVE' }), 'CREATE_NOT_PAUSED');
-    rejects(() => create('ads', { name: '[AI] Ad' }), 'CREATE_NOT_PAUSED');
+    rejects(() => createAd({ name: '[AI] Ad' }), 'CREATE_NOT_PAUSED');
   });
   test('tạo ad phải đúng tên [AI] Ad', () => {
-    rejects(() => create('ads', { name: 'Ad thường', status: 'PAUSED' }), 'AD_NAME');
-    rejects(() => create('ads', { name: '[AI] Bỉm tháng 12', status: 'PAUSED' }), 'AD_NAME');
-    rejects(() => create('ads', { status: 'PAUSED' }), 'AD_NAME');
-    assert.doesNotThrow(() => create('ads', { name: '[AI] Ad', status: 'PAUSED' }));
+    rejects(() => createAd({ name: 'Ad thường', status: 'PAUSED' }), 'AD_NAME');
+    rejects(() => createAd({ name: '[AI] Bỉm tháng 12', status: 'PAUSED' }), 'AD_NAME');
+    rejects(() => createAd({ status: 'PAUSED' }), 'AD_NAME');
+    assert.doesNotThrow(() => createAd({ name: '[AI] Ad', status: 'PAUSED' }));
   });
   test('tạo campaign / ad set / creative không bắt tiền tố', () => {
     assert.doesNotThrow(() => create('campaigns', { name: 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot', status: 'PAUSED' }));
     assert.doesNotThrow(() => create('adsets', { name: 'NAT|Catalog', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('adcreatives', { name: 'Bỉm tháng 12', object_story_id: '1_2' }));
+    assert.doesNotThrow(() => create('adcreatives', { name: 'Bỉm tháng 12', object_story_id: '777666_2' }));
+  });
+});
+
+describe('Creative: chỉ bài viết có sẵn của Page trong pages.json (ad.md A2, A8)', () => {
+  test('bài của Page có trong danh sách được phép', () => {
+    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_1' }));
+    assert.doesNotThrow(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '777666_1' }));
+  });
+  test('bài của Page lạ bị chặn', () => rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '123_1' }), 'PAGE_NOT_ALLOWED'));
+  test('thiếu hoặc sai dạng object_story_id bị chặn', () => {
+    rejects(() => create('adcreatives', { name: '[AI] Ad' }), 'CREATIVE_SOURCE');
+    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888' }), 'CREATIVE_SOURCE');
+    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: 999888 }), 'CREATIVE_SOURCE');
+  });
+  test('dựng nội dung mới bằng object_story_spec / asset_feed_spec bị chặn', () => {
+    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_1', object_story_spec: { page_id: '999888' } }), 'FORBIDDEN_FIELD');
+    rejects(() => create('adcreatives', { name: '[AI] Ad', object_story_id: '999888_1', asset_feed_spec: {} }), 'FORBIDDEN_FIELD');
+  });
+  test('chưa điền Page nào thì không tạo được creative', () => {
+    const c = { ...CFG, pageIds: [] };
+    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params: { name: '[AI] Ad', object_story_id: '999888_1' } }, { config: c }), 'PAGE_NOT_CONFIGURED');
+  });
+  test('pageIds sai kiểu => lỗi cấu hình', () => {
+    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/campaigns', params: { name: 'x', status: 'PAUSED' } }, { config: { ...CFG, pageIds: [999888] } }), 'CONFIG');
+  });
+});
+
+describe('Tạo ad: Page của bài phải được phép cho track của campaign (ad.md A8)', () => {
+  const AD = { name: '[AI] Ad', status: 'PAUSED' };
+  test('bài Page kidsplaza vào camp Category được phép', () => assert.doesNotThrow(() => createAd(AD)));
+  test('bài Page vệ tinh vào camp Category bị chặn, nêu Page được phép', () => {
+    assert.throws(() => createAd(AD, { campaignName: CAT, objectStoryId: '777666_1' }), (e) => e.code === 'PAGE_TRACK' && /kidsplaza/.test(e.message));
+  });
+  test('track không khai báo Page hoặc khai báo rỗng bị chặn', () => {
+    rejects(() => createAd(AD, { campaignName: CAT.replace('Category', 'Promotion'), objectStoryId: '999888_1' }), 'PAGE_TRACK');
+    rejects(() => createAd(AD, { campaignName: CAT.replace('Category', 'Local'), objectStoryId: '999888_1' }), 'PAGE_TRACK');
+  });
+  test('tên campaign sai quy ước bị chặn', () => rejects(() => createAd(AD, { campaignName: 'Tin nhắn - Q1', objectStoryId: '999888_1' }), 'PAGE_TRACK'));
+  test('thiếu thông tin nối hoặc nối lỗi bị chặn', () => {
+    rejects(() => createAd(AD, null), 'AD_LINK');
+    rejects(() => createAd(AD, { problem: 'ad phải dùng creative tạo trong cùng plan' }), 'AD_LINK');
+    rejects(() => createAd(AD, { campaignName: CAT, objectStoryId: undefined }), 'AD_LINK');
   });
 });

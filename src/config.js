@@ -1,5 +1,6 @@
 // Cấu hình của MCP server.
-// - Bí mật (token Meta, ID tài khoản quảng cáo, Page ID, khoá ký, OAuth client secret) CHỈ đọc từ Google Secret Manager.
+// - Bí mật (token Meta, ID tài khoản quảng cáo, khoá ký, OAuth client secret) CHỈ đọc từ Google Secret Manager.
+// - Danh sách Page (không bí mật) đọc từ rules/<business>/pages.json.
 // - Giá trị không bí mật (trần ngân sách, phiên bản API, URL công khai…) đọc từ biến môi trường do deploy đặt.
 // Không có file .env. Không bao giờ in/ghi giá trị bí mật: chúng được đăng ký với bộ che (redact).
 
@@ -7,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
+import { loadPages, configuredPages, pagesByTrackForGuard } from './pages.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
@@ -23,7 +25,6 @@ export const CURRENCY = 'VND';
 export const SECRET_NAMES = Object.freeze({
   META_ACCESS_TOKEN: 'meta-access-token',
   META_AD_ACCOUNT_ID: 'meta-ad-account-id',
-  META_PAGE_ID: 'meta-page-id',
   OAUTH_SIGNING_KEY: 'oauth-signing-key',
   GOOGLE_OAUTH_CLIENT_SECRET: 'google-oauth-client-secret',
 });
@@ -65,16 +66,16 @@ function intEnv(v, def, name) {
   return Number(s);
 }
 
-/** Ghép cấu hình từ bí mật + biến môi trường. Hàm thuần, dùng được trong test. */
-export function buildConfig(secrets, env = process.env) {
+/**
+ * Ghép cấu hình từ bí mật + biến môi trường + pages.json của business.
+ * `pages` truyền vào được (test); mặc định đọc rules/<business>/pages.json.
+ */
+export function buildConfig(secrets, env = process.env, { pages } = {}) {
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
   if (!token) throw new Error('Secret meta-access-token trống (con người tự thêm trên Secret Manager).');
 
   const accountRaw = (secrets.META_AD_ACCOUNT_ID || '').trim().replace(/^act_/, '');
   if (!/^\d+$/.test(accountRaw)) throw new Error('Secret meta-ad-account-id trống hoặc không hợp lệ (chỉ chữ số).');
-
-  const pageId = (secrets.META_PAGE_ID || '').trim();
-  if (pageId && !/^\d+$/.test(pageId)) throw new Error('Secret meta-page-id không hợp lệ (chỉ chữ số).');
 
   const signingKey = (secrets.OAUTH_SIGNING_KEY || '').trim();
   if (signingKey.length < 32) throw new Error('Secret oauth-signing-key phải dài ít nhất 32 ký tự.');
@@ -91,16 +92,18 @@ export function buildConfig(secrets, env = process.env) {
     .filter(Boolean);
   if (!allowedEmails.length) throw new Error('ALLOWED_EMAILS trống: không ai đăng nhập được.');
 
+  const business = env.BUSINESS || 'kidsplaza';
+
   return Object.freeze({
     token, // KHÔNG log
     accountId: accountRaw,
     actId: `act_${accountRaw}`,
-    pageId,
+    pages: pages ?? loadPages(PATHS.rules, business),
     apiVersion,
     maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
     namePrefix: env.META_NAME_PREFIX || '[AI]',
-    business: env.BUSINESS || 'kidsplaza',
+    business,
     publicUrl,
     allowedEmails,
     planTtlHours: intEnv(env.PLAN_TTL_HOURS, 4, 'PLAN_TTL_HOURS'),
@@ -119,6 +122,8 @@ export function guardConfig(cfg) {
     maxDailyBudget: cfg.maxDailyBudget,
     maxStepPct: cfg.maxStepPct,
     namePrefix: cfg.namePrefix,
+    pageIds: configuredPages(cfg.pages).map((p) => p.id),
+    pagesByTrack: pagesByTrackForGuard(cfg.pages),
     scope: cfg.scope ?? AGENT_SCOPE, // cấu hình thật không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
   };
 }

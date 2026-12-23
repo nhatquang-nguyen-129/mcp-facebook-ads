@@ -9,16 +9,30 @@ import { resolveRefs } from '../src/template.js';
 import { redact, registerSecret } from '../src/redact.js';
 import { evaluateCheck } from '../src/check.js';
 import { analyzeRows } from '../src/report.js';
+import { TEST_PAGES, CAT } from './helpers.js';
+import { parsePages } from '../src/pages.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', business: 'kidsplaza', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', pages: TEST_PAGES, apiVersion: 'v24.0', business: 'kidsplaza', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
 
 describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
+  // Template gốc đặt tên camp tự do (không ra track) nên guard chặn lệnh tạo ad; các test khác dùng bản đổi tên camp theo quy ước Category.
+  const tplCat = structuredClone(tpl);
+  tplCat.ops.find((o) => o.edge === 'campaigns').params.name = CAT;
+
+  test('template gốc: tên camp sai quy ước => guard chặn tạo ad (PAGE_TRACK)', () => {
+    assert.throws(() => buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tpl, vars), (e) => e.code === 'PAGE_TRACK');
+  });
+  test('bài của Page không được phép cho track => guard chặn', () => {
+    const t = structuredClone(tplCat);
+    t.ops.find((o) => o.edge === 'adcreatives').params.object_story_id = '777666_{{post_id}}';
+    assert.throws(() => buildCreatePlan(CFG, 't', t, vars), (e) => e.code === 'PAGE_TRACK' && /kidsplaza/.test(e.message));
+  });
 
   test('vars mẫu sinh plan hàng loạt, PAUSED, tiền tố chỉ ở ad và creative, qua guard', () => {
-    const plan = buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tpl, vars);
+    const plan = buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tplCat, vars);
     assert.equal(plan.ops.length, vars.length * 4);
     for (const op of plan.ops) {
       const edge = op.path.split('/').pop();
@@ -35,12 +49,12 @@ describe('Template tin-nhan-chi-nhanh', () => {
     assert.match(adset2.summary.note, /250\.000 ₫/);
   });
   test('ngân sách chi nhánh vượt trần => guard chặn khi lập plan', () => {
-    assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ ...vars[0], budget: 2_500_000 }]), /vượt trần/);
+    assert.throws(() => buildCreatePlan(CFG, 't', tplCat, [{ ...vars[0], budget: 2_500_000 }]), /vượt trần/);
   });
   test('thiếu biến / biến lạ / thiếu PAGE_ID => lỗi', () => {
     assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ chi_nhanh: 'X' }]), /thiếu biến/);
     assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ ...vars[0], la: 1 }]), /biến lạ/);
-    assert.throws(() => buildCreatePlan({ ...CFG, pageId: '' }, 't', tpl, [vars[0]]), /PAGE_ID/);
+    assert.throws(() => buildCreatePlan({ ...CFG, pages: parsePages({ pages: {} }) }, 't', tpl, [vars[0]]), /PAGE_ID/);
   });
   test('resolveRefs thay ID thật, ref chưa tạo thì lỗi', () => {
     assert.deepEqual(resolveRefs({ creative: { creative_id: '$ref:b1.creative' } }, { 'b1.creative': '42' }), { creative: { creative_id: '42' } });

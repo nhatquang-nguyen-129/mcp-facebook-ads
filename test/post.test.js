@@ -1,0 +1,99 @@
+// Kiểm tra bài viết có được chạy cho camp / track không (core/readers.js checkPost, read_post) — KHÔNG gọi Meta API.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkPost, readPost } from '../src/core/readers.js';
+import { checkPageForTrack } from '../src/pages.js';
+import { testConfig, TEST_PAGES, CAT, LOCAL } from './helpers.js';
+
+const cfg = testConfig();
+const POSTS = {
+  '999888_1': { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, message: 'Sữa giảm giá' },
+  '777666_2': { id: '777666_2', from: { id: '777666', name: 'Vệ tinh A' }, is_published: true },
+  '999888_3': { id: '999888_3', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: false },
+  // link ghi Page kidsplaza nhưng bài thật thuộc Page lạ: Page lấy theo from.id do Meta trả
+  '999888_4': { id: '999888_4', from: { id: '555444', name: 'Page lạ' }, is_published: true },
+};
+const CAMPS = {
+  777: { id: '777', type: 'campaign', name: CAT, account_id: cfg.accountId },
+  779: { id: '779', type: 'campaign', name: LOCAL, account_id: cfg.accountId },
+  780: { id: '780', type: 'campaign', name: CAT, account_id: '999999' },
+  555: { id: '555', type: 'adset', name: 'x', account_id: cfg.accountId },
+};
+const client = {
+  async get(path) {
+    const p = POSTS[path.slice(1)];
+    if (!p) throw new Error('không có bài');
+    return p;
+  },
+  async fetchTarget(id) {
+    return CAMPS[id];
+  },
+};
+
+describe('checkPageForTrack', () => {
+  test('các trường hợp', () => {
+    assert.equal(checkPageForTrack(TEST_PAGES, '999888', 'Category').ok, true);
+    assert.match(checkPageForTrack(TEST_PAGES, '777666', 'Category').reason, /chỉ được dùng Page: kidsplaza/);
+    assert.match(checkPageForTrack(TEST_PAGES, '999888', 'Local').reason, /chưa được khai báo/);
+    assert.match(checkPageForTrack(TEST_PAGES, '999888', null).reason, /sai quy ước/);
+    assert.match(checkPageForTrack(TEST_PAGES, '1', 'Category').reason, /không có trong pages.json/);
+  });
+});
+
+describe('checkPost: gửi bài + camp => kết luận được chạy hay không', () => {
+  test('bài Page kidsplaza + camp Category => được', async () => {
+    const r = await checkPost(client, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/1', { campaignId: '777' });
+    assert.equal(r.ok, true);
+    assert.equal(r.page.alias, 'kidsplaza');
+    assert.equal(r.track, 'Category');
+  });
+  test('bài Page vệ tinh + camp Category => không được', async () => {
+    const r = await checkPost(client, cfg, '777666_2', { campaignId: '777' });
+    assert.equal(r.ok, false);
+    assert.match(r.reasons.join(), /vetinh_a.*kidsplaza/);
+  });
+  test('camp track Local => không được', async () => {
+    const r = await checkPost(client, cfg, '999888_1', { campaignId: '779' });
+    assert.equal(r.ok, false);
+    assert.match(r.reasons.join(), /Local/);
+  });
+  test('chỉ đưa track (chưa có camp)', async () => {
+    assert.equal((await checkPost(client, cfg, '999888_1', { track: 'Category' })).ok, true);
+    assert.equal((await checkPost(client, cfg, '777666_2', { track: 'Category' })).ok, false);
+  });
+  test('bài bị ẩn => không được', async () => {
+    const r = await checkPost(client, cfg, '999888_3', { campaignId: '777' });
+    assert.equal(r.ok, false);
+    assert.match(r.reasons.join(), /A9/);
+  });
+  test('Page lấy từ bài thật trên Meta, không từ link', async () => {
+    const r = await checkPost(client, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/4', { campaignId: '777' });
+    assert.equal(r.ok, false);
+    assert.equal(r.page, null);
+    assert.match(r.reasons.join(), /555444/);
+  });
+  test('ID không phải campaign hoặc camp tài khoản khác => lỗi', async () => {
+    await assert.rejects(checkPost(client, cfg, '999888_1', { campaignId: '555' }), /không phải campaign/);
+    await assert.rejects(checkPost(client, cfg, '999888_1', { campaignId: '780' }), /tài khoản quảng cáo khác/);
+  });
+  test('không đưa camp / track => chỉ đọc bài, ok = null', async () => {
+    const r = await checkPost(client, cfg, '777666_2');
+    assert.equal(r.ok, null);
+    assert.deepEqual(r.tracks, []);
+  });
+});
+
+describe('read_post', () => {
+  test('hiện kết luận và cách cho phép', async () => {
+    const ok = await readPost(client, cfg, '999888_1', { campaignId: '777' });
+    assert.match(ok, /✓ ĐƯỢC CHẠY/);
+    assert.match(ok, /@cuahangmevabekidsplaza/);
+    const no = await readPost(client, cfg, '777666_2', { campaignId: '777' });
+    assert.match(no, /✗ KHÔNG ĐƯỢC CHẠY.*Không lập plan/);
+    assert.match(no, /thêm "vetinh_a" vào pages_by_track.Category/);
+    assert.match(no, /hiển thị bằng chính Page/);
+  });
+  test('không đưa camp thì không có dòng kết luận', async () => {
+    assert.doesNotMatch(await readPost(client, cfg, '999888_1'), /ĐƯỢC CHẠY/);
+  });
+});

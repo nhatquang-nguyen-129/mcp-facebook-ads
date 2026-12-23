@@ -62,7 +62,6 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 |---|---|---|
 | `meta-access-token` | Token system user (như `META_ACCESS_TOKEN` của v1) | Chỉ `meta-ads-runtime` |
 | `meta-ad-account-id` | ID tài khoản quảng cáo (như `META_AD_ACCOUNT_ID` của v1) | Chỉ `meta-ads-runtime` |
-| `meta-page-id` | Page ID của KidsPlaza (như `META_PAGE_ID` của v1) | Chỉ `meta-ads-runtime` |
 | `meta-app-secret` | App secret, nếu bật `appsecret_proof` | Chỉ `meta-ads-runtime` |
 | `google-oauth-client-secret` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | Chỉ `meta-ads-runtime` |
 | `oauth-signing-key` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | Chỉ `meta-ads-runtime` |
@@ -71,7 +70,8 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 - Cloud Run gắn secret theo **số version cố định**, không dùng `latest`. Xoay token: thêm version mới, đổi số version, deploy lại,
   rồi disable version cũ.
 - **Token và ID tài khoản quảng cáo chỉ đi qua Secret Manager** (quyết định của người dùng 2026-12-22): không ghi vào repo, không gõ
-  vào terminal hay tham số lệnh, không đặt làm biến môi trường dạng chữ thường của Cloud Run. Page ID cũng theo cách này.
+  vào terminal hay tham số lệnh, không đặt làm biến môi trường dạng chữ thường của Cloud Run.
+- Page ID và Instagram ID không bí mật (quyết định 2026-12-23): nằm trong `rules/<business>/pages.json` cùng track được dùng mỗi Page.
 - `META_API_VERSION` và các trần (`META_MAX_DAILY_BUDGET`, `META_MAX_BUDGET_STEP_PCT`) không bí mật: là biến môi trường của Cloud Run,
   đổi phải deploy lại, giống v1 chỉ đọc từ `.env`.
 - **Chạy thử server trên máy khi phát triển** cũng đọc bí mật từ Secret Manager, đăng nhập bằng `gcloud auth application-default login`
@@ -232,7 +232,7 @@ Lệnh `panic` (tắt mọi ad `[AI]`) chuyển thành nút trên `/halt`, chỉ
 | `src/meta.js`, `redact.js`, `format.js`, `template.js` | Giữ |
 | `src/plan.js`, `apply.js` | Tách lõi khỏi phần in ra terminal, làm việc qua interface lưu trữ |
 | `src/guard/integrity.js`, `halt.js`, `log.js` | Viết lại trên Firestore (bỏ bản file) |
-| `src/config.js` | Token, ID tài khoản, Page ID đọc từ Secret Manager; trần và phiên bản API từ biến môi trường |
+| `src/config.js` | Token, ID tài khoản đọc từ Secret Manager; Page đọc từ `pages.json`; trần và phiên bản API từ biến môi trường |
 | Bỏ | `cli.js`, `src/panic.js` (thành nút trên `/halt`), `dotenv`, `.env.example`, `.claude/skills`, `.claude/agents`, hook `.halt` |
 | Mới | `src/mcp/` (server MCP), `src/web/` (trang duyệt, halt), `src/auth/` (OAuth) |
 
