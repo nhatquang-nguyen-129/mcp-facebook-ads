@@ -11,3 +11,4 @@ vars
 .env.*
 *.md
 !rules/**/*.md
+!rules-test/**/*.md

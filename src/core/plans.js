@@ -42,7 +42,7 @@ function canonical(v) {
 export function planHash(record) {
   const body = {
     schema_version: record.schema_version,
-    business: record.business,
+    context: record.context,
     policy_version: record.policy_version,
     account_id: record.account_id,
     action: record.action,
@@ -71,7 +71,7 @@ export function validatePlanStructure(plan, cfg) {
 function newPlan(cfg, action, description) {
   return {
     schema_version: SCHEMA_VERSION,
-    business: cfg.business,
+    context: cfg.label,
     policy_version: cfg.policyVersion,
     account_id: cfg.accountId,
     api_version: cfg.apiVersion,

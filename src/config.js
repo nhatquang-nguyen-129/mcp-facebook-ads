@@ -1,14 +1,19 @@
 // Cấu hình của MCP server.
-// - Bí mật (token Meta, ID tài khoản quảng cáo, khoá ký, OAuth client secret) CHỈ đọc từ Google Secret Manager.
-// - Danh sách Page (không bí mật) đọc từ rules/<business>/pages.json.
-// - Giá trị không bí mật (trần ngân sách, phiên bản API, URL công khai…) đọc từ biến môi trường do deploy đặt.
+// - Ngữ cảnh triển khai (COMPANY, PROJECT, DEPARTMENT, ACCOUNT) đọc từ biến môi trường, giống các repo ETL (src/deployment.js).
+// - Bí mật (token Meta, ID tài khoản quảng cáo, ID sheet ngân sách, khoá ký, OAuth client secret) CHỈ đọc từ Google Secret Manager,
+//   tên secret ghép từ ngữ cảnh.
+// - Rule riêng của business (Page, giá trị mặc định của ad, môi trường prod / test) đọc từ rules/{COMPANY}/{DEPARTMENT}/.
+// - Giá trị không bí mật khác (trần ngân sách, phiên bản API, URL công khai…) đọc từ biến môi trường do deploy đặt.
 // Không có file .env. Không bao giờ in/ghi giá trị bí mật: chúng được đăng ký với bộ che (redact).
 
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
-import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, loadAdDefaults } from './pages.js';
+import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, loadAdDefaults, loadAccount } from './pages.js';
+import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
@@ -21,42 +26,82 @@ export const DEFAULT_API_VERSION = 'v24.0';
 export const TIMEZONE = 'Asia/Saigon';
 export const CURRENCY = 'VND';
 
-/** Tên secret trong Secret Manager (đổi được qua biến môi trường SECRET_<KEY>, ví dụ SECRET_META_ACCESS_TOKEN). */
-export const SECRET_NAMES = Object.freeze({
-  META_ACCESS_TOKEN: 'meta-access-token',
-  META_AD_ACCOUNT_ID: 'meta-ad-account-id',
-  OAUTH_SIGNING_KEY: 'oauth-signing-key',
-  GOOGLE_OAUTH_CLIENT_SECRET: 'google-oauth-client-secret',
-});
-
 /**
- * Đọc bí mật từ Secret Manager. `version` mặc định lấy từ SECRET_VERSION_<KEY> (nên ghim số cố định khi deploy).
- * fetchSecret(name, version) có thể được thay trong test.
+ * Đọc bí mật từ Secret Manager theo tên ghép từ ngữ cảnh (deployment.js SECRETS). Luôn lấy version latest, giống các repo ETL.
+ * Secret không bắt buộc (BUDGET_SHEET_ID) mà chưa có thì trả '' và tính năng tương ứng tắt.
+ * fetchSecret(name) có thể được thay trong test.
  */
 export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
-  const project = env.GCP_PROJECT || env.GOOGLE_CLOUD_PROJECT;
+  const dep = readDeployment(env);
   if (!fetchSecret) {
-    if (!project) throw new Error('Thiếu GCP_PROJECT: không biết đọc Secret Manager của project nào.');
     const { SecretManagerServiceClient } = await import('@google-cloud/secret-manager');
     const client = new SecretManagerServiceClient();
-    fetchSecret = async (name, version) => {
-      const [res] = await client.accessSecretVersion({ name: `projects/${project}/secrets/${name}/versions/${version}` });
+    fetchSecret = async (name) => {
+      const [res] = await client.accessSecretVersion({ name: `projects/${dep.project}/secrets/${name}/versions/latest` });
       return res.payload?.data ? Buffer.from(res.payload.data).toString('utf8').trim() : '';
     };
   }
   const out = {};
-  for (const [key, defName] of Object.entries(SECRET_NAMES)) {
-    const name = env[`SECRET_${key}`] || defName;
-    const version = env[`SECRET_VERSION_${key}`] || 'latest';
+  for (const [key, { required }] of Object.entries(SECRETS)) {
+    const name = secretName(dep, key);
     try {
-      out[key] = (await fetchSecret(name, version)) || '';
+      out[key] = (await fetchSecret(name)) || '';
     } catch (e) {
+      const notFound = e.code === 5 || e.code === 'NOT_FOUND';
+      if (!required && notFound) {
+        out[key] = '';
+        continue;
+      }
       // Không lặp lại nội dung lỗi có thể chứa dữ liệu; chỉ nêu secret nào thiếu.
-      throw new Error(`Không đọc được secret "${name}" (version ${version}) trong Secret Manager: ${e.code ?? e.message}`);
+      throw new Error(`Không đọc được secret "${name}" trong Secret Manager: ${e.code ?? e.message}`);
     }
     if (out[key].length >= 8) registerSecret(out[key]);
   }
   return out;
+}
+
+/**
+ * Kiểm tra ngữ cảnh trước khi đọc secret: đủ bốn biến, tên service Cloud Run khớp bộ biến. Trả ngữ cảnh.
+ * Tách tài khoản (main / test) bằng chính bộ biến: secret, Firestore database và thư mục rule đều mang tên ACCOUNT,
+ * nên service của tài khoản này không đọc nhầm tài nguyên của tài khoản khác.
+ */
+export function checkEnvironment(env = process.env) {
+  const dep = readDeployment(env);
+  checkServiceName(dep, env);
+  return dep;
+}
+
+/**
+ * Thư mục gốc của rule (biến RULES_ROOT): `rules` cho tài khoản thật (mặc định), `rules-test` cho tài khoản thử.
+ * Hai thư mục là hai bản riêng (kể cả file .md, policy.json): sửa rule để thử không đụng rule thật, và xoá được cả rules-test khi xong.
+ */
+export function rulesRootFor(env = process.env) {
+  const root = env.RULES_ROOT || 'rules';
+  if (!/^rules(-[a-z0-9]+)?$/.test(root)) throw new Error(`RULES_ROOT="${root}" không hợp lệ (rules hoặc rules-<tên>, ví dụ rules-test). Từ chối khởi động.`);
+  return root;
+}
+
+/** rules/ chỉ chứa tài khoản prod; rules-<tên>/ chỉ chứa tài khoản test. Lệch nhau => từ chối khởi động. */
+export function checkRulesRoot(rulesRoot, environment) {
+  const isTestRoot = rulesRoot !== 'rules';
+  if (isTestRoot !== (environment === 'test')) {
+    throw new Error(`Tài khoản môi trường ${environment} không được nằm trong ${rulesRoot}/ (prod ở rules/, test ở rules-test/). Từ chối khởi động.`);
+  }
+}
+
+/** Phiên bản bộ rule = version trong package.json + băm nội dung thư mục rule. Plan lập theo bộ rule khác thì không chạy. */
+export function policyVersion(rulesDir) {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const h = createHash('sha256');
+  const walk = (d) => {
+    for (const name of readdirSync(d).sort()) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else h.update(relative(rulesDir, p)).update('\0').update(readFileSync(p)).update('\0');
+    }
+  };
+  walk(rulesDir);
+  return `${pkg.version}+${h.digest('hex').slice(0, 12)}`;
 }
 
 function intEnv(v, def, name) {
@@ -67,18 +112,23 @@ function intEnv(v, def, name) {
 }
 
 /**
- * Ghép cấu hình từ bí mật + biến môi trường + pages.json của business.
- * `pages`, `adDefaults` truyền vào được (test); mặc định đọc rules/<business>/pages.json và ad-defaults.json.
+ * Ghép cấu hình từ bí mật + biến môi trường + rule của tài khoản.
+ * `pages`, `adDefaults`, `account` truyền vào được (test); mặc định đọc trong rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}.
  */
-export function buildConfig(secrets, env = process.env, { pages, adDefaults } = {}) {
+export function buildConfig(secrets, env = process.env, { pages, adDefaults, account } = {}) {
+  const deployment = checkEnvironment(env);
+  const rulesRoot = rulesRootFor(env);
+  const rules = rulePaths(join(ROOT, rulesRoot), deployment);
+  const acct = account ?? loadAccount(rules.accountDir);
+  checkRulesRoot(rulesRoot, acct.environment);
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
-  if (!token) throw new Error('Secret meta-access-token trống (con người tự thêm trên Secret Manager).');
+  if (!token) throw new Error('Secret token Meta trống (con người tự thêm trên Secret Manager).');
 
   const accountRaw = (secrets.META_AD_ACCOUNT_ID || '').trim().replace(/^act_/, '');
-  if (!/^\d+$/.test(accountRaw)) throw new Error('Secret meta-ad-account-id trống hoặc không hợp lệ (chỉ chữ số).');
+  if (!/^\d+$/.test(accountRaw)) throw new Error('Secret ID tài khoản quảng cáo trống hoặc không hợp lệ (chỉ chữ số).');
 
   const signingKey = (secrets.OAUTH_SIGNING_KEY || '').trim();
-  if (signingKey.length < 32) throw new Error('Secret oauth-signing-key phải dài ít nhất 32 ký tự.');
+  if (signingKey.length < 32) throw new Error('Secret khoá ký phiên phải dài ít nhất 32 ký tự.');
 
   const apiVersion = env.META_API_VERSION || DEFAULT_API_VERSION;
   if (!/^v\d+\.\d+$/.test(apiVersion)) throw new Error('META_API_VERSION phải có dạng v24.0');
@@ -92,24 +142,29 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults } = 
     .filter(Boolean);
   if (!allowedEmails.length) throw new Error('ALLOWED_EMAILS trống: không ai đăng nhập được.');
 
-  const business = env.BUSINESS || 'kidsplaza';
 
   return Object.freeze({
     token, // KHÔNG log
     accountId: accountRaw,
     actId: `act_${accountRaw}`,
-    pages: pages ?? loadPages(PATHS.rules, business),
-    adDefaults: adDefaults ?? loadAdDefaults(PATHS.rules, business),
+    deployment,
+    label: deploymentLabel(deployment),
+    environment: acct.environment, // prod | test, theo account.json
+    accountLabel: acct.label,
+    allowActivate: acct.allowActivate,
+    rules,
+    pages: pages ?? loadPages(rules.accountDir),
+    adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),
+    budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
     apiVersion,
     maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
     namePrefix: env.META_NAME_PREFIX || '[AI]',
-    business,
     publicUrl,
     allowedEmails,
     planTtlHours: intEnv(env.PLAN_TTL_HOURS, 4, 'PLAN_TTL_HOURS'),
     maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
-    policyVersion: env.GIT_SHA || 'dev',
+    policyVersion: policyVersion(rules.dir),
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
     googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
     signingKey, // KHÔNG log
@@ -128,6 +183,7 @@ export function guardConfig(cfg) {
     pageInstagram: pageInstagramForGuard(cfg.pages),
     urlTags: cfg.adDefaults?.urlTags,
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
+    allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
     scope: cfg.scope ?? AGENT_SCOPE, // cấu hình thật không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
   };
 }

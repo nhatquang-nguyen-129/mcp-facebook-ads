@@ -1,4 +1,4 @@
-// Danh sách Page được dùng để chạy quảng cáo: đọc từ rules/<business>/pages.json (không bí mật, người dùng tự điền).
+// Danh sách Page được dùng để chạy quảng cáo: đọc từ rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}/pages.json (không bí mật, người dùng tự điền).
 // Page ID và Instagram ID là thông tin công khai trên Facebook nên nằm trong repo (quyết định của người dùng 2026-12-23).
 // Muốn đổi Page nào được dùng cho track nào: sửa pages.json, không sửa code.
 
@@ -64,11 +64,30 @@ export function parsePages(json) {
   return Object.freeze({ list: Object.freeze(list), byTrack: Object.freeze(byTrack), defaultAlias });
 }
 
-export function loadPages(rulesDir, business) {
-  if (!/^[a-z0-9-]+$/.test(business || '')) throw new Error('Tên business không hợp lệ.');
-  const file = join(rulesDir, business, 'pages.json');
-  if (!existsSync(file)) throw new Error(`Không có file rules/${business}/pages.json.`);
-  return parsePages(JSON.parse(readFileSync(file, 'utf8')));
+/** Đọc một file JSON trong thư mục rule của tài khoản (rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}). */
+function readAccountRule(accountDir, name) {
+  const file = join(accountDir, name);
+  if (!existsSync(file)) throw new Error(`Không có file rule ${file}.`);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+export const ENVIRONMENTS = Object.freeze(['prod', 'test']);
+
+/** account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không. Thiếu allow_activate => false. Hàm thuần. */
+export function parseAccount(json) {
+  if (!ENVIRONMENTS.includes(json?.environment)) throw new Error(`account.json: environment phải là ${ENVIRONMENTS.join(' hoặc ')}.`);
+  if (typeof json.label !== 'string' || !json.label.trim()) throw new Error('account.json: label phải là chuỗi không rỗng.');
+  const allow = json.allow_activate ?? false;
+  if (typeof allow !== 'boolean') throw new Error('account.json: allow_activate phải là true hoặc false.');
+  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow });
+}
+
+export function loadAccount(accountDir) {
+  return parseAccount(readAccountRule(accountDir, 'account.json'));
+}
+
+export function loadPages(accountDir) {
+  return parsePages(readAccountRule(accountDir, 'pages.json'));
 }
 
 /** Page đã điền ID (dùng được). */
@@ -126,7 +145,7 @@ export function pageInstagramForGuard(pages) {
 }
 
 /**
- * Giá trị cố định của creative: đọc rules/<business>/ad-defaults.json. Hàm thuần parseAdDefaults dùng được trong test.
+ * Giá trị cố định của creative: đọc ad-defaults.json trong thư mục rule của tài khoản. Hàm thuần parseAdDefaults dùng được trong test.
  */
 export function parseAdDefaults(json) {
   const urlTags = json?.creative?.url_tags;
@@ -149,11 +168,8 @@ export function parseAdDefaults(json) {
   return Object.freeze({ urlTags, trackingSpecs: ts === null ? null : structuredClone(ts) });
 }
 
-export function loadAdDefaults(rulesDir, business) {
-  if (!/^[a-z0-9-]+$/.test(business || '')) throw new Error('Tên business không hợp lệ.');
-  const file = join(rulesDir, business, 'ad-defaults.json');
-  if (!existsSync(file)) throw new Error(`Không có file rules/${business}/ad-defaults.json.`);
-  return parseAdDefaults(JSON.parse(readFileSync(file, 'utf8')));
+export function loadAdDefaults(accountDir) {
+  return parseAdDefaults(readAccountRule(accountDir, 'ad-defaults.json'));
 }
 
 /** Bảng track → [{ id, alias }] cho guard (chỉ Page đã điền ID). */

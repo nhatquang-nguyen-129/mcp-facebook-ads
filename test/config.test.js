@@ -1,18 +1,20 @@
 // Cấu hình: bí mật chỉ từ Secret Manager (giả lập), kiểm tra giá trị, che token.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSecrets, buildConfig, SECRET_NAMES } from '../src/config.js';
+import { loadSecrets, buildConfig } from '../src/config.js';
+import { SECRETS as SECRET_DEFS } from '../src/deployment.js';
 import { redact } from '../src/redact.js';
 import { parsePostRef } from '../src/core/readers.js';
 import { parsePages } from '../src/pages.js';
 import { TEST_PAGES } from './helpers.js';
 
-const ENV = { GCP_PROJECT: 'p', PUBLIC_URL: 'https://x.run.app/', ALLOWED_EMAILS: 'Owner@Example.com, b@example.com' };
+const ENV = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main', PUBLIC_URL: 'https://x.run.app/', ALLOWED_EMAILS: 'Owner@Example.com, b@example.com' };
 const SECRETS = {
-  'meta-access-token': 'EAAGIATOKEN1234567890ABCDEFGHIJ',
-  'meta-ad-account-id': 'act_111222333',
-  'oauth-signing-key': 's'.repeat(40),
-  'google-oauth-client-secret': 'gsecret-123456',
+  kids_secret_marketing_facebook_token_access_main: 'EAAGIATOKEN1234567890ABCDEFGHIJ',
+  kids_secret_marketing_facebook_account_id_main: 'act_111222333',
+  kids_secret_marketing_mcp_key_signing_main: 's'.repeat(40),
+  kids_secret_marketing_google_oauth_client_main: 'gsecret-123456',
+  kids_secret_marketing_budget_account_id_main: '1AbCdEfGhIjKlMnOpQrStUvWxYz',
 };
 const fetchSecret = async (name) => {
   if (!(name in SECRETS)) throw Object.assign(new Error('not found'), { code: 5 });
@@ -20,21 +22,33 @@ const fetchSecret = async (name) => {
 };
 
 describe('Secret Manager', () => {
-  test('đọc đủ secret theo tên mặc định, ghim version qua biến môi trường', async () => {
+  test('tên secret ghép từ COMPANY / DEPARTMENT / ACCOUNT theo quy ước ETL', async () => {
     const asked = [];
-    const s = await loadSecrets({ env: { ...ENV, SECRET_VERSION_META_ACCESS_TOKEN: '3' }, fetchSecret: async (n, v) => (asked.push(`${n}@${v}`), fetchSecret(n)) });
-    assert.ok(asked.includes('meta-access-token@3'));
-    assert.ok(asked.includes('meta-ad-account-id@latest'));
-    assert.ok(!asked.some((a) => a.startsWith('meta-page-id')), 'Page ID không còn đọc từ Secret Manager');
-    assert.equal(Object.keys(s).length, Object.keys(SECRET_NAMES).length);
+    const s = await loadSecrets({ env: ENV, fetchSecret: async (n) => (asked.push(n), fetchSecret(n)) });
+    assert.deepEqual(asked.sort(), Object.keys(SECRETS).sort());
+    assert.ok(asked.includes('kids_secret_marketing_budget_account_id_main'), 'ID sheet ngân sách theo tên người dùng đã đặt');
+    assert.equal(Object.keys(s).length, Object.keys(SECRET_DEFS).length);
+  });
+  test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng main', async () => {
+    const asked = [];
+    await loadSecrets({ env: { ...ENV, ACCOUNT: 'test' }, fetchSecret: async (n) => (asked.push(n), 'x'.repeat(40)) });
+    assert.ok(asked.every((n) => n.endsWith('_test') && n.startsWith('kids_secret_marketing_')), asked.join(','));
   });
   test('token đọc về được tự che trong mọi output', async () => {
     await loadSecrets({ env: ENV, fetchSecret });
-    assert.ok(!redact(`x ${SECRETS['meta-access-token']} y`).includes(SECRETS['meta-access-token']));
-    assert.ok(!redact(`x ${SECRETS['oauth-signing-key']}`).includes(SECRETS['oauth-signing-key']));
+    const tok = SECRETS.kids_secret_marketing_facebook_token_access_main;
+    assert.ok(!redact(`x ${tok} y`).includes(tok));
+    assert.ok(!redact(`x ${SECRETS.kids_secret_marketing_mcp_key_signing_main}`).includes(SECRETS.kids_secret_marketing_mcp_key_signing_main));
   });
-  test('thiếu secret => lỗi nêu tên secret, không lộ giá trị', async () => {
-    await assert.rejects(loadSecrets({ env: { ...ENV, SECRET_META_AD_ACCOUNT_ID: 'khong-co' }, fetchSecret }), /khong-co/);
+  test('thiếu secret bắt buộc => lỗi nêu tên secret; thiếu sheet ngân sách => tắt tính năng, không lỗi', async () => {
+    const without = (k) => async (n) => (n === k ? fetchSecret('khong-co') : fetchSecret(n));
+    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: without('kids_secret_marketing_facebook_account_id_main') }), /kids_secret_marketing_facebook_account_id_main/);
+    const s = await loadSecrets({ env: ENV, fetchSecret: without('kids_secret_marketing_budget_account_id_main') });
+    assert.equal(s.BUDGET_SHEET_ID, '');
+  });
+  test('lỗi khác "không có" ở secret không bắt buộc (ví dụ thiếu quyền) => vẫn báo lỗi', async () => {
+    const denied = async (n) => (n.includes('budget') ? Promise.reject(Object.assign(new Error('denied'), { code: 7 })) : fetchSecret(n));
+    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: denied }), /budget_account_id/);
   });
 });
 
@@ -47,11 +61,13 @@ describe('buildConfig', () => {
     assert.deepEqual(c.allowedEmails, ['owner@example.com', 'b@example.com']);
     assert.equal(c.maxDailyBudget, 2_000_000);
     assert.equal(c.planTtlHours, 4);
+    assert.equal(c.label, 'kids · marketing · main');
+    assert.match(c.policyVersion, /^\d+\.\d+\.\d+\+[0-9a-f]{12}$/);
   });
   test('giá trị sai => từ chối khởi động', () => {
-    assert.throws(() => buildConfig({ ...secrets, META_ACCESS_TOKEN: '' }, ENV), /meta-access-token/);
-    assert.throws(() => buildConfig({ ...secrets, META_AD_ACCOUNT_ID: 'abc' }, ENV), /meta-ad-account-id/);
-    assert.throws(() => buildConfig({ ...secrets, OAUTH_SIGNING_KEY: 'ngan' }, ENV), /oauth-signing-key/);
+    assert.throws(() => buildConfig({ ...secrets, META_ACCESS_TOKEN: '' }, ENV), /token Meta/);
+    assert.throws(() => buildConfig({ ...secrets, META_AD_ACCOUNT_ID: 'abc' }, ENV), /ID tài khoản quảng cáo/);
+    assert.throws(() => buildConfig({ ...secrets, OAUTH_SIGNING_KEY: 'ngan' }, ENV), /khoá ký/);
     assert.throws(() => buildConfig(secrets, { ...ENV, ALLOWED_EMAILS: '' }), /ALLOWED_EMAILS/);
     assert.throws(() => buildConfig(secrets, { ...ENV, META_MAX_DAILY_BUDGET: '2,5' }), /META_MAX_DAILY_BUDGET/);
   });

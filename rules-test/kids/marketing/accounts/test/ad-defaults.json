@@ -1,0 +1,9 @@
+{
+  "_note": "MÔI TRƯỜNG TEST (BM dự phòng, ACCOUNT=test). url_tags giống prod để thử đúng luật; tracking_specs = null: không gửi, không thử phần tracking ở test (quyết định 2026-12-23).",
+  "creative": {
+    "url_tags": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}"
+  },
+  "ad": {
+    "tracking_specs": null
+  }
+}

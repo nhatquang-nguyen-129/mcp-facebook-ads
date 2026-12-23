@@ -1,6 +1,7 @@
 // Dụng cụ test dùng chung: cấu hình giả, client Meta giả (không gọi mạng), Google giả.
 import { assertWriteAllowed } from '../src/guard/index.js';
-import { guardConfig } from '../src/config.js';
+import { guardConfig, PATHS } from '../src/config.js';
+import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { parsePages, parseAdDefaults } from '../src/pages.js';
 
 /** Hai Page giả: kidsplaza (Page chính, Instagram gắn sẵn) và vetinh_a (Page vệ tinh, chưa có Instagram). */
@@ -23,8 +24,16 @@ export const TEST_AD_DEFAULTS = parseAdDefaults({ ad: { tracking_specs: TEST_TRA
 export const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
 export const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot';
 
+/** Ngữ cảnh giả: KidsPlaza (kids · marketing · main), đọc rule thật trong rules/kids/marketing. */
+export const TEST_DEPLOYMENT = Object.freeze({ company: 'kids', project: 'mcp-test-project', department: 'marketing', account: 'main' });
+
 export function testConfig(over = {}) {
   return {
+    deployment: TEST_DEPLOYMENT,
+    label: deploymentLabel(TEST_DEPLOYMENT),
+    environment: 'prod',
+    accountLabel: 'KidsPlaza',
+    rules: rulePaths(PATHS.rules, TEST_DEPLOYMENT),
     token: 'TOKEN_GIA_123456789',
     accountId: '111222333',
     actId: 'act_111222333',
@@ -33,8 +42,8 @@ export function testConfig(over = {}) {
     apiVersion: 'v24.0',
     maxDailyBudget: 2_000_000,
     maxStepPct: 20,
+    allowActivate: true,
     namePrefix: '[AI]',
-    business: 'kidsplaza',
     publicUrl: 'http://localhost:8080',
     allowedEmails: ['owner@example.com'],
     planTtlHours: 4,

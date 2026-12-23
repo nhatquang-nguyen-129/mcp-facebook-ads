@@ -1,5 +1,5 @@
 // Phạm vi đối tượng agent được phép ghi. Mở dần theo từng giai đoạn; chỉ con người sửa file này.
-// Quy tắc: rules/kidsplaza/campaign.md C11. Không khớp rõ ràng => từ chối.
+// Quy tắc: rules/{COMPANY}/{DEPARTMENT}/campaign.md C11 (KidsPlaza: rules/kids/marketing). Không khớp rõ ràng => từ chối.
 
 import { GuardError } from './errors.js';
 

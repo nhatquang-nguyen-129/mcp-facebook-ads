@@ -1,0 +1,90 @@
+# Quy tắc cấp Campaign
+
+> Cấu trúc, ngân sách và phạm vi của agent đã chốt; phần Khuyến nghị còn chờ. Dòng nào kiểm tra được bằng máy thì đồng bộ sang `policy.json` → `campaign`.
+> Đặt tên: xem [naming-convention.md](naming-convention.md) mục 1 (đã chốt).
+
+## Bắt buộc
+
+| # | Quy tắc | Máy kiểm tra? |
+|---|---|---|
+| C1 | Tạo mới luôn `PAUSED` | ✅ guard |
+| C2 | Objective của campaign khớp thành phần `objective` trong tên (naming bảng 1.2: Reach→Awareness, Engage→Engagement…) | ⏳ policy.json |
+| C3 | `special_ad_categories`: `[]` (chỉnh nếu ngành của bạn thuộc nhóm đặc biệt) | ⏳ policy.json |
+| C4 | `buying_type`: `AUCTION` | ⏳ policy.json |
+| C5 | **Ngân sách đặt ở ad set (ABO), luôn là ngân sách ngày.** Không đặt ngân sách ở campaign, không dùng ngân sách trọn đời (`lifetime_budget`). | ⏳ guard (bản vá 01) |
+| C6 | **Campaign spending limit (`spend_cap` của campaign):** agent chỉ đặt cho camp `track = Category`: khi tạo mới (C19, C22) và khi ngân sách tổng thay đổi (C21). Mọi trường hợp khác không đặt, không sửa. Giới hạn chi tiêu của **tài khoản** luôn bị cấm. | ⏳ guard (hiện chặn mọi `spend_cap`) |
+| C7 | **Phạm vi tạo của agent: chỉ camp chạy từ bài viết có sẵn.** Agent chỉ tạo (và nhân bản) campaign objective **`Reach`** và **`Engage`**, với ad dùng **bài viết có sẵn của Page** (`object_story_id`, ad.md A2). Với `Engage`, chỉ 8 mã `optimization` chạy được bằng bài có sẵn: `PPE` `ThruPlay` `2sView` `Mess` `Event` `Remind` `ProfileLike` `ProfileVisit`; các mã `LDP` `CPC` `CPA` `Purchase` `Call` tạo thủ công. Camp "Create ad" (dựng creative mới, catalog / Product Sales…) luôn thủ công, gồm cả camp `Reach` tối ưu **store location** (content carousel). Mục đích: agent làm tốt việc đơn giản, lặp lại; không tự tạo camp có rất nhiều tuỳ chỉnh khiến người ra lệnh rối hơn tự thao tác. | ⏳ policy.json + guard (chưa có trong code) |
+| C8 | **Objective `Lead`, `Traffic`, `Sales`, `App`: chỉ tạo thủ công.** Khi được yêu cầu tạo hoặc nhân bản camp các objective này, agent **dừng, không lập plan**, báo người dùng tự thao tác trên Ads Manager, và chỉ hỗ trợ: đề xuất **tên đúng quy ước** (naming 1.3), đối chiếu dòng ngân sách, checklist setup. Lý do: camp Lead cần tạo form; Traffic / Sales / App cần link, pixel, sự kiện, catalog, app… nhiều tuỳ chọn nhỏ. | ⏳ policy.json + guard (chưa có trong code) |
+| C9 | **Với mọi camp đang có, kể cả camp tạo tay và camp thuộc C8**, agent vẫn được: đọc báo cáo, bật / tắt, đổi ngân sách, qua quy trình plan → duyệt → apply và đủ giới hạn của guard (trần ngân sách, bước 20%). | ✅ guard (thao tác hiện có) |
+| C10 | **Camp tạo thủ công:** agent chỉ đề xuất tên 10 thành phần (tên campaign không có tag AI, naming N14). Sau khi người dùng tạo xong, agent có thể **kiểm tra lại** (chỉ đọc): tên, dòng ngân sách, goal thật của ad set. Lệnh `audit` chưa có, xem naming mục 7. | ⏳ code |
+| C11 | **Giai đoạn 1 (đang áp dụng): agent chỉ thay đổi campaign ngành hàng (`track = Category`)**, gồm bật / tắt và đổi tên campaign, đổi **ngân sách ngày của ad set** trong các campaign đó. Chưa tạo mới, chưa có thao tác nào khác trên ad set / ad. Camp `track` khác hoặc tên sai quy ước: agent từ chối, người dùng tự làm. Đọc báo cáo vẫn được với mọi camp. Trong giai đoạn này C11 **thu hẹp** C7 và C9; mở thêm khi người dùng chốt. | ⏳ guard: bản vá `docs/patches/01-guard-chi-camp-category.patch`, chờ người dùng áp dụng |
+
+**Thuật ngữ:** người dùng gọi camp `Reach` và `Engage` là chiến dịch **branding** (không phải performance). Với branding, mục tiêu là các post chi đều nhau
+([adset.md](adset.md) S18), không dồn tiền vào post có chi phí / kết quả thấp.
+
+## Cấu trúc và ngân sách ✅
+
+**Cấu trúc 1 - N - N:** 1 campaign có nhiều ad set, **mỗi ad set có đúng 1 ad**. Ví dụ `1-3-3` là 1 campaign, 3 ad set, 3 ad;
+`1-5-5` là 1 campaign, 5 ad set, 5 ad.
+
+**Hai loại ngân sách, không được lẫn:**
+
+| | Ngân sách ngày | Ngân sách tổng |
+|---|---|---|
+| Nằm ở | Từng ad set trên Meta (`daily_budget`) | Một dòng trong file ngân sách, ứng với một campaign. Camp `Category` tạo mới: đặt thêm vào Campaign spending limit (C19) |
+| Đơn vị | ₫ / ngày / ad set | ₫ cho cả kỳ chạy của dòng đó (tháng) |
+| Dùng để | Điều khiển tốc độ chi | Giới hạn và đối chiếu tổng chi |
+
+| # | Quy tắc | Máy kiểm tra? |
+|---|---|---|
+| C12 | Khi nói tới tiền, agent luôn ghi rõ là **ngân sách ngày của ad set** hay **ngân sách tổng của campaign**. Người dùng nói "ngân sách" mà chưa rõ loại nào thì hỏi lại. | Claude |
+| C13 | Không bao giờ lấy số tổng trong file ngân sách đặt thẳng vào `daily_budget`. | Claude + người duyệt |
+| C14 | Khi đổi ngân sách ngày, agent đối chiếu với tổng: **đã chi + (tổng ngân sách ngày các ad set đang bật × số ngày còn lại)** so với ngân sách tổng. Số ngày còn lại tính đến **ngày cuối tháng** của camp (camp `Category` chạy trọn tháng, C17), gồm cả hôm nay; không dựa vào `start_date` / `end_date` của dòng ngân sách (C25). Vượt thì cảnh báo trước khi trình plan. Không tìm được dòng ngân sách thì bỏ qua phép so này và ghi rõ trong plan. | Claude (CLI chưa tính) |
+| C15 | **Ngân sách tổng = `initial_budget` + `adjusted_budget` + `additional_budget`** (ô trống = 0). Cả ba là số trong file ngân sách, không phải ngân sách ngày. | Claude (CLI chưa đọc sheet) |
+| C16 | Ngân sách tổng = 0 (ví dụ `initial` 5.000.000 ₫, `adjusted` -5.000.000 ₫) nghĩa là tiền đã chuyển đi hết: agent không bật camp hay tăng ngân sách ngày, báo người dùng. | Claude |
+| C17 | **Camp `track = Category` chỉ chạy duy nhất cho một tháng.** Mặc định mỗi dòng ngân sách của mỗi tháng có một campaign riêng; được có **nhiều hơn 1** khi set nhầm phải set lại hoặc khi người dùng chủ ý (C19). Agent không tự tạo camp thứ hai nếu người dùng chưa nói rõ. Sang tháng mới thì tạo campaign mới, không dùng lại, không chạy vắt tháng. Camp của tháng nào thì ghi ở `year` / `month` trong tên (naming 1.8). | Claude (CLI chưa có lệnh) |
+| C18 | Camp `Category` phải **dừng khi hết tháng**, gồm cả ad set `AWO` và ad set `PRM` không có `end_time` ([adset.md](adset.md) S17), vì camp không chạy vắt tháng (C17). Không gửi `end_time` để làm việc này; agent **cảnh báo về chi tiêu** (đã chi so với ngân sách tổng, C14) **và thời gian** (số ngày còn lại của tháng), nêu các ad set / camp còn bật, rồi tắt qua plan → duyệt → apply hoặc người dùng tự tắt. | Claude |
+| C19 | **Campaign spending limit (`spend_cap`) của camp `Category` không được vượt ngân sách tổng của dòng ngân sách** (C15); vượt thì chặn. Đúng số VNĐ, không nhân/chia 100. **Dòng có 1 camp:** mặc định bằng ngân sách tổng (BimTa · Engage tổng 10.000.000 ₫ → `spend_cap` = 10.000.000 ₫). **Dòng có nhiều camp** (set lại, hoặc chủ ý như 2 camp Reach cùng ngành, một camp có store location tạo tay, một camp không; tính cả camp tạo tay): không bắt buộc bằng, người dùng chọn số cho từng camp, mỗi camp ≤ ngân sách tổng. Khi đó agent cộng giới hạn của các camp còn chạy và số đã chi của các camp đã tắt; tổng này vượt ngân sách tổng thì **cảnh báo** trong plan, không chặn. Không có dòng khớp: theo C25 (cảnh báo, người dùng xác nhận mới tạo) và **không đặt** `spend_cap`, ghi cảnh báo trong plan. Có dòng khớp mà tổng ≤ 0 thì không tạo (C16). Bảng plan phải hiện số này cạnh ngân sách ngày. Giới hạn này không thay cho việc dừng cuối tháng (C18). | ⏳ guard + CLI (chưa có trong code) |
+| C20 | **Luôn tắt chia sẻ ngân sách giữa các ad set** (`is_adset_budget_sharing_enabled = false`), để ngân sách ngày của từng ad set đúng số đã duyệt. | ⏳ policy.json (template đã đặt) |
+| C21 | **Ngân sách tổng đổi giữa tháng** (`adjusted_budget`, `additional_budget`): agent đề xuất cập nhật `spend_cap` của camp `Category` theo C19, qua plan → duyệt → apply. Ví dụ BimTa thêm 3.000.000 ₫: 10.000.000 ₫ → 13.000.000 ₫. Số mới thấp hơn số đã chi thì dừng và báo người dùng. | ⏳ guard + CLI (chưa có trong code, chưa mở ở giai đoạn 1) |
+| C22 | Số định đặt thấp hơn mức tối thiểu Meta cho phép: vẫn tạo camp nhưng **không đặt** `spend_cap`, và ghi cảnh báo trong plan. Mức tối thiểu: **2.000.000 ₫**. | ⏳ guard + CLI (chưa có trong code) |
+| C23 | **Mặc định chọn camp theo định dạng bài viết** (`Category`): bài **video / reel** → camp **`Reach`** (`CPR`); bài **ảnh, album, chỉ có chữ** → camp **`Engage`** (`PPE`). Người dùng nói rõ camp khác thì làm theo. Hoạt động riêng như livestream theo naming TG12, không theo dòng này. Tháng đó không có dòng ngân sách `Reach` / `Engage` tương ứng thì cảnh báo theo C25, không tự chuyển sang camp kia. | ⏳ CLI (chưa có trong code) |
+| C25 | **Bảng ngân sách là nguồn tham khảo, không phải điều kiện bắt buộc.** Bảng nhập tay nên có thể thiếu dòng. Agent tìm dòng khớp theo các thành phần tên camp (naming mục 1); **không** dùng `start_date` / `end_date` để khớp hay để tính lịch chạy (với `Category` hai cột này thường chỉ là ngày đầu và ngày cuối tháng). **Tìm được dòng:** lấy ngân sách tổng (C15), dùng cho `spend_cap` (C19) và phép so C14, S20. **Không tìm được:** không chặn; agent báo *"Campaign … không có trong bảng ngân sách, có chắc chắn tạo không?"* và chỉ lập plan khi người dùng trả lời đồng ý rõ ràng. Plan ghi cảnh báo "không có dòng ngân sách" để người duyệt thấy, không đặt `spend_cap`, bỏ qua phép so ngân sách tổng. Đồng ý cho camp này không áp dụng cho camp khác. | Claude + tool (chưa có lệnh đọc sheet) |
+| C24 | **Xác định định dạng bài viết:** đọc qua API khi có. Chưa có API thì chỉ tự nhận khi link rõ ràng (`/videos/`, `/watch`, `/reel/`, `/share/v/`, `/share/r/` → `Video`; `/photo`, `/photos/` → `Post`). Link khác (`/posts/`, `permalink.php`, `/share/p/`…) thì hỏi người dùng. | ⏳ CLI (chưa có lệnh đọc bài viết) |
+
+| Cột trong sheet | Ý nghĩa | Dấu |
+|---|---|---|
+| `initial_budget` | Ngân sách ban đầu | ≥ 0 |
+| `adjusted_budget` | Khoản **điều chỉnh**, điều chuyển từ hoặc sang hạng mục khác. **Không** phải số thay thế `initial_budget` | dương hoặc âm |
+| `additional_budget` | Tiền **bổ sung**, nằm ngoài ngân sách ban đầu. Báo cáo ghi riêng khoản này | ≥ 0 |
+
+Ví dụ: camp `1-3-3`, mỗi ad set 200.000 ₫/ngày → cả campaign 600.000 ₫/ngày. Còn 10 ngày, đã chi 9.000.000 ₫ → dự kiến
+15.000.000 ₫, đem so với ngân sách tổng của dòng đó.
+
+Lưu ý: trần `META_MAX_DAILY_BUDGET` và bước tăng 20% của guard tính cho **từng ad set**, không phải cả campaign.
+
+## Khuyến nghị (Claude cân nhắc, người duyệt kiểm tra)
+
+- _(điền: số ad set tối đa / campaign, khi nào tách campaign mới…)_
+
+## Lịch sử thay đổi
+
+| Ngày | Người sửa | Thay đổi | Lý do |
+|---|---|---|---|
+| 2026-12-15 | Claude (khung) | Tạo khung | |
+| 2026-12-15 | Người dùng chốt, Claude soạn | Thêm C7: agent không tạo camp Lead, yêu cầu thao tác thủ công | Camp Lead cần tạo form, nhiều tuỳ chọn nhỏ |
+| 2026-12-15 | Người dùng chốt, Claude soạn | Viết lại C7: agent chỉ tạo camp `Reach` / `Engage` từ bài viết có sẵn; thêm C8 (`Lead`, `Traffic`, `Sales`, `App` chỉ tạo thủ công), C9 (vẫn được đọc báo cáo, bật/tắt, đổi ngân sách mọi camp) | Hạn chế agent tự tạo camp nhiều tuỳ chỉnh, người ra lệnh dễ rối hơn tự làm |
+| 2026-12-15 | Người dùng chốt, Claude soạn | C7: `Engage` chỉ 8 mã dùng bài có sẵn, camp "Create ad" luôn thủ công; thêm C10: camp tạo tay không `|AI`, kiểm tra sau khi tạo | Rule không đủ cho camp nhiều tuỳ chọn (đặc biệt Product Sales) |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Thêm C11: giai đoạn 1 agent chỉ xử lý campaign `track = Category` | Làm từ từ, mở dần phạm vi |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C5: ABO, luôn ngân sách ngày; cấu trúc 1-N-N, mỗi ad set 1 ad; C12–C14 phân biệt ngân sách ngày của ad set và ngân sách tổng; C11 thêm ngân sách ngày của ad set | Phong cách set ads của người dùng |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C15–C16: ngân sách tổng = initial + adjusted (âm/dương) + additional | Làm rõ 3 cột ngân sách trong sheet |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C17: camp `Category` chỉ chạy cho một tháng; C18: dừng khi hết tháng (cách dừng chờ chốt). Rà soát: C6 (guard đã chặn), C14 tính đến `end_date` | Tiền không lẫn giữa các tháng |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C17 xác định tháng theo tên camp; C18 chuyển `end_time` sang adset.md S10 | Tháng trong tên là tháng chạy |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C19: camp `Category` tạo mới có Campaign spending limit = ngân sách tổng; sửa C6 (trước đó cấm đặt); C20: luôn tắt chia sẻ ngân sách giữa các ad set | Chặn chi vượt ngân sách tổng ngay trên Meta |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C17, C19: cho phép nhiều camp chung một dòng ngân sách, `spend_cap` từng camp ≤ ngân sách tổng; C21: cập nhật khi ngân sách đổi; C22: dưới mức tối thiểu thì không đặt. Cảnh báo theo tổng các camp là đề xuất của Claude | Có lúc set lại camp, hoặc chủ ý chạy 2 camp Reach cùng ngành |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C7, C19: camp `Reach` tối ưu store location luôn tạo tay | Content là carousel, không chạy từ bài viết có sẵn |
+| 2026-12-21 | Người dùng chốt, Claude soạn | C23: video / reel mặc định vào `Reach`, ảnh / album / chữ vào `Engage`. C24 (cách nhận biết định dạng) là đề xuất của Claude | Đỡ phải hỏi chọn camp nào |
+| 2026-12-21 | Người dùng chốt, Claude soạn | Thêm thuật ngữ branding = `Reach` / `Engage` | Mục tiêu khác camp performance |
+| 2026-12-22 | Người dùng chốt, Claude soạn | C18: cuối tháng tắt cả ad set `AWO` và `PRM` không có `end_time`, bằng cảnh báo chi tiêu và thời gian rồi tắt qua plan, không gửi `end_time` | Khớp adset.md S17 |
+| 2026-12-22 | Người dùng chốt | C22: mức tối thiểu của Campaign spending limit là 2.000.000 ₫ | Người dùng kiểm tra trên Ads Manager |
+| 2026-12-23 | Người dùng chốt, Claude soạn | Thêm C25: bảng ngân sách chỉ để tham khảo, không có dòng khớp thì cảnh báo và hỏi xác nhận thay vì chặn; không dùng `start_date` / `end_date`. Sửa C14 (số ngày còn lại tính đến cuối tháng), C19 (không có dòng thì không đặt `spend_cap`), C23. Không đặt `spend_cap` khi thiếu dòng là đề xuất của Claude | Bảng nhập tay, có thể quên nhập |

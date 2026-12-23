@@ -1,0 +1,15 @@
+{
+  "_note": "MÔI TRƯỜNG TEST (BM dự phòng, ACCOUNT=test). Cùng cấu trúc với rules/kids/marketing/accounts/main/pages.json; các file .md trong rules-test là bản copy riêng. Chỉ điền Page của BM dự phòng: npm test báo lỗi nếu có Page ID, slug hay Instagram ID của prod. Không khai báo instagram thì quảng cáo trên Instagram hiển thị bằng chính Page.",
+  "pages": {
+    "test_page": {
+      "page_id": "105926548453494",
+      "name": "Alika - Giải pháp chăm sóc tóc cao cấp",
+      "slug": "alika.giaiphapchamsoctoc.caocap",
+      "also_called": ["page test"]
+    }
+  },
+  "pages_by_track": {
+    "Category": ["test_page"]
+  },
+  "default_page": "test_page"
+}

@@ -1,0 +1,6 @@
+{
+  "_note": "MÔI TRƯỜNG TEST: tài khoản ACCOUNT=test trên BM dự phòng. Không đưa ID tài sản của main vào thư mục này. allow_activate = false: agent không bật được gì, mọi đối tượng nằm ở PAUSED (quyết định của người dùng 2026-12-23).",
+  "environment": "test",
+  "label": "BM dự phòng",
+  "allow_activate": false
+}

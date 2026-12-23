@@ -1,8 +1,7 @@
-// Tool chỉ đọc: liệt kê campaign, đọc bài viết, đọc quy tắc của business.
+// Tool chỉ đọc: liệt kê campaign, đọc bài viết, đọc quy tắc của ngữ cảnh đang chạy.
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { PATHS } from '../config.js';
 import { campaignTrack, formatVnd } from '../guard/index.js';
 import { mdTable, formatTimeVN } from '../format.js';
 import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
@@ -158,22 +157,26 @@ export async function readPost(client, cfg, input, opts = {}) {
 }
 
 // ---------- quy tắc ----------
-export function listRuleTopics(business) {
-  if (!/^[a-z0-9-]+$/.test(business || '')) throw new Error('Tên business không hợp lệ.');
-  const dir = join(PATHS.rules, business);
-  if (!existsSync(dir)) throw new Error(`Không có bộ quy tắc cho business "${business}".`);
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.md') || f.endsWith('.json'))
-    .map((f) => f.replace(/\.(md|json)$/, '') + (f.endsWith('.json') ? '.json' : ''));
+const ruleFiles = (d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md') || f.endsWith('.json')) : []);
+const topicOf = (f) => (f.endsWith('.json') ? f : f.replace(/\.md$/, ''));
+
+/**
+ * Chủ đề rule của service: file dùng chung trong rules/{COMPANY}/{DEPARTMENT} và file riêng của tài khoản
+ * (accounts/{ACCOUNT}: account.json, pages.json, ad-defaults.json). File riêng của tài khoản được ưu tiên.
+ */
+export function listRuleTopics(rules) {
+  if (!rules?.dir || !existsSync(rules.dir)) throw new Error('Không có bộ quy tắc cho ngữ cảnh này.');
+  return [...new Set([...ruleFiles(rules.dir), ...ruleFiles(rules.accountDir)].map(topicOf))].sort();
 }
 
-export function getRules(business, topic) {
-  const topics = listRuleTopics(business);
+export function getRules(rules, topic) {
+  const topics = listRuleTopics(rules);
   if (!topic) {
-    const readme = readFileSync(join(PATHS.rules, business, 'README.md'), 'utf8');
+    const readme = readFileSync(join(rules.dir, 'README.md'), 'utf8');
     return `Các chủ đề: ${topics.join(', ')}. Gọi lại với topic để đọc từng file.\n\n${readme}`;
   }
   if (!topics.includes(topic)) throw new Error(`Không có chủ đề "${topic}". Có: ${topics.join(', ')}.`);
   const file = topic.endsWith('.json') ? topic : `${topic}.md`;
-  return readFileSync(join(PATHS.rules, business, file), 'utf8');
+  const own = join(rules.accountDir, file);
+  return readFileSync(existsSync(own) ? own : join(rules.dir, file), 'utf8');
 }

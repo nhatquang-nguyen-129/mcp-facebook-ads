@@ -1,15 +1,18 @@
-// Danh sách Page trong rules/<business>/pages.json — KHÔNG gọi Meta API.
+// Danh sách Page trong rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}/pages.json — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePages, loadPages, loadAdDefaults, parseAdDefaults, configuredPages, pageById, pagesForTrack, tracksForPage, defaultPage } from '../src/pages.js';
 import { PATHS } from '../src/config.js';
+import { join } from 'node:path';
+
+const MAIN = join(PATHS.rules, 'kids', 'marketing', 'accounts', 'main');
 import { TEST_PAGES } from './helpers.js';
 
 const ig = { mode: 'page' };
 
 describe('pages.json', () => {
   test('file thật của kidsplaza hợp lệ', () => {
-    const p = loadPages(PATHS.rules, 'kidsplaza');
+    const p = loadPages(MAIN);
     assert.ok(p.list.some((x) => x.alias === 'kidsplaza'));
     assert.deepEqual(p.byTrack.Category, ['kidsplaza']);
     const main = p.list.find((x) => x.alias === 'kidsplaza');
@@ -45,10 +48,10 @@ describe('pages.json', () => {
 
 describe('ad-defaults.json', () => {
   test('file thật của kidsplaza có url_tags đã chốt (ad.md A5)', () => {
-    assert.equal(loadAdDefaults(PATHS.rules, 'kidsplaza').urlTags, 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}');
+    assert.equal(loadAdDefaults(MAIN).urlTags, 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}');
   });
   test('file thật có tracking_specs: Pixel và app KidsPlaza, không offline (ad.md A5)', () => {
-    const ts = loadAdDefaults(PATHS.rules, 'kidsplaza').trackingSpecs;
+    const ts = loadAdDefaults(MAIN).trackingSpecs;
     assert.deepEqual(ts.map((x) => x['action.type'][0]).sort(), ['app_custom_event', 'offsite_conversion']);
     assert.deepEqual(ts.find((x) => x.fb_pixel).fb_pixel, ['717758208292927']);
     assert.deepEqual(ts.find((x) => x.application).application, ['389408764508634']);

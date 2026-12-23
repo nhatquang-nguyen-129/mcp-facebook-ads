@@ -1,36 +1,26 @@
-# Cloud Build: build image → Artifact Registry → deploy Cloud Run.
-# Trigger theo push lên branch_1x (hoặc main khi phát hành). Xem docs/03-trien-khai.md.
+# Cloud Build: chạy test → build image → push lên Artifact Registry. Giống các repo ETL: KHÔNG deploy ở đây.
+# Mỗi tài khoản (COMPANY / DEPARTMENT / ACCOUNT) là một service Cloud Run riêng, deploy từ cùng image với bộ biến môi trường riêng.
+# Xem docs/03-trien-khai.md. Đổi version: sửa _IMAGE cùng lúc với version trong package.json.
 substitutions:
   _REGION: asia-southeast1
-  _REPO: mcp
-  _SERVICE: meta-ads-agent
-images:
-  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+  _IMAGE: asia-southeast1-docker.pkg.dev/${PROJECT_ID}/mcp-facebook-ads/v1.0.0
+
 steps:
   - id: test
     name: node:20-slim
     entrypoint: bash
     args: ['-c', 'npm ci && npm test']
+
   - id: build
-    name: gcr.io/cloud-builders/docker
-    args: ['build', '-t', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}', '.']
+    name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', '${_IMAGE}', '.']
+
   - id: push
-    name: gcr.io/cloud-builders/docker
-    args: ['push', '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}']
-  - id: deploy
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
-    entrypoint: gcloud
-    args:
-      - run
-      - deploy
-      - ${_SERVICE}
-      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
-      - --region=${_REGION}
-      - --service-account=meta-ads-runtime@${PROJECT_ID}.iam.gserviceaccount.com
-      - --min-instances=0
-      - --max-instances=1
-      - --concurrency=20
-      - --allow-unauthenticated
-      - --update-env-vars=GIT_SHA=${SHORT_SHA},GCP_PROJECT=${PROJECT_ID}
+    name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '${_IMAGE}']
+
+images:
+  - '${_IMAGE}'
+
 options:
   logging: CLOUD_LOGGING_ONLY

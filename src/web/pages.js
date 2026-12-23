@@ -87,7 +87,7 @@ code{word-break:break-all;font-size:12px}input[type=text]{font-size:16px;padding
 </style></head><body>${body}</body></html>`;
 }
 
-function send(res, status, title, body) {
+function sendPage(res, status, title, body) {
   res
     .status(status)
     .set({
@@ -109,6 +109,13 @@ function applyMessage(r) {
 
 export function createWebRouter({ cfg, store, client }) {
   const r = express.Router();
+  // Môi trường thử: dải cảnh báo đầu mọi trang và tiền tố tiêu đề, để người duyệt không nhầm với tài khoản thật.
+  const isTest = cfg.environment && cfg.environment !== 'prod';
+  const envTag = isTest ? escapeHtml(cfg.environment.toUpperCase()) : '';
+  const banner = isTest ? `<div class="warn"><b>[${envTag}]</b> Môi trường thử (${escapeHtml(cfg.accountLabel ?? cfg.label ?? '')}), không phải tài khoản thật.</div>` : '';
+  // Mọi trang ghi ngữ cảnh của service (company · department · account): người duyệt biết plan chạy trên tài khoản nào.
+  const ctxLine = cfg.label ? `<p class="muted">Tài khoản: ${escapeHtml(cfg.label)}${cfg.accountLabel ? ` (${escapeHtml(cfg.accountLabel)})` : ''}</p>` : '';
+  const send = (res, status, title, body) => sendPage(res, status, isTest ? `[${envTag}] ${title}` : title, banner + ctxLine + body);
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   const requireUser = (req, res, next) => {
@@ -241,7 +248,7 @@ ${h.on
 <button class="danger" name="action" value="on">Bật dừng khẩn cấp</button>
 <button class="danger" name="action" value="on_and_pause">Bật dừng + tắt mọi ad ${escapeHtml(cfg.namePrefix)} đang chạy</button>`}
 </form>
-<p class="muted">Dừng mạnh hơn: tắt service Cloud Run, hoặc disable version của secret meta-access-token trên Console. Đăng nhập: ${escapeHtml(req.userEmail)}</p>`
+<p class="muted">Dừng mạnh hơn: tắt service Cloud Run, hoặc disable version của secret token Meta trên Console. Đăng nhập: ${escapeHtml(req.userEmail)}</p>`
     );
   });
 

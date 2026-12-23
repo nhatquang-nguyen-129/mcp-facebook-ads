@@ -20,7 +20,12 @@ import { applyPlan } from '../core/apply.js';
 import { planMarkdown } from '../core/render.js';
 import { startOfDayVN, formatTimeVN } from '../format.js';
 
-const INSTRUCTIONS = `Vận hành Meta Ads (VND, 1 đơn vị API = 1 ₫, giờ Asia/Saigon) cho business đã cấu hình.
+/** Hướng dẫn gửi cho Claude khi kết nối: nêu luôn ngữ cảnh cố định của service để người dùng không phải nói trong chat. */
+export function instructions(cfg) {
+  const ctx = cfg?.label
+    ? `Server này chỉ phục vụ đúng một tài khoản: ${cfg.label}${cfg.accountLabel ? ` (${cfg.accountLabel})` : ''}, môi trường ${cfg.environment ?? 'prod'}. Ngữ cảnh do lúc triển khai cố định, không đổi được qua chat; người dùng không cần nói công ty, phòng ban hay tài khoản.\n`
+    : '';
+  return `${ctx}Vận hành Meta Ads (VND, 1 đơn vị API = 1 ₫, giờ Asia/Saigon).
 Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trình bày bảng từ kết quả: đối tượng, trường, cũ → mới, tiền có dấu chấm ngàn, nêu rõ FORCE và cảnh báo.
@@ -32,27 +37,35 @@ Quy trình bắt buộc cho MỌI thay đổi:
 Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
 Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.`;
+}
 
-const text = (t) => ({ content: [{ type: 'text', text: t }] });
-const fail = (e) => {
-  const prefix = e instanceof HaltError ? '⛔ ' : e instanceof GuardError ? `⛔ GUARD [${e.code}]: ` : 'Lỗi: ';
-  return { content: [{ type: 'text', text: redact(prefix + (e?.message ?? String(e))) }], isError: true };
-};
-const run = (fn) => async (args, extra) => {
-  try {
-    const out = await fn(args ?? {}, extra);
-    return text(out);
-  } catch (e) {
-    return fail(e);
-  }
-};
+/** Nhãn môi trường đầu mọi kết quả tool khi không phải prod, để không nhầm môi trường test với tài khoản thật. */
+export function envBanner(cfg) {
+  return cfg?.environment && cfg.environment !== 'prod'
+    ? `**[${cfg.environment.toUpperCase()}]** Môi trường thử (${cfg.accountLabel ?? cfg.label}), không phải tài khoản thật.\n\n`
+    : '';
+}
 const emailOf = (extra) => extra?.authInfo?.extra?.email ?? null;
 
 const READ = { readOnlyHint: true, openWorldHint: true };
 const PLAN = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
 export function createMcpServer({ store, client, cfg }) {
-  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const banner = envBanner(cfg);
+  const text = (t) => ({ content: [{ type: 'text', text: banner + t }] });
+  const fail = (e) => {
+    const prefix = e instanceof HaltError ? '⛔ ' : e instanceof GuardError ? `⛔ GUARD [${e.code}]: ` : 'Lỗi: ';
+    return { content: [{ type: 'text', text: banner + redact(prefix + (e?.message ?? String(e))) }], isError: true };
+  };
+  const run = (fn) => async (args, extra) => {
+    try {
+      const out = await fn(args ?? {}, extra);
+      return text(out);
+    } catch (e) {
+      return fail(e);
+    }
+  };
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.0.0' }, { instructions: instructions(cfg) });
 
   async function assertNotHalted() {
     const h = await store.getHalt();
@@ -71,7 +84,7 @@ export function createMcpServer({ store, client, cfg }) {
       inputSchema: { topic: z.string().optional().describe('Ví dụ: naming-convention, campaign, adset, ad, taxonomy-san-pham, policy.json') },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    run(async ({ topic }) => getRules(cfg.business, topic))
+    run(async ({ topic }) => getRules(cfg.rules, topic))
   );
 
   server.registerTool(
@@ -83,7 +96,7 @@ export function createMcpServer({ store, client, cfg }) {
       return [
         `Dừng khẩn cấp: ${h?.on ? `**ĐANG BẬT** (bởi ${h.by ?? '?'} lúc ${formatTimeVN(h.at)}${h.reason ? `, lý do: ${h.reason}` : ''})` : 'tắt'}`,
         `Plan đã apply hôm nay: ${n}/${cfg.maxAppliesPerDay}`,
-        `Business: ${cfg.business} · bộ rule: ${cfg.policyVersion} · plan hết hạn sau ${cfg.planTtlHours} giờ`,
+        `Ngữ cảnh: ${cfg.label} (${cfg.environment}) · bộ rule: ${cfg.policyVersion} · plan hết hạn sau ${cfg.planTtlHours} giờ`,
       ].join('\n');
     })
   );
