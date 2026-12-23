@@ -46,9 +46,18 @@ describe('Secret Manager', () => {
     const s = await loadSecrets({ env: ENV, fetchSecret: without('kids_secret_marketing_budget_account_id_main') });
     assert.equal(s.BUDGET_SHEET_ID, '');
   });
-  test('lỗi khác "không có" ở secret không bắt buộc (ví dụ thiếu quyền) => vẫn báo lỗi', async () => {
+  test('secret không bắt buộc bị PERMISSION_DENIED (chưa tạo, SA chỉ có quyền từng secret) => tắt tính năng, không dừng', async () => {
     const denied = async (n) => (n.includes('budget') ? Promise.reject(Object.assign(new Error('denied'), { code: 7 })) : fetchSecret(n));
-    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: denied }), /budget_account_id/);
+    const s = await loadSecrets({ env: ENV, fetchSecret: denied });
+    assert.equal(s.BUDGET_SHEET_ID, '');
+  });
+  test('secret không bắt buộc lỗi khác (mạng, nội bộ) => vẫn báo lỗi', async () => {
+    const broken = async (n) => (n.includes('budget') ? Promise.reject(Object.assign(new Error('unavailable'), { code: 14 })) : fetchSecret(n));
+    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: broken }), /budget_account_id/);
+  });
+  test('secret bắt buộc bị PERMISSION_DENIED => vẫn dừng khởi động', async () => {
+    const denied = async (n) => (n.includes('facebook_token') ? Promise.reject(Object.assign(new Error('denied'), { code: 7 })) : fetchSecret(n));
+    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: denied }), /facebook_token_access/);
   });
 });
 

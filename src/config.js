@@ -47,8 +47,12 @@ export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
     try {
       out[key] = (await fetchSecret(name)) || '';
     } catch (e) {
-      const notFound = e.code === 5 || e.code === 'NOT_FOUND';
-      if (!required && notFound) {
+      // Secret chưa tạo: Secret Manager trả NOT_FOUND (5) nếu được xem cả project, còn service account chỉ có quyền trên từng secret
+      // thì nhận PERMISSION_DENIED (7) (Google không cho biết secret có tồn tại hay không). Với secret không bắt buộc, cả hai đều
+      // nghĩa là "chưa cấu hình": tắt tính năng tương ứng và ghi cảnh báo, không dừng khởi động.
+      const missingOrHidden = [5, 7, 'NOT_FOUND', 'PERMISSION_DENIED'].includes(e.code);
+      if (!required && missingOrHidden) {
+        console.warn(`Secret không bắt buộc "${name}" chưa có hoặc service account chưa được cấp quyền đọc (${e.code}): tắt tính năng tương ứng.`);
         out[key] = '';
         continue;
       }
