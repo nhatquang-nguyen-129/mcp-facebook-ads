@@ -19,7 +19,7 @@
 | A6 | Nội dung: **không áp dụng**. Agent không viết hay sửa nội dung; ad dùng nguyên bài có sẵn (A2) | — |
 | A11 | **Tắt Advantage+ creative:** mọi tối ưu creative tự động trong `degrees_of_freedom_spec` đều đặt opt-out, không bật mục nào | ⏳ guard · ⏳ policy.json |
 | A12 | **Tắt multi-advertiser ads:** `contextual_multi_ads` đặt opt-out | ⏳ guard · ⏳ policy.json |
-| A13 | **Identity:** Facebook Page là Page của bài viết (A8). Instagram theo `instagram.mode` của Page trong [pages.json](pages.json): `linked` = tài khoản gắn với Page, phải khớp `username` (Page `kidsplaza`: `cuahangmevabekidsplaza`), không khớp hoặc chưa gắn thì dừng và báo; `page` = Page chưa có Instagram (Page vệ tinh), không gửi tài khoản Instagram, quảng cáo trên Instagram hiển thị bằng chính Page. Agent không chọn tài khoản Instagram khác, không tạo tài khoản Instagram cho Page | ⏳ code · ⚠️ `page`: chưa thử với Meta |
+| A13 | **Identity:** Facebook Page là Page của bài viết (A8). Instagram theo `instagram.mode` của Page trong [pages.json](pages.json): `linked` = tài khoản gắn với Page, phải khớp `username` (Page `kidsplaza`: `cuahangmevabekidsplaza`), không khớp hoặc chưa gắn thì dừng và báo; `page` = Page chưa có Instagram (Page vệ tinh; **mặc định khi Page không khai báo `instagram`**), không gửi tài khoản Instagram, quảng cáo trên Instagram hiển thị bằng chính Page. Agent không chọn tài khoản Instagram khác, không tạo tài khoản Instagram cho Page | ⏳ code · ⚠️ `page`: chưa thử với Meta |
 
 ## Khuyến nghị
 
@@ -39,3 +39,4 @@
 | 2026-12-22 | Người dùng chốt | A5: `url_tags` cố định `utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}`; `tracking_specs` vẫn chờ chốt | Quy ước UTM người dùng luôn dùng |
 | 2026-12-23 | Người dùng chốt, Claude sửa code | A8, A13: nhiều Page trong `pages.json` (Page ID, Instagram ID không bí mật); camp `Category` chỉ dùng Page `kidsplaza`; Page vệ tinh chưa có Instagram thì hiển thị bằng chính Page. A2, A8 vào guard | Có thể chạy thêm Page vệ tinh cùng Business Manager, đổi Page theo track mà không sửa code |
 | 2026-12-23 | Người dùng chốt, Claude sửa code | A8: người dùng chỉ gửi bài; `read_post` kết luận được chạy cho camp hay không; guard đối chiếu Page với track ở lệnh tạo ad; ad không dùng creative có sẵn | Không cần biết bài thuộc Page nào |
+| 2026-12-23 | Người dùng chốt, Claude sửa code | A13: Page không khai báo `instagram` thì mặc định dùng chính Page; hiện chỉ Page chính có Instagram riêng `cuahangmevabekidsplaza` | Page vệ tinh chưa có Instagram |

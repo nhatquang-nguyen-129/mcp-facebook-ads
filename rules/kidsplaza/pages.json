@@ -1,17 +1,20 @@
 {
-  "_note": "Danh sách Page dùng để chạy quảng cáo. Page ID và Instagram ID là thông tin công khai nên ghi thẳng ở đây (quyết định 2026-12-23). Page có page_id trống coi là chưa điền, chưa dùng được. Thêm Page vệ tinh: thêm một mục trong pages với tên gọi mới (a-z, 0-9, _), rồi thêm tên gọi vào pages_by_track của track được phép. Track không có trong pages_by_track thì không được dùng Page nào.",
+  "_note": "Danh sách Page dùng để chạy quảng cáo. Page ID và Instagram ID là thông tin công khai nên ghi thẳng ở đây (quyết định 2026-12-23). Page có page_id trống coi là chưa điền, chưa dùng được. Thêm Page vệ tinh: thêm một mục trong pages với tên gọi mới (a-z, 0-9, _), rồi thêm tên gọi vào pages_by_track của track được phép. Track không có trong pages_by_track thì không được dùng Page nào. Không khai báo instagram thì mặc định quảng cáo trên Instagram hiển thị bằng chính Page (hiện chỉ Page chính có Instagram riêng).",
   "_fields": {
     "page_id": "ID Page (chỉ chữ số). Lấy ở Page > Giới thiệu > Minh bạch trang, hoặc Business Settings > Pages",
     "name": "Tên hiển thị của Page, chỉ để đọc",
+    "also_called": "Cách người dùng hay gọi Page trong chat, để Claude nhận ra. Không bắt buộc, code không dùng",
     "slug": "Phần sau facebook.com/ trong link Page (ví dụ KidsPlaza.vn), để nhận ra Page từ link bài viết. Không bắt buộc",
+    "instagram": "Không bắt buộc. Bỏ trống = mặc định mode page",
     "instagram.mode": "linked = dùng tài khoản Instagram gắn với Page (phải khớp username); page = Page chưa có Instagram, quảng cáo trên Instagram hiển thị bằng chính Page",
     "instagram.username": "Chỉ với linked: tên tài khoản Instagram",
     "instagram.instagram_id": "Chỉ với linked: ID tài khoản Instagram (chỉ chữ số), gửi Meta làm instagram_user_id. Không bắt buộc"
   },
   "pages": {
     "kidsplaza": {
-      "page_id": "",
+      "page_id": "159267667447549",
       "name": "KidsPlaza.vn",
+      "also_called": ["page chính", "page tích xanh"],
       "slug": "KidsPlaza.vn",
       "instagram": { "mode": "linked", "username": "cuahangmevabekidsplaza", "instagram_id": "" }
     }

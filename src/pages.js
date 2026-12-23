@@ -33,8 +33,9 @@ export function parsePages(json) {
     if (id && seenIds.has(id)) bad(`Page "${alias}": page_id trùng với Page khác.`);
     if (id) seenIds.add(id);
 
-    const ig = p.instagram;
-    if (!ig || !IG_MODES.includes(ig.mode)) bad(`Page "${alias}": instagram.mode phải là ${IG_MODES.join(' hoặc ')}.`);
+    // Không khai báo instagram => mặc định dùng chính Page (Page chưa có tài khoản Instagram riêng).
+    const ig = p.instagram ?? { mode: 'page' };
+    if (!ig || typeof ig !== 'object' || !IG_MODES.includes(ig.mode)) bad(`Page "${alias}": instagram.mode phải là ${IG_MODES.join(' hoặc ')}.`);
     let instagram;
     if (ig.mode === 'linked') {
       const username = String(ig.username ?? '').trim();

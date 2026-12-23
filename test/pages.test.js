@@ -12,6 +12,9 @@ describe('pages.json', () => {
     const p = loadPages(PATHS.rules, 'kidsplaza');
     assert.ok(p.list.some((x) => x.alias === 'kidsplaza'));
     assert.deepEqual(p.byTrack.Category, ['kidsplaza']);
+    const main = p.list.find((x) => x.alias === 'kidsplaza');
+    assert.equal(main.instagram.mode, 'linked');
+    assert.equal(main.instagram.username, 'cuahangmevabekidsplaza');
   });
   test('Page chưa điền ID không dùng được', () => {
     assert.deepEqual(configuredPages(TEST_PAGES).map((p) => p.alias), ['kidsplaza', 'vetinh_a']);
@@ -26,6 +29,7 @@ describe('pages.json', () => {
   test('Instagram: linked cần username, page không cần', () => {
     assert.equal(pageById(TEST_PAGES, '999888').instagram.username, 'cuahangmevabekidsplaza');
     assert.equal(pageById(TEST_PAGES, '777666').instagram.mode, 'page');
+    assert.equal(parsePages({ pages: { a: { page_id: '1' } } }).list[0].instagram.mode, 'page', 'không khai báo instagram => dùng chính Page');
     assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: { mode: 'linked' } } } }), /username/);
     assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: { mode: 'khac' } } } }), /instagram.mode/);
   });

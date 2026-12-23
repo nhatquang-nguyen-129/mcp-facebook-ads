@@ -1878,7 +1878,7 @@
         "url_tags_rule": "A5: gửi đúng chuỗi này, không đổi",
         "identity": {
           "facebook_page": "Page của bài viết, theo pages.json",
-          "instagram": "theo instagram.mode trong pages.json: linked (kidsplaza: cuahangmevabekidsplaza) hoặc page (dùng chính Page)",
+          "instagram": "theo instagram.mode trong pages.json: linked (chỉ Page chính kidsplaza: cuahangmevabekidsplaza) hoặc page (dùng chính Page); không khai báo instagram = page",
           "on_missing_or_other_instagram": "dừng và báo",
           "rule": "A13"
         },
