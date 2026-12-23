@@ -77,6 +77,52 @@ export function parsePostRef(input, pages) {
   throw new Error('Link dạng này chưa đọc được ID. Mở bài trên máy tính, lấy link có /posts/<số>, hoặc gửi ID bài.');
 }
 
+/**
+ * Link chia sẻ kiểu mới: /<slug hoặc page_id>/posts/pfbid… hoặc permalink.php?story_fbid=pfbid…&id=<page_id>.
+ * pfbid là ID đã mã hoá, không đổi ra số được; trả { pageId, token } để tra theo danh sách bài của Page. Không phải dạng này => null.
+ */
+export function pfbidRef(input, pages) {
+  let url;
+  try {
+    url = new URL(String(input || '').trim());
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)facebook\.com$/.test(url.hostname)) return null;
+  const pageFrom = (seg) => {
+    const p = pageBySlug(pages, decodeURIComponent(seg));
+    if (p) return p.id;
+    if (/^\d+$/.test(seg)) return seg;
+    const list = configuredPages(pages);
+    return list.length === 1 ? list[0].id : null;
+  };
+  const story = url.searchParams.get('story_fbid');
+  if (story && /^pfbid[0-9A-Za-z]+$/.test(story)) {
+    const id = url.searchParams.get('id');
+    return { pageId: id && /^\d+$/.test(id) ? id : pageFrom(''), token: story };
+  }
+  const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(pfbid[0-9A-Za-z]+)/);
+  return m ? { pageId: pageFrom(m[1]), token: m[2] } : null;
+}
+
+const PFBID_SCAN_PAGES = 3; // 3 trang × 100 bài gần nhất của Page
+
+/**
+ * Ra ID bài dạng <page>_<post>. Link pfbid: đọc các bài gần nhất của Page (cần pages_read_engagement) và so permalink_url.
+ * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc danh sách bài của Page nào.
+ */
+export async function resolvePostRef(client, cfg, input) {
+  const ref = pfbidRef(input, cfg.pages);
+  if (!ref) return parsePostRef(input, cfg.pages);
+  if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
+  const list = await client.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url', limit: 100 }, PFBID_SCAN_PAGES);
+  const hit = list.find((p) => typeof p.permalink_url === 'string' && p.permalink_url.includes(ref.token));
+  if (!hit) {
+    throw new Error(`Không tìm thấy bài pfbid này trong ${list.length} bài gần nhất của Page ${ref.pageId}. Gửi ID bài dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).`);
+  }
+  return hit.id;
+}
+
 const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,status_type,message,attachments{media_type,type}';
 
 /**
@@ -85,7 +131,7 @@ const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,st
  * Trả { ok, storyId, post, page, track, campaign, reasons, tracks }. ok = null khi không đưa camp / track (chỉ đọc bài).
  */
 export async function checkPost(client, cfg, input, { campaignId, track } = {}) {
-  const storyId = parsePostRef(input, cfg.pages);
+  const storyId = await resolvePostRef(client, cfg, input);
   const post = await client.get(`/${storyId}`, { fields: POST_FIELDS });
   const reasons = [];
   let campaign = null;

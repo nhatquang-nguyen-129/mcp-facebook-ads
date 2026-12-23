@@ -97,3 +97,47 @@ describe('read_post', () => {
     assert.doesNotMatch(await readPost(client, cfg, '999888_1'), /ĐƯỢC CHẠY/);
   });
 });
+
+describe('Link pfbid', async () => {
+  const { pfbidRef, resolvePostRef } = await import('../src/core/readers.js');
+  const TOKEN = 'pfbid063V2TeZcuMC2PcXqwCMVQZJ4wS6BU3P5UFyrkHDAQMr929RFsj9Hh1ETEpAHUWwil';
+  const LIST = [
+    { id: '999888_10', permalink_url: 'https://www.facebook.com/KidsPlaza.vn/posts/pfbid0khac' },
+    { id: '999888_11', permalink_url: `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}` },
+  ];
+  const asked = [];
+  const pc = {
+    async getAll(path, params, maxPages) {
+      asked.push({ path, params, maxPages });
+      return path === '/999888/posts' ? LIST : [];
+    },
+  };
+  test('nhận dạng link pfbid: Page theo slug, ID số hoặc permalink.php', () => {
+    assert.deepEqual(pfbidRef(`https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}`, TEST_PAGES), { pageId: '999888', token: TOKEN });
+    assert.deepEqual(pfbidRef(`https://www.facebook.com/777666/posts/${TOKEN}`, TEST_PAGES), { pageId: '777666', token: TOKEN });
+    assert.deepEqual(pfbidRef(`https://www.facebook.com/permalink.php?story_fbid=${TOKEN}&id=999888`, TEST_PAGES), { pageId: '999888', token: TOKEN });
+    assert.equal(pfbidRef('https://www.facebook.com/KidsPlaza.vn/posts/123', TEST_PAGES), null);
+    assert.equal(pfbidRef(`https://evil.example/KidsPlaza.vn/posts/${TOKEN}`, TEST_PAGES), null);
+    assert.equal(pfbidRef(`https://www.facebook.com/PageLa/posts/${TOKEN}`, TEST_PAGES).pageId, null, 'nhiều Page, slug lạ => không đoán');
+  });
+  test('tra trong bài gần nhất của Page, so permalink_url', async () => {
+    assert.equal(await resolvePostRef(pc, cfg, `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}`), '999888_11');
+    assert.equal(asked.at(-1).path, '/999888/posts');
+    assert.ok(asked.at(-1).maxPages <= 3, 'chỉ đọc vài trang gần nhất');
+  });
+  test('không thấy bài hoặc không nhận ra Page => lỗi rõ ràng, không đoán', async () => {
+    await assert.rejects(resolvePostRef(pc, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/pfbid0khongco'), /Không tìm thấy bài pfbid/);
+    await assert.rejects(resolvePostRef(pc, cfg, `https://www.facebook.com/PageLa/posts/${TOKEN}`), /Không nhận ra Page/);
+  });
+  test('link /posts/<số> vẫn đọc như cũ, không gọi API', async () => {
+    const n = asked.length;
+    assert.equal(await resolvePostRef(pc, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/5'), '999888_5');
+    assert.equal(asked.length, n);
+  });
+  test('checkPost dùng được link pfbid: bài tra ra rồi kiểm tra Page–track như thường', async () => {
+    const c = { ...client, getAll: pc.getAll, get: async (path) => (path === '/999888_11' ? { id: '999888_11', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true } : client.get(path)) };
+    const r = await checkPost(c, cfg, `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}`, { campaignId: '777' });
+    assert.equal(r.storyId, '999888_11');
+    assert.equal(r.ok, true);
+  });
+});
