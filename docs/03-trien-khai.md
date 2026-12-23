@@ -163,9 +163,14 @@ Deploy lần đầu cho tài khoản (mỗi tài khoản một service, cùng im
 gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION --service-account=$SA \
   --min-instances=0 --max-instances=1 --concurrency=20 --allow-unauthenticated \
   --set-env-vars=COMPANY=$COMPANY,PROJECT=$PROJECT,DEPARTMENT=$DEPARTMENT,ACCOUNT=$ACCOUNT,RULES_ROOT=$RULES_ROOT,ALLOWED_EMAILS=<email-cua-ban>,GOOGLE_OAUTH_CLIENT_ID=<client-id>
-URL=$(gcloud run services describe $SERVICE --region=$REGION --format='value(status.url)')
+# Lần đầu service chưa chạy được (thiếu PUBLIC_URL) nên status.url còn trống: lấy URL Cloud Run đã cấp sẵn trong annotation.
+URL=$(gcloud run services describe $SERVICE --region=$REGION --format='value(metadata.annotations."run.googleapis.com/urls")' | tr -d '[]"' | cut -d, -f1)
+echo $URL   # phải có dạng https://$SERVICE-<số project>.$REGION.run.app, trống thì dừng lại
 gcloud run services update $SERVICE --region=$REGION --update-env-vars=PUBLIC_URL=$URL
 ```
+
+Lệnh `gcloud run deploy` đầu tiên báo *container failed to start* là bình thường (chưa có `PUBLIC_URL`); log ghi rõ lý do.
+Xem log khởi động: `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="'$SERVICE'"' --limit=10 --freshness=15m --format="value(timestamp,textPayload)"`.
 
 Lần sau chỉ đổi image: `gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION` (giữ nguyên biến môi trường).
 `--max-instances=1` vì giới hạn số plan/ngày đếm trong một instance.
