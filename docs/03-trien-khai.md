@@ -177,7 +177,7 @@ Lần sau chỉ đổi image: `gcloud run deploy $SERVICE --image=$IMAGE --regio
 
 Quay lại bước 3, điền redirect URI `$URL/oauth/google/callback`.
 
-Kiểm tra: mở `$URL/healthz` (phải ra `ok`), rồi mở `$URL/halt`: đăng nhập Google, thấy "Đang hoạt động bình thường".
+Kiểm tra: mở `$URL/health` (phải ra `ok`; không dùng `/healthz` vì Cloud Run giữ riêng đường dẫn kết thúc bằng z), rồi mở `$URL/halt`: đăng nhập Google, thấy "Đang hoạt động bình thường".
 Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tên service không khớp bộ biến, thiếu secret bắt buộc hay chưa có thư mục
 `rules/$COMPANY/$DEPARTMENT/accounts/$ACCOUNT`.
 

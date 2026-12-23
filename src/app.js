@@ -23,7 +23,8 @@ export function createApp({ cfg, store, client, google }) {
   const provider = createOAuthProvider({ store, cfg, google });
   const mcpUrl = new URL(`${cfg.publicUrl}/mcp`);
 
-  app.get('/healthz', (_req, res) => res.type('text').send('ok'));
+  // Cloud Run giữ riêng các đường dẫn kết thúc bằng z (/healthz trả 404 của Google, không tới app)
+  app.get('/health', (_req, res) => res.type('text').send('ok'));
 
   // ---- OAuth authorization server (metadata, /authorize, /token, /register, /revoke) ----
   app.use(
