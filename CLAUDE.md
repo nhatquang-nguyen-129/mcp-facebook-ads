@@ -22,6 +22,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 
 - **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
   của ad set. **Chưa tạo mới, chưa nhân bản.** Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
+  Ngoại lệ: tài khoản test (`allow_create: true`) được tạo camp / ad set / ad từ bài có sẵn bằng `plan_post_ads`, vẫn chỉ `Category`, mọi thứ PAUSED.
 - Các giai đoạn sau: agent chỉ tạo camp `Reach` / `Engage` từ bài viết có sẵn. `Lead`, `Traffic`, `Sales`, `App` luôn tạo thủ công.
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
   không gắn tag AI (ad set cũng vậy). `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.
@@ -46,7 +47,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   `url_tags` UTM cố định, `tracking_specs` = Pixel + app KidsPlaza như ad tạo tay, Product events để mặc định (ad.md A2–A6, A11–A14, giá trị trong `ad-defaults.json`).
 
 **Quy tắc chờ người dùng chốt:**
-- [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng; thiếu thì chưa gửi được targeting. Người dùng hẹn làm sau → policy, adset S11.
+- [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng: Claude tra bằng tool `search_locations`, người dùng xác nhận, ghi vào `provinces` của `rules-test/kids/marketing/post-ads.json` (đang để `null`). Thiếu thì `plan_post_ads` từ chối → adset S11.
 - [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
@@ -67,10 +68,10 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Guard chưa đọc `policy.json` (bản nháp): một số quy tắc đã chốt (tên campaign / ad set, spending limit tối thiểu 2.000.000 ₫…) chưa được máy kiểm tra.
   Phần ad đã vào guard: chỉ Use existing post (danh sách field được phép), `[AI] Ad`, `url_tags` và `tracking_specs` (`ad-defaults.json`), không CTA, tắt multi-advertiser ads, 1 ad mỗi ad set.
 - [ ] Ad A11: chưa bắt buộc gửi `degrees_of_freedom_spec` (cần tra danh sách mục của Graph API v24). A13: chưa đọc Instagram thật của Page để so `username`, có thể cần quyền `instagram_basic`. A10: chưa so định dạng bài với `format` của ad set.
-- [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
+- [ ] Tạo mới: `plan_post_ads` (gửi bài là set: camp của tháng có rồi thì thêm ad set + ad, chưa có thì tạo camp + ad set + ad) chỉ chạy ở tài khoản có `allow_create: true` trong `account.json` (hiện chỉ test, quyết định 2026-12-24); `main` giữ giai đoạn 1. Cấu hình setup máy đọc ở `post-ads.json` (mới có trong `rules-test`, chép sang `rules/` khi người dùng duyệt). Chưa gửi `spend_cap` (guard vẫn cấm), chưa đọc bảng ngân sách nên luôn hỏi xác nhận C25. Chưa thử với Meta thật: `destination_type` ON_POST, `frequency_control_specs`, `is_adset_budget_sharing_enabled`.
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
-- [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
+- [ ] Chưa có tool: đọc sheet ngân sách, `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Quy trình deploy như ETL, làm khi test ổn: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod; nếu thêm trigger test theo `branch_1x` thì phải dùng image riêng (`_IMAGE=…/v1.0.0-test`) để không ghi đè image prod. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện test deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
