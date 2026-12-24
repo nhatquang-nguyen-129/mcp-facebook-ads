@@ -125,7 +125,8 @@ function candidateLine(p) {
 
 /**
  * Ra ID bài dạng <page>_<post>. Link pfbid (mã đã mã hoá, cùng một bài có thể mang nhiều chuỗi pfbid khác nhau):
- * 1. thử đọc thẳng <page>_<pfbid>; 2. so permalink_url trong các bài gần nhất của Page;
+ * 1. đọc thẳng <page>_<pfbid> (thử với Meta thật 2026-12-24: Graph API nhận, cần Page token); 2. dự phòng: so permalink_url
+ * trong các bài gần nhất của Page (thực tế trượt vì permalink_url mang chuỗi pfbid khác link chia sẻ);
  * 3. không khớp => báo lỗi kèm danh sách bài gần nhất để người dùng chọn ID, không tự đoán.
  * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc bài của Page nào.
  */

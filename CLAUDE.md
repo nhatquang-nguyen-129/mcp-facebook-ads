@@ -68,7 +68,6 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   Phần ad đã vào guard: chỉ Use existing post (danh sách field được phép), `[AI] Ad`, `url_tags` và `tracking_specs` (`ad-defaults.json`), không CTA, tắt multi-advertiser ads, 1 ad mỗi ad set.
 - [ ] Ad A11: chưa bắt buộc gửi `degrees_of_freedom_spec` (cần tra danh sách mục của Graph API v24). A13: chưa đọc Instagram thật của Page để so `username`, có thể cần quyền `instagram_basic`. A10: chưa so định dạng bài với `format` của ad set.
 - [ ] Tạo mới đang bị chặn: guard ở giai đoạn 1 cấm tạo mới, chưa cho gửi `spend_cap` ở campaign. Chưa có `plan_create_post_ads` theo rule KidsPlaza.
-- [ ] Link bài dạng `pfbid` (thử với Meta thật 2026-12-24 trên Page test): đọc bài bằng Page token đã chạy (Page giao diện mới bắt buộc, lỗi 190/2069032); so nguyên chuỗi `pfbid` với `permalink_url` thì trượt. Server giờ thử đọc thẳng `<page>_<pfbid>`, không được thì trả 10 bài gần nhất để người dùng chọn ID. Chưa biết Graph API có nhận `<page>_<pfbid>` không.
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Chưa có tool: đọc sheet ngân sách, thêm ad set vào campaign có sẵn, tra mã tỉnh, `audit`. Chưa có Cloud Scheduler cảnh báo.
