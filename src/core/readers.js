@@ -108,6 +108,15 @@ export function pfbidRef(input, pages) {
 const PFBID_SCAN_PAGES = 3; // 3 trang × 100 bài gần nhất của Page
 
 /**
+ * Đọc dữ liệu của Page: Page có trong pages.json thì dùng Page token (Page giao diện mới bắt buộc, lỗi 190/2069032),
+ * Page ngoài pages.json đọc bằng token system user (thường bị Meta từ chối, và đằng nào cũng không được chạy).
+ */
+async function pageReader(client, cfg, pageId) {
+  if (!client.asPage || !pageId || !pageById(cfg.pages, String(pageId))) return client;
+  return client.asPage(String(pageId));
+}
+
+/**
  * Ra ID bài dạng <page>_<post>. Link pfbid: đọc các bài gần nhất của Page (cần pages_read_engagement) và so permalink_url.
  * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc danh sách bài của Page nào.
  */
@@ -115,7 +124,8 @@ export async function resolvePostRef(client, cfg, input) {
   const ref = pfbidRef(input, cfg.pages);
   if (!ref) return parsePostRef(input, cfg.pages);
   if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
-  const list = await client.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url', limit: 100 }, PFBID_SCAN_PAGES);
+  const reader = await pageReader(client, cfg, ref.pageId);
+  const list = await reader.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url', limit: 100 }, PFBID_SCAN_PAGES);
   const hit = list.find((p) => typeof p.permalink_url === 'string' && p.permalink_url.includes(ref.token));
   if (!hit) {
     throw new Error(`Không tìm thấy bài pfbid này trong ${list.length} bài gần nhất của Page ${ref.pageId}. Gửi ID bài dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).`);
@@ -132,7 +142,8 @@ const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,st
  */
 export async function checkPost(client, cfg, input, { campaignId, track } = {}) {
   const storyId = await resolvePostRef(client, cfg, input);
-  const post = await client.get(`/${storyId}`, { fields: POST_FIELDS });
+  const reader = await pageReader(client, cfg, String(storyId).split('_')[0]);
+  const post = await reader.get(`/${storyId}`, { fields: POST_FIELDS });
   const reasons = [];
   let campaign = null;
   let t = track || null;

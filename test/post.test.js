@@ -141,3 +141,31 @@ describe('Link pfbid', async () => {
     assert.equal(r.ok, true);
   });
 });
+
+describe('đọc bài bằng Page token (Page giao diện mới, lỗi 190/2069032)', () => {
+  test('Page trong pages.json: đọc bài qua asPage, Page lạ đọc bằng token system user', async () => {
+    const used = [];
+    const c = {
+      ...client,
+      async get(path) {
+        used.push(['system', path]);
+        return client.get(path);
+      },
+      async asPage(pageId) {
+        return {
+          get: async (path) => {
+            used.push([`page:${pageId}`, path]);
+            return client.get(path);
+          },
+          getAll: async () => [],
+        };
+      },
+    };
+    await checkPost(c, cfg, '999888_1', { campaignId: '777' });
+    await checkPost(c, cfg, '555444_9', {}).catch(() => {});
+    assert.deepEqual(used, [
+      ['page:999888', '/999888_1'],
+      ['system', '/555444_9'],
+    ]);
+  });
+});

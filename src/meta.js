@@ -1,9 +1,12 @@
 // Client Graph API tối giản. Token gửi qua header Authorization (không nằm trong URL).
 // Lệnh ghi duy nhất là postGuarded(), luôn chạy assertWriteAllowed() trước khi gửi.
+// asPage(): chỉ ĐỌC bằng Page token (Page giao diện mới bắt buộc khi đọc bài), không có lệnh ghi.
 
 import { assertWriteAllowed } from './guard/index.js';
 import { guardConfig } from './config.js';
-import { redact } from './redact.js';
+import { redact, registerSecret } from './redact.js';
+
+const PAGE_TOKEN_TTL_MS = 30 * 60 * 1000; // Page token chỉ giữ trong bộ nhớ, lấy lại sau 30 phút
 
 export class MetaApiError extends Error {
   constructor(status, err) {
@@ -21,9 +24,9 @@ export class MetaApiError extends Error {
 export function createClient(cfg) {
   const base = `https://graph.facebook.com/${cfg.apiVersion}`;
 
-  async function request(method, path, params = {}) {
+  async function request(method, path, params = {}, token = cfg.token) {
     if (!/^\/[A-Za-z0-9_/]+$/.test(path)) throw new Error(`Đường dẫn không hợp lệ: ${path}`);
-    const headers = { Authorization: `Bearer ${cfg.token}` };
+    const headers = { Authorization: `Bearer ${token}` };
     let url = base + path;
     let body;
     const encoded = encodeParams(params);
@@ -55,16 +58,45 @@ export function createClient(cfg) {
   }
 
   /** Lấy hết các trang (dùng cursor after, không dùng URL "next"). */
-  async function getAll(path, params = {}, maxPages = 50) {
+  async function getAllWith(getFn, path, params = {}, maxPages = 50) {
     const out = [];
     let after;
     for (let i = 0; i < maxPages; i++) {
-      const r = await get(path, { limit: 500, ...params, ...(after ? { after } : {}) });
+      const r = await getFn(path, { limit: 500, ...params, ...(after ? { after } : {}) });
       out.push(...(r.data || []));
       after = r.paging?.cursors?.after;
       if (!after || !r.paging?.next) break;
     }
     return out;
+  }
+
+  async function getAll(path, params, maxPages) {
+    return getAllWith(get, path, params, maxPages);
+  }
+
+  const pageTokens = new Map(); // pageId -> { token, exp }
+
+  async function pageToken(pageId) {
+    const hit = pageTokens.get(pageId);
+    if (hit && hit.exp > Date.now()) return hit.token;
+    const r = await get(`/${pageId}`, { fields: 'access_token' });
+    if (typeof r.access_token !== 'string' || !r.access_token) {
+      throw new Error(`Không lấy được Page token của Page ${pageId}: gán Page này cho system user (Business Settings) với quyền Ads và Insights.`);
+    }
+    registerSecret(r.access_token);
+    pageTokens.set(pageId, { token: r.access_token, exp: Date.now() + PAGE_TOKEN_TTL_MS });
+    return r.access_token;
+  }
+
+  /**
+   * Bộ đọc bằng Page token của một Page (Page giao diện mới không cho đọc bài bằng token system user).
+   * Chỉ có get / getAll: không bao giờ ghi bằng Page token.
+   */
+  async function asPage(pageId) {
+    if (!/^\d+$/.test(String(pageId))) throw new Error(`Page ID không hợp lệ: ${pageId}`);
+    const token = await pageToken(String(pageId));
+    const pageGet = (path, params) => request('GET', path, params, token);
+    return { get: pageGet, getAll: (path, params, maxPages) => getAllWith(pageGet, path, params, maxPages) };
   }
 
   /**
@@ -95,7 +127,7 @@ export function createClient(cfg) {
     return request('POST', path, params);
   }
 
-  return { get, getAll, fetchTarget, postGuarded };
+  return { get, getAll, asPage, fetchTarget, postGuarded };
 }
 
 function encodeParams(params) {

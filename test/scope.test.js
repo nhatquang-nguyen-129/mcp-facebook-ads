@@ -75,3 +75,32 @@ describe('Phạm vi agent', () => {
     rejects(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'PAUSED' }));
   });
 });
+
+describe('Meta client asPage', () => {
+  test('lấy Page token một lần, chỉ dùng để đọc, che token trong lỗi (fetch giả)', async (t) => {
+    const calls = [];
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+      const auth = opts.headers.Authorization;
+      calls.push([String(url).replace(/\?.*/, ''), auth]);
+      const json = String(url).includes('fields=access_token')
+        ? { id: '123', access_token: 'PAGE_TOKEN_SECRET_123' }
+        : String(url).includes('/123_2')
+          ? { error: { message: 'loi token PAGE_TOKEN_SECRET_123', code: 100 } }
+          : { id: '123_1' };
+      return { ok: !json.error, status: json.error ? 400 : 200, text: async () => JSON.stringify(json) };
+    });
+    const client = createClient({ apiVersion: 'v24.0', token: 'SYSTEM_TOKEN_GIA' });
+    const page = await client.asPage('123');
+    assert.deepEqual(Object.keys(page).sort(), ['get', 'getAll']);
+    await page.get('/123_1', { fields: 'id' });
+    await (await client.asPage('123')).get('/123_1');
+    assert.deepEqual(calls.map((c) => c[1]), ['Bearer SYSTEM_TOKEN_GIA', 'Bearer PAGE_TOKEN_SECRET_123', 'Bearer PAGE_TOKEN_SECRET_123']);
+    await assert.rejects(page.get('/123_2'), (e) => !e.message.includes('PAGE_TOKEN_SECRET_123'));
+    await assert.rejects(client.asPage('abc'), /không hợp lệ/);
+  });
+
+  test('Page không trả access_token: báo gán Page cho system user', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ id: '124' }) }));
+    await assert.rejects(createClient({ apiVersion: 'v24.0', token: 'x' }).asPage('124'), /gán Page này cho system user/);
+  });
+});
