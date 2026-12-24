@@ -126,8 +126,31 @@ describe('Link pfbid', async () => {
     assert.ok(asked.at(-1).maxPages <= 3, 'chỉ đọc vài trang gần nhất');
   });
   test('không thấy bài hoặc không nhận ra Page => lỗi rõ ràng, không đoán', async () => {
-    await assert.rejects(resolvePostRef(pc, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/pfbid0khongco'), /Không tìm thấy bài pfbid/);
+    await assert.rejects(resolvePostRef(pc, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/pfbid0khongco'), (e) => {
+      assert.match(e.message, /Không khớp được link pfbid/);
+      assert.match(e.message, /`999888_10`/, 'liệt kê bài gần nhất để người dùng chọn');
+      assert.match(e.message, /không tự chọn/);
+      return true;
+    });
     await assert.rejects(resolvePostRef(pc, cfg, `https://www.facebook.com/PageLa/posts/${TOKEN}`), /Không nhận ra Page/);
+  });
+  test('Graph API nhận thẳng <page>_<pfbid> => dùng ID số, không quét danh sách', async () => {
+    const seen = [];
+    const direct = {
+      async get(path) {
+        seen.push(path);
+        return { id: '999888_42' };
+      },
+      async getAll() {
+        throw new Error('không được quét');
+      },
+    };
+    assert.equal(await resolvePostRef(direct, cfg, `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}`), '999888_42');
+    assert.deepEqual(seen, [`/999888_${TOKEN}`]);
+  });
+  test('đọc thẳng bị Meta từ chối => quét danh sách như cũ', async () => {
+    const c = { get: async () => { throw new Error('Meta API lỗi (HTTP 400, code 100)'); }, getAll: pc.getAll };
+    assert.equal(await resolvePostRef(c, cfg, `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}`), '999888_11');
   });
   test('link /posts/<số> vẫn đọc như cũ, không gọi API', async () => {
     const n = asked.length;

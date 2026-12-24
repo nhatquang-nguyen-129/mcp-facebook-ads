@@ -116,19 +116,43 @@ async function pageReader(client, cfg, pageId) {
   return client.asPage(String(pageId));
 }
 
+const PFBID_CANDIDATES = 10; // số bài gần nhất đưa ra cho người dùng chọn khi không khớp
+
+function candidateLine(p) {
+  const text = String(p.message || '').replace(/\s+/g, ' ').trim();
+  return `- \`${p.id}\` · ${formatTimeVN(p.created_time)} · ${text ? '"' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"' : '(không có chữ)'}`;
+}
+
 /**
- * Ra ID bài dạng <page>_<post>. Link pfbid: đọc các bài gần nhất của Page (cần pages_read_engagement) và so permalink_url.
- * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc danh sách bài của Page nào.
+ * Ra ID bài dạng <page>_<post>. Link pfbid (mã đã mã hoá, cùng một bài có thể mang nhiều chuỗi pfbid khác nhau):
+ * 1. thử đọc thẳng <page>_<pfbid>; 2. so permalink_url trong các bài gần nhất của Page;
+ * 3. không khớp => báo lỗi kèm danh sách bài gần nhất để người dùng chọn ID, không tự đoán.
+ * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc bài của Page nào.
  */
 export async function resolvePostRef(client, cfg, input) {
   const ref = pfbidRef(input, cfg.pages);
   if (!ref) return parsePostRef(input, cfg.pages);
   if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
   const reader = await pageReader(client, cfg, ref.pageId);
-  const list = await reader.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url', limit: 100 }, PFBID_SCAN_PAGES);
+  if (reader.get) {
+    try {
+      const direct = await reader.get(`/${ref.pageId}_${ref.token}`, { fields: 'id' });
+      if (direct?.id && /^\d+_\d+$/.test(String(direct.id))) return String(direct.id);
+    } catch {
+      // Graph API không nhận dạng này: tra tiếp theo danh sách bài
+    }
+  }
+  const list = await reader.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url,created_time,message', limit: 100 }, PFBID_SCAN_PAGES);
   const hit = list.find((p) => typeof p.permalink_url === 'string' && p.permalink_url.includes(ref.token));
   if (!hit) {
-    throw new Error(`Không tìm thấy bài pfbid này trong ${list.length} bài gần nhất của Page ${ref.pageId}. Gửi ID bài dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).`);
+    throw new Error(
+      [
+        `Không khớp được link pfbid này với ${list.length} bài gần nhất của Page ${ref.pageId} (mã pfbid trong link chia sẻ có thể khác mã Meta trả về).`,
+        `Hỏi người dùng đó là bài nào trong ${Math.min(PFBID_CANDIDATES, list.length)} bài mới nhất dưới đây rồi gọi lại read_post với ID đó, không tự chọn:`,
+        ...list.slice(0, PFBID_CANDIDATES).map(candidateLine),
+        'Bài cũ hơn thì gửi ID dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).',
+      ].join('\n')
+    );
   }
   return hit.id;
 }
