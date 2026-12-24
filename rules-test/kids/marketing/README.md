@@ -58,7 +58,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
 | Mọi tầng | Trạng thái khi tạo | `PAUSED` (bắt buộc, chưa được đổi) | campaign C1 |
 
-**Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được); thời hạn của bài `PRM`;
+**Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được);
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
 
 ## Đánh dấu phần do công cụ tạo
