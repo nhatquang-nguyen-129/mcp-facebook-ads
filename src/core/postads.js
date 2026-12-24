@@ -145,7 +145,11 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
   if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
   const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
-  if (!igId) warnings.push(`Page ${pageById(cfg.pages, pageId)?.name ?? pageId} chưa có Instagram: không gửi tài khoản Instagram, chưa xác minh Meta xử lý vị trí Instagram thế nào.`);
+  if (!igId) {
+    warnings.push(
+      `Page ${pageById(cfg.pages, pageId)?.name ?? pageId} không khai báo Instagram trong pages.json nên theo rule quảng cáo trên Instagram hiển thị bằng chính Page (không gửi instagram_user_id). Đúng rule; chỉ chưa thử Meta có nhận cách này không.`
+    );
+  }
 
   // ---- đối tượng ----
   const aud = pa.audience.byPillar[cParts[cn.pillar]] ?? pa.audience.default;
@@ -156,6 +160,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     ...(aud.genders ? { genders: aud.genders } : {}),
     targeting_automation: { advantage_audience: pa.advantageAudience },
   };
+  warnings.push('Không có ngày dừng (end_time) và không có spend_cap: theo rule mặc định của ad set và vì không có dòng ngân sách. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
   if (start.startTime) warnings.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
 
   // ---- ops ----
@@ -234,7 +239,14 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ].join(' · '),
     },
     creative: { action: 'Tạo', object: `Creative "${aiAdName(cfg.namePrefix)}"`, field: '—', old: '—', new: '—', note: `bài ${storyId} (Use existing post)${igId ? ' · Instagram của Page' : ''}` },
-    ad: { action: 'Tạo', object: `Ad "${aiAdName(cfg.namePrefix)}"`, field: 'status', old: '—', new: 'PAUSED', note: trackingSpecs ? 'tracking_specs theo ad-defaults' : 'không gửi tracking_specs' },
+    ad: {
+      action: 'Tạo',
+      object: `Ad "${aiAdName(cfg.namePrefix)}"`,
+      field: 'status',
+      old: '—',
+      new: 'PAUSED',
+      note: trackingSpecs ? 'tracking_specs theo ad-defaults.json' : 'không gửi tracking_specs (ad-defaults.json của tài khoản này khai báo null: đúng rule)',
+    },
   };
   for (const op of ops) op.summary = summaries[op.ref];
 

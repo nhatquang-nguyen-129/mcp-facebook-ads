@@ -189,7 +189,7 @@ export function createMcpServer({ store, client, cfg }) {
         'Lập plan chạy một bài viết có sẵn: campaign trùng tên đã có (tính cả camp đang tắt) thì thêm 1 ad set + 1 ad vào đó, ' +
         'chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED, ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ' +
         'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
-        'Chưa có bảng ngân sách: phải hỏi người dùng có chắc chắn tạo không, chỉ đặt no_budget_row_confirmed = true khi người dùng đồng ý rõ ràng. ' +
+        'Chưa có bảng ngân sách: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id.',
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
