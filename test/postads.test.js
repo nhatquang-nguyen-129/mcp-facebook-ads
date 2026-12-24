@@ -58,11 +58,12 @@ const build = (s, over = {}) =>
   buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, noBudgetRowConfirmed: true, now: NOON, ...over });
 
 describe('post-ads.json', () => {
-  test('bản trong rules-test đọc được, mã tỉnh chưa điền là null', () => {
+  test('bản trong rules-test đọc được, đủ mã tỉnh của 12 tỉnh', () => {
     const pa = loadPostAds(RULES_TEST_DIR);
     assert.equal(pa.objectives.Engage.objective, 'OUTCOME_ENGAGEMENT');
     assert.deepEqual(pa.locations.NAT, ['NOR', 'SOU']);
     assert.equal(pa.provinces.NOR.length + pa.provinces.SOU.length, 12);
+    assert.ok([...pa.provinces.NOR, ...pa.provinces.SOU].every((p) => /^\d+$/.test(p.key)));
   });
   test('rule chưa có file => null', () => {
     assert.equal(loadPostAds(join(RULES_TEST_DIR, 'accounts')), null);
@@ -167,7 +168,9 @@ describe('plan_post_ads', () => {
   });
 
   test('thiếu mã tỉnh => từ chối, chỉ cách tra, không chọn cả nước', async () => {
-    const s = setup({ over: { postAds: loadPostAds(RULES_TEST_DIR) } });
+    const j = rawPostAds();
+    j.provinces.NOR[0].key = null;
+    const s = setup({ over: { postAds: parsePostAds(j) } });
     await assert.rejects(build(s), /Chưa có mã tỉnh.*Hanoi.*search_locations/s);
   });
 

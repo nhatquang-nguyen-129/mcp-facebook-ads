@@ -47,7 +47,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   `url_tags` UTM cố định, `tracking_specs` = Pixel + app KidsPlaza như ad tạo tay, Product events để mặc định (ad.md A2–A6, A11–A14, giá trị trong `ad-defaults.json`).
 
 **Quy tắc chờ người dùng chốt:**
-- [ ] Mã tỉnh của Meta (`regions[].key`) cho 12 tỉnh có cửa hàng: Claude tra bằng tool `search_locations`, người dùng xác nhận, ghi vào `provinces` của `rules-test/kids/marketing/post-ads.json` (đang để `null`). Thiếu thì `plan_post_ads` từ chối → adset S11.
+- [ ] Mã tỉnh của Meta: 12 tỉnh đã tra và người dùng xác nhận (2026-12-24), đã ghi trong `rules-test/kids/marketing/post-ads.json`; chép sang `rules/` cùng file này khi duyệt. Cập nhật policy (adset S11) theo.
 - [ ] Pillar của các track ngoài `Category` và `SUP` → naming.
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 

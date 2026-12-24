@@ -59,22 +59,22 @@
   },
   "country_code": "VN",
   "provinces": {
-    "_note": "adset.md S11, naming 6.3: chỉ tỉnh có cửa hàng, không bao giờ chọn cả nước. key = regions[].key của Meta, tra bằng search_locations; null = chưa có, plan_post_ads từ chối.",
+    "_note": "adset.md S11, naming 6.3: chỉ tỉnh có cửa hàng, không bao giờ chọn cả nước. key = regions[].key của Meta, tra bằng search_locations và người dùng xác nhận 2026-12-24 (Nam Định 4149, không nhầm Bình Định 3986); null = chưa có, plan_post_ads từ chối.",
     "NOR": [
-      { "name": "Hanoi", "key": null },
-      { "name": "Haiphong", "key": null },
-      { "name": "Bắc Ninh", "key": null },
-      { "name": "Quảng Ninh", "key": null },
-      { "name": "Vĩnh Phúc", "key": null },
-      { "name": "Hải Dương", "key": null },
-      { "name": "Hưng Yên", "key": null },
-      { "name": "Nam Định", "key": null },
-      { "name": "Thái Nguyên", "key": null }
+      { "name": "Hanoi", "key": "3983" },
+      { "name": "Haiphong", "key": "4150" },
+      { "name": "Bắc Ninh", "key": "3961" },
+      { "name": "Quảng Ninh", "key": "3968" },
+      { "name": "Vĩnh Phúc", "key": "3982" },
+      { "name": "Hải Dương", "key": "4146" },
+      { "name": "Hưng Yên", "key": "4147" },
+      { "name": "Nam Định", "key": "4149" },
+      { "name": "Thái Nguyên", "key": "4156" }
     ],
     "SOU": [
-      { "name": "Ho Chi Minh City", "key": null },
-      { "name": "Đồng Nai", "key": null },
-      { "name": "Bình Dương", "key": null }
+      { "name": "Ho Chi Minh City", "key": "3984" },
+      { "name": "Đồng Nai", "key": "3977" },
+      { "name": "Bình Dương", "key": "4159" }
     ]
   },
   "locations": {
