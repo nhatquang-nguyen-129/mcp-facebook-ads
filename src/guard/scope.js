@@ -5,6 +5,7 @@ import { GuardError } from './errors.js';
 
 /**
  * Giai đoạn 1: chỉ campaign ngành hàng (track = Category), chưa cho tạo mới.
+ * Tài khoản có account.json allow_create: true (hiện chỉ tài khoản test) được tạo mới, vẫn chỉ trong các track dưới đây (config.js scopeFor).
  * Ngân sách luôn là ngân sách NGÀY đặt ở ad set (ABO) => không đổi ngân sách campaign, không dùng lifetime_budget.
  */
 export const AGENT_SCOPE = Object.freeze({
@@ -39,7 +40,7 @@ export function assertCreateInScope(scope, edge) {
   if (!scope.create) throw new GuardError('OUT_OF_SCOPE', `Tạo ${edge}: giai đoạn này agent chưa được tạo mới — làm thủ công trên Ads Manager.`);
 }
 
-function assertTrack(scope, name, where) {
+export function assertTrackInScope(scope, name, where) {
   if (scope.tracks === null) return; // không giới hạn track
   const track = campaignTrack(name);
   if (track === null) throw new GuardError('OUT_OF_SCOPE', `${where}: tên không đúng quy ước nên không xác định được track (${JSON.stringify(name)}).`);
@@ -58,10 +59,10 @@ export function assertUpdateInScope(scope, target, params) {
     }
   }
   if (target.type === 'campaign') {
-    assertTrack(scope, target.name, `Campaign ${target.id}`);
-    if ('name' in params) assertTrack(scope, params.name, 'Tên mới');
+    assertTrackInScope(scope, target.name, `Campaign ${target.id}`);
+    if ('name' in params) assertTrackInScope(scope, params.name, 'Tên mới');
   } else {
-    assertTrack(scope, target.campaign_name, `Campaign chứa ${target.type} ${target.id}`);
+    assertTrackInScope(scope, target.campaign_name, `Campaign chứa ${target.type} ${target.id}`);
   }
 }
 

@@ -68,7 +68,7 @@ export function validatePlanStructure(plan, cfg) {
   });
 }
 
-function newPlan(cfg, action, description) {
+export function newPlan(cfg, action, description) {
   return {
     schema_version: SCHEMA_VERSION,
     context: cfg.label,

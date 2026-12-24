@@ -7,7 +7,8 @@ import { GuardError, HaltError } from '../guard/index.js';
 import { redact } from '../redact.js';
 import { report, analyze } from '../report.js';
 import { check } from '../check.js';
-import { listCampaigns, readPost, getRules } from '../core/readers.js';
+import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
+import { buildPostAdsPlan } from '../core/postads.js';
 import {
   buildSetStatusPlan,
   buildSetBudgetPlan,
@@ -34,6 +35,8 @@ Quy trình bắt buộc cho MỌI thay đổi:
 4. Khi người dùng quay lại, gọi get_plan để đọc kết quả thật rồi báo lại. Chỉ gọi apply_plan khi người dùng yêu cầu chạy lại
    một plan đã duyệt mà chưa chạy được (ví dụ do dừng khẩn cấp hoặc giới hạn/ngày).
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
+Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy trình "Thêm bài mới" trong get_rules (adset): read_post, hỏi những gì rule bắt hỏi
+(ngành hàng, angle / content / type, thời hạn bài khuyến mại…), soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
 Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
 Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.`;
@@ -160,6 +163,56 @@ export function createMcpServer({ store, client, cfg }) {
       annotations: READ,
     },
     run(async ({ post, campaign_id, track }) => readPost(client, cfg, post, { campaignId: campaign_id, track }))
+  );
+
+  server.registerTool(
+    'search_locations',
+    {
+      title: 'Tra mã tỉnh / thành của Meta',
+      description:
+        'Tra mã region (key) của một tỉnh / thành trên Meta để điền vào post-ads.json. Chỉ đọc, không đổi gì. ' +
+        'Kết quả chỉ là gợi ý: đưa bảng cho người dùng xác nhận, không tự ghi vào rule.',
+      inputSchema: {
+        query: z.string().min(1).max(80).describe('Tên tỉnh / thành, ví dụ Hanoi, Ho Chi Minh City, Dong Nai'),
+        country_code: z.string().regex(/^[A-Z]{2}$/).optional().describe('Mặc định theo post-ads.json'),
+      },
+      annotations: READ,
+    },
+    run(async ({ query, country_code }) => searchLocations(client, cfg, query, { countryCode: country_code }))
+  );
+
+  server.registerTool(
+    'plan_post_ads',
+    {
+      title: 'Lập plan chạy quảng cáo từ bài viết có sẵn',
+      description:
+        'Lập plan chạy một bài viết có sẵn: campaign trùng tên đã có (tính cả camp đang tắt) thì thêm 1 ad set + 1 ad vào đó, ' +
+        'chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED, ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ' +
+        'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
+        'Chưa có bảng ngân sách: phải hỏi người dùng có chắc chắn tạo không, chỉ đặt no_budget_row_confirmed = true khi người dùng đồng ý rõ ràng. ' +
+        'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id.',
+      inputSchema: {
+        post: z.string().describe('Link bài hoặc ID <page>_<post>'),
+        campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
+        adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn'),
+        campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
+        daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
+        no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
+      },
+      annotations: PLAN,
+    },
+    run(async (a, extra) => {
+      await assertNotHalted();
+      const plan = await buildPostAdsPlan(client, cfg, {
+        post: a.post,
+        campaignName: a.campaign_name,
+        adsetName: a.adset_name,
+        campaignId: a.campaign_id,
+        dailyBudget: a.daily_budget_vnd,
+        noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
+      });
+      return saveAndShow(plan, extra);
+    })
   );
 
   server.registerTool(

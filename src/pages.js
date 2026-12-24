@@ -73,13 +73,18 @@ function readAccountRule(accountDir, name) {
 
 export const ENVIRONMENTS = Object.freeze(['prod', 'test']);
 
-/** account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không. Thiếu allow_activate => false. Hàm thuần. */
+/**
+ * account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không, có cho agent tạo mới không.
+ * Thiếu allow_activate / allow_create => false. Hàm thuần.
+ */
 export function parseAccount(json) {
   if (!ENVIRONMENTS.includes(json?.environment)) throw new Error(`account.json: environment phải là ${ENVIRONMENTS.join(' hoặc ')}.`);
   if (typeof json.label !== 'string' || !json.label.trim()) throw new Error('account.json: label phải là chuỗi không rỗng.');
   const allow = json.allow_activate ?? false;
   if (typeof allow !== 'boolean') throw new Error('account.json: allow_activate phải là true hoặc false.');
-  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow });
+  const create = json.allow_create ?? false;
+  if (typeof create !== 'boolean') throw new Error('account.json: allow_create phải là true hoặc false.');
+  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create });
 }
 
 export function loadAccount(accountDir) {

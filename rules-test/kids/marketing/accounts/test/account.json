@@ -1,6 +1,7 @@
 {
-  "_note": "MÔI TRƯỜNG TEST: tài khoản ACCOUNT=test trên BM dự phòng. Không đưa ID tài sản của main vào thư mục này. allow_activate = false: agent không bật được gì, mọi đối tượng nằm ở PAUSED (quyết định của người dùng 2026-12-23).",
+  "_note": "MÔI TRƯỜNG TEST: tài khoản ACCOUNT=test trên BM dự phòng. Không đưa ID tài sản của main vào thư mục này. allow_activate = false: agent không bật được gì, mọi đối tượng nằm ở PAUSED (quyết định của người dùng 2026-12-23). allow_create = true: agent được tạo campaign / ad set / ad (vẫn PAUSED, chỉ track Category) để thử quy trình gửi bài là set; main giữ giai đoạn 1 (quyết định của người dùng 2026-12-24).",
   "environment": "test",
   "label": "BM dự phòng",
-  "allow_activate": false
+  "allow_activate": false,
+  "allow_create": true
 }

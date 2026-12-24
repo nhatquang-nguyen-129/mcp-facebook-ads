@@ -1,0 +1,252 @@
+// Lập plan chạy quảng cáo từ một bài viết có sẵn (quy trình "Thêm bài mới" trong rule ad set của business).
+// Chỉ ĐỌC từ Meta. Campaign của tháng đã có thì thêm 1 ad set + 1 ad; chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED.
+// Mọi giá trị riêng của business (vị trí thành phần tên, objective, đối tượng, mã tỉnh…) lấy từ post-ads.json (postads-config.js).
+
+import { assertWriteAllowed, parseVnd, formatVnd, campaignTrack, aiAdName, GuardError } from '../guard/index.js';
+import { guardConfig } from '../config.js';
+import { pageInstagramForGuard, pageById } from '../pages.js';
+import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
+import { checkPost } from './readers.js';
+import { newPlan, validatePlanStructure } from './plans.js';
+
+const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
+const AI_SUFFIX = '|AI'; // camp cũ lỡ có đuôi |AI vẫn được coi là cùng tên (naming N14)
+
+/** Giờ Việt Nam của một thời điểm: { y, m (1-12), d, h }. */
+function vnParts(ms) {
+  const t = new Date(ms + VN_OFFSET_MS);
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours() };
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+/**
+ * Giờ bắt đầu theo rule lịch chạy: trước giờ cắt thì chạy ngay (không gửi start_time), từ giờ cắt trở đi thì 00:00 hôm sau (giờ VN).
+ * Trả { startTime: chuỗi ISO +0700 hoặc null, y, m } — y/m là tháng bắt đầu chạy, dùng để so với tên campaign.
+ */
+export function startOf(nowMs, lateStartHour) {
+  const p = vnParts(nowMs);
+  if (p.h < lateStartHour) return { startTime: null, y: p.y, m: p.m };
+  const next = vnParts(Date.UTC(p.y, p.m - 1, p.d + 1) - VN_OFFSET_MS);
+  return { startTime: `${next.y}-${pad(next.m)}-${pad(next.d)}T00:00:00+0700`, y: next.y, m: next.m };
+}
+
+function splitName(name, segments, what) {
+  const parts = String(name ?? '').split('|');
+  if (parts.length !== segments || parts.some((p) => !/^[A-Za-z0-9]+$/.test(p))) {
+    throw new Error(`Tên ${what} phải có đúng ${segments} thành phần chữ/số ngăn bằng "|" (nhận: ${JSON.stringify(name)}). Đọc get_rules naming-convention.`);
+  }
+  return parts;
+}
+
+/** Loại bài (Post / Video…) theo media_type của Meta và bảng format_by_media. null = không xác định. */
+function postFormat(post, formats) {
+  const att = post.attachments?.data?.[0];
+  const kinds = [att?.media_type, att?.type, post.status_type].filter(Boolean).map((k) => String(k).toLowerCase());
+  for (const [code, list] of Object.entries(formats)) if (kinds.some((k) => list.includes(k))) return code;
+  return null;
+}
+
+/** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
+async function findCampaigns(client, cfg, name) {
+  const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,effective_status,daily_budget,lifetime_budget' }, 10);
+  return rows.filter((c) => c.name === name || c.name === name + AI_SUFFIX);
+}
+
+/**
+ * opts: { post, campaignName, adsetName, campaignId?, dailyBudget?, noBudgetRowConfirmed, now? }
+ * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
+ */
+export async function buildPostAdsPlan(client, cfg, opts) {
+  const pa = cfg.postAds;
+  if (!pa) throw new Error('Business này chưa có post-ads.json trong thư mục rule: chưa lập được plan chạy bài.');
+  const gcfg = guardConfig(cfg);
+  if (!gcfg.scope.create) {
+    throw new GuardError('OUT_OF_SCOPE', 'Tài khoản này chưa cho agent tạo mới (giai đoạn 1): chuẩn bị tên, ngân sách để người dùng tự tạo trên Ads Manager.');
+  }
+  const now = opts.now ?? Date.now();
+  const warnings = [];
+
+  // ---- tên campaign và ad set ----
+  const cn = pa.campaignName;
+  const cParts = splitName(opts.campaignName, cn.segments, 'campaign');
+  const campaignName = cParts.join('|');
+  const track = campaignTrack(campaignName);
+  if (!track) throw new Error(`Tên campaign ${JSON.stringify(campaignName)} không xác định được track.`);
+  const obj = pa.objectives[cParts[cn.objective]];
+  if (!obj) throw new Error(`Objective "${cParts[cn.objective]}" trong tên campaign không thuộc loại agent được tạo (${Object.keys(pa.objectives).join(', ')}).`);
+  const opt = obj.optimizations[cParts[cn.optimization]];
+  if (!opt) {
+    throw new Error(`Optimization "${cParts[cn.optimization]}" không dùng được với ${cParts[cn.objective]} khi chạy bài có sẵn (chỉ ${Object.keys(obj.optimizations).join(', ')}).`);
+  }
+  const campaignRegions = pa.locations[cParts[cn.region]];
+  if (!campaignRegions) throw new Error(`Vùng "${cParts[cn.region]}" trong tên campaign không có trong post-ads.json (chỉ ${Object.keys(pa.locations).join(', ')}).`);
+
+  const start = startOf(now, pa.lateStartHour);
+  const runYear = String(start.y);
+  const runMonth = pa.campaignName.months[start.m - 1];
+  if (cParts[cn.year] !== runYear || cParts[cn.month] !== runMonth) {
+    throw new Error(
+      `Tên campaign ghi ${cParts[cn.month]} ${cParts[cn.year]} nhưng ad set sẽ bắt đầu chạy tháng ${runMonth} ${runYear} (giờ VN${start.startTime ? `, sau ${pa.lateStartHour}:00 nên chạy từ 00:00 hôm sau` : ''}). ` +
+        'Camp chỉ chạy đúng tháng trong tên: sửa tên theo tháng chạy hoặc hỏi người dùng.'
+    );
+  }
+
+  const an = pa.adsetName;
+  const aParts = splitName(opts.adsetName, an.segments, 'ad set');
+  const adsetName = aParts.join('|');
+  const locCode = aParts[an.location];
+  const regions = pa.locations[locCode];
+  if (!regions) throw new Error(`Location "${locCode}" trong tên ad set không có trong post-ads.json (chỉ ${Object.keys(pa.locations).join(', ')}).`);
+  const outside = regions.filter((r) => !campaignRegions.includes(r));
+  if (outside.length) throw new Error(`Location ${locCode} của ad set vượt ra ngoài vùng ${cParts[cn.region]} của campaign.`);
+  const provinces = regions.flatMap((r) => pa.provinces[r]);
+  const noKey = provinces.filter((p) => !p.key).map((p) => p.name);
+  if (noKey.length) {
+    throw new Error(`Chưa có mã tỉnh của Meta cho: ${noKey.join(', ')}. Tra bằng search_locations, người dùng xác nhận rồi điền vào post-ads.json (provinces). Không chọn cả nước thay thế.`);
+  }
+
+  // ---- ngân sách ----
+  const daily = parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
+  if (opts.noBudgetRowConfirmed !== true) {
+    throw new Error(`Chưa đối chiếu được bảng ngân sách (chưa có tool đọc sheet). Hỏi người dùng: "Campaign ${campaignName} không có trong bảng ngân sách, có chắc chắn tạo không?" Người dùng đồng ý rõ ràng thì gọi lại với no_budget_row_confirmed = true.`);
+  }
+  warnings.push(`Không đối chiếu bảng ngân sách (người dùng đã xác nhận tạo khi không có dòng ngân sách): không đặt spend_cap, không so với ngân sách tổng.`);
+
+  // ---- campaign có sẵn hay tạo mới ----
+  let existing = null;
+  if (opts.campaignId) {
+    const t = await client.fetchTarget(opts.campaignId);
+    if (t.type !== 'campaign') throw new Error(`ID ${opts.campaignId} là ${t.type}, không phải campaign.`);
+    if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${opts.campaignId} thuộc tài khoản quảng cáo khác.`);
+    if (t.name !== campaignName && t.name !== campaignName + AI_SUFFIX) throw new Error(`Campaign ${opts.campaignId} tên "${t.name}", không khớp tên ${campaignName}.`);
+    const full = (await findCampaigns(client, cfg, campaignName)).find((c) => String(c.id) === String(t.id));
+    existing = full ?? { id: String(t.id), name: t.name, daily_budget: t.daily_budget, lifetime_budget: t.lifetime_budget };
+  } else {
+    const found = await findCampaigns(client, cfg, campaignName);
+    if (found.length > 1) {
+      throw new Error(`Có ${found.length} campaign cùng tên ${campaignName}: ${found.map((c) => `${c.id} (${c.effective_status})`).join(', ')}. Hỏi người dùng chọn rồi gọi lại với campaign_id.`);
+    }
+    existing = found[0] ?? null;
+  }
+  if (existing) {
+    if (existing.objective && existing.objective !== obj.objective) throw new Error(`Campaign ${existing.id} có objective ${existing.objective}, tên ghi ${cParts[cn.objective]} (${obj.objective}).`);
+    if (Number(existing.daily_budget) || Number(existing.lifetime_budget)) {
+      throw new Error(`Campaign ${existing.id} đặt ngân sách ở campaign (CBO): không thêm ad set; ngân sách phải ở ad set.`);
+    }
+  }
+
+  // ---- bài viết ----
+  const pr = await checkPost(client, cfg, opts.post, existing ? { campaignId: existing.id } : { track });
+  if (!pr.ok) throw new Error(`KHÔNG ĐƯỢC CHẠY bài ${pr.storyId}: ${pr.reasons.join(' ')}`);
+  const storyId = pr.storyId;
+  const pageId = storyId.split('_')[0];
+  const fmt = postFormat(pr.post, pa.formats);
+  if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
+  if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
+  const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
+  if (!igId) warnings.push(`Page ${pageById(cfg.pages, pageId)?.name ?? pageId} chưa có Instagram: không gửi tài khoản Instagram, chưa xác minh Meta xử lý vị trí Instagram thế nào.`);
+
+  // ---- đối tượng ----
+  const aud = pa.audience.byPillar[cParts[cn.pillar]] ?? pa.audience.default;
+  const targeting = {
+    geo_locations: { regions: provinces.map((p) => ({ key: p.key })) },
+    age_min: aud.age_min,
+    age_max: aud.age_max,
+    ...(aud.genders ? { genders: aud.genders } : {}),
+    targeting_automation: { advantage_audience: pa.advantageAudience },
+  };
+  if (start.startTime) warnings.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
+
+  // ---- ops ----
+  const ops = [];
+  if (!existing) {
+    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, status: 'PAUSED' }, force: false });
+  }
+  const { optimization_goal, ...optExtra } = opt;
+  ops.push({
+    ref: 'adset',
+    method: 'POST',
+    path: `/act_${cfg.accountId}/adsets`,
+    params: {
+      name: adsetName,
+      campaign_id: existing ? String(existing.id) : '$ref:campaign',
+      daily_budget: String(daily),
+      ...pa.adsetParams,
+      optimization_goal,
+      ...optExtra,
+      targeting,
+      ...(start.startTime ? { start_time: start.startTime } : {}),
+      status: 'PAUSED',
+    },
+    force: false,
+  });
+  ops.push({
+    ref: 'creative',
+    method: 'POST',
+    path: `/act_${cfg.accountId}/adcreatives`,
+    params: {
+      name: aiAdName(cfg.namePrefix),
+      object_story_id: storyId,
+      url_tags: cfg.adDefaults?.urlTags,
+      contextual_multi_ads: { enroll_status: 'OPT_OUT' },
+      ...(igId ? { instagram_user_id: igId } : {}),
+    },
+    force: false,
+  });
+  const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
+  ops.push({
+    ref: 'ad',
+    method: 'POST',
+    path: `/act_${cfg.accountId}/ads`,
+    params: {
+      name: aiAdName(cfg.namePrefix),
+      adset_id: '$ref:adset',
+      creative: { creative_id: '$ref:creative' },
+      ...(trackingSpecs ? { tracking_specs: trackingSpecs } : {}),
+      status: 'PAUSED',
+    },
+    force: false,
+  });
+
+  const structure = oneAdPerAdsetProblems(ops);
+  if (structure.length) throw new GuardError('ONE_AD_PER_ADSET', `Plan sai cấu trúc 1-N-N:\n  ${structure.join('\n  ')}`);
+  const adLinks = buildAdLinks(ops, existing ? { [String(existing.id)]: existing.name } : {});
+  ops.forEach((op, i) => assertWriteAllowed(op, { config: gcfg, adLink: adLinks[i], now }));
+
+  // ---- bảng ----
+  const where = provinces.map((p) => p.name).join(', ');
+  const summaries = {
+    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective} · ngân sách ở ad set · không spend_cap` },
+    adset: {
+      action: 'Tạo',
+      object: `Ad set "${adsetName}"`,
+      field: 'daily_budget',
+      old: '—',
+      new: formatVnd(daily),
+      note: [
+        existing ? `trong camp có sẵn ${existing.id}` : 'trong camp mới',
+        optimization_goal,
+        `${locCode}: ${where}`,
+        `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
+        start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : 'chạy ngay khi bật',
+        'PAUSED',
+      ].join(' · '),
+    },
+    creative: { action: 'Tạo', object: `Creative "${aiAdName(cfg.namePrefix)}"`, field: '—', old: '—', new: '—', note: `bài ${storyId} (Use existing post)${igId ? ' · Instagram của Page' : ''}` },
+    ad: { action: 'Tạo', object: `Ad "${aiAdName(cfg.namePrefix)}"`, field: 'status', old: '—', new: 'PAUSED', note: trackingSpecs ? 'tracking_specs theo ad-defaults' : 'không gửi tracking_specs' },
+  };
+  for (const op of ops) op.summary = summaries[op.ref];
+
+  const plan = newPlan(
+    cfg,
+    'post-ads',
+    existing
+      ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả PAUSED`
+      : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
+  );
+  plan.ops = ops;
+  plan.warnings = warnings;
+  validatePlanStructure(plan, cfg);
+  return plan;
+}

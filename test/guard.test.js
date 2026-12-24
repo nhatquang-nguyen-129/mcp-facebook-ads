@@ -58,17 +58,18 @@ describe('VND: tiền tệ không thập phân, không nhân 100', () => {
 describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   test('tạo mới vượt trần bị chặn', () => {
     rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', daily_budget: 2_000_001 }), 'BUDGET_CAP');
-    rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', daily_budget: '5.000.000' }), 'BUDGET_CAP');
   });
   test('cập nhật vượt trần bị chặn kể cả --force', () => {
     const t = adset({ daily_budget: '1900000' });
     rejects(() => update({ daily_budget: 2_100_000 }, t, true), 'BUDGET_CAP');
   });
-  test('lifetime_budget quy đổi theo số ngày, thiếu end_time thì chặn', () => {
-    rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', lifetime_budget: 1_000_000 }), 'LIFETIME_NO_END');
+  test('lifetime_budget (ad set có sẵn) quy đổi theo số ngày, thiếu end_time thì chặn', () => {
+    const noEnd = adset({ daily_budget: undefined, lifetime_budget: '5000000' });
+    rejects(() => update({ lifetime_budget: 5_500_000 }, noEnd), 'LIFETIME_NO_END');
     const end = new Date(NOW + 3 * 86_400_000).toISOString();
-    assert.doesNotThrow(() => create('adsets', { name: '[AI] a', status: 'PAUSED', lifetime_budget: 6_000_000, end_time: end }));
-    rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', lifetime_budget: 6_000_001, end_time: end }), 'BUDGET_CAP');
+    const t = adset({ daily_budget: undefined, lifetime_budget: '5000000', end_time: end });
+    assert.doesNotThrow(() => update({ lifetime_budget: 6_000_000 }, t));
+    rejects(() => update({ lifetime_budget: 6_000_001 }, t), 'BUDGET_CAP');
   });
   test('bid_amount vượt trần bị chặn', () => {
     rejects(() => update({ bid_amount: 3_000_000 }), 'BUDGET_CAP');
@@ -310,4 +311,28 @@ describe('Bật (ACTIVE) theo tài khoản (account.json allow_activate)', () =>
     assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/campaigns', params: { name: 'x', status: 'ACTIVE' } }, { config: NO, now: NOW }), (e) => e.code === 'CREATE_NOT_PAUSED');
   });
   test('tài khoản cho bật: ACTIVE qua được', () => assert.doesNotThrow(() => upd(CFG, { status: 'ACTIVE' })));
+});
+
+describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', () => {
+  const SCOPED = { ...CFG, scope: { tracks: ['Category'], fields: null, create: true } };
+  const createIn = (cfg, edge, params, adLink) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, { config: cfg, now: NOW, adLink });
+  test('campaign không có ngân sách, ad set không dùng lifetime_budget', () => {
+    rejects(() => create('campaigns', { name: CAT, status: 'PAUSED', daily_budget: '500000' }), 'BUDGET_LEVEL');
+    rejects(() => create('campaigns', { name: CAT, status: 'PAUSED', lifetime_budget: '500000' }), 'BUDGET_LEVEL');
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', lifetime_budget: 1_000_000 }), 'BUDGET_LEVEL');
+    assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED' }));
+  });
+  test('tạo campaign chỉ trong track được phép', () => {
+    assert.doesNotThrow(() => createIn(SCOPED, 'campaigns', { name: CAT, status: 'PAUSED' }));
+    rejects(() => createIn(SCOPED, 'campaigns', { name: 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot', status: 'PAUSED' }), 'OUT_OF_SCOPE');
+    rejects(() => createIn(SCOPED, 'campaigns', { name: 'Tin nhắn - Cầu Giấy', status: 'PAUSED' }), 'OUT_OF_SCOPE');
+  });
+  test('tạo ad (kèm ad set) chỉ trong campaign thuộc track được phép, kể cả khi Page được khai báo cho track đó', () => {
+    const cfg = { ...SCOPED, pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [{ id: '999888', alias: 'kidsplaza' }] } };
+    assert.doesNotThrow(() => createIn(cfg, 'ads', AD_OK, LINK_OK));
+    rejects(() => createIn(cfg, 'ads', AD_OK, { campaignName: 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot', objectStoryId: '999888_1' }), 'OUT_OF_SCOPE');
+  });
+  test('giai đoạn chưa mở tạo mới vẫn chặn', () => {
+    rejects(() => createIn({ ...SCOPED, scope: { tracks: ['Category'], fields: null, create: false } }, 'campaigns', { name: CAT, status: 'PAUSED' }), 'OUT_OF_SCOPE');
+  });
 });

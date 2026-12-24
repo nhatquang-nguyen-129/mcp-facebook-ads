@@ -262,3 +262,27 @@ export function getRules(rules, topic) {
   const own = join(rules.accountDir, file);
   return readFileSync(existsSync(own) ? own : join(rules.dir, file), 'utf8');
 }
+
+// ---------- mã địa điểm ----------
+/**
+ * Tra mã tỉnh / thành (regions[].key) của Meta để điền vào post-ads.json. Chỉ đọc (Targeting Search, type adgeolocation).
+ * Kết quả là gợi ý: người dùng xác nhận đúng tỉnh rồi mới ghi vào rule.
+ */
+export async function searchLocations(client, cfg, query, { countryCode } = {}) {
+  const q = String(query || '').trim();
+  if (!q || q.length > 80) throw new Error('Nhập tên tỉnh / thành cần tra (tối đa 80 ký tự).');
+  const country = countryCode || cfg.postAds?.countryCode;
+  if (!country || !/^[A-Z]{2}$/.test(country)) throw new Error('Thiếu mã quốc gia (country_code trong post-ads.json hoặc tham số).');
+  const r = await client.get('/search', { type: 'adgeolocation', location_types: ['region'], country_code: country, q, limit: 10 });
+  const rows = (r.data || []).filter((x) => x.type === 'region' && x.country_code === country);
+  if (!rows.length) return `Không tìm thấy tỉnh / thành nào khớp "${q}" ở ${country}. Thử tên tiếng Anh hoặc không dấu (ví dụ Hanoi, Ho Chi Minh City, Dong Nai).`;
+  const table = mdTable(
+    rows.map((x) => ({ key: String(x.key), name: x.name, country: x.country_name ?? x.country_code })),
+    [
+      { key: 'key', label: 'Mã (key)' },
+      { key: 'name', label: 'Tên trên Meta' },
+      { key: 'country', label: 'Quốc gia' },
+    ]
+  );
+  return `Kết quả tra "${q}" (gợi ý, người dùng xác nhận đúng tỉnh rồi mới ghi vào post-ads.json):\n\n${table}`;
+}

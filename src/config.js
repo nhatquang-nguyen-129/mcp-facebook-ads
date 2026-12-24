@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
 import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, loadAdDefaults, loadAccount } from './pages.js';
+import { loadPostAds } from './postads-config.js';
 import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -156,7 +157,9 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     environment: acct.environment, // prod | test, theo account.json
     accountLabel: acct.label,
     allowActivate: acct.allowActivate,
+    allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
     rules,
+    postAds: loadPostAds(rules.dir), // post-ads.json của business; thiếu => null, chưa lập plan chạy bài được
     pages: pages ?? loadPages(rules.accountDir),
     adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),
     budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
@@ -188,6 +191,15 @@ export function guardConfig(cfg) {
     urlTags: cfg.adDefaults?.urlTags,
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
-    scope: cfg.scope ?? AGENT_SCOPE, // cấu hình thật không đặt scope => luôn là AGENT_SCOPE; chỉ test truyền khác
+    scope: scopeFor(cfg),
   };
+}
+
+/**
+ * Cấu hình thật không đặt scope => AGENT_SCOPE (chỉ test truyền khác).
+ * account.json allow_create: true chỉ mở thêm việc TẠO MỚI; track và field được sửa giữ nguyên như AGENT_SCOPE.
+ */
+function scopeFor(cfg) {
+  const base = cfg.scope ?? AGENT_SCOPE;
+  return cfg.allowCreate === true && !base.create ? Object.freeze({ ...base, create: true }) : base;
 }

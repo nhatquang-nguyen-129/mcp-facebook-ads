@@ -1,0 +1,88 @@
+{
+  "_note": "MÔI TRƯỜNG TEST. Cấu hình máy đọc cho plan_post_ads (chạy quảng cáo từ bài viết có sẵn). Code đọc file này; giá trị phải khớp campaign.md, adset.md, ad.md, naming-convention.md và policy.json. Chép sang rules/kids/marketing/ khi người dùng duyệt.",
+  "campaign_name": {
+    "_note": "Vị trí thành phần trong tên campaign (đếm từ 0), naming mục 1: objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group",
+    "segments": 10,
+    "objective": 0,
+    "region": 2,
+    "year": 4,
+    "month": 5,
+    "optimization": 6,
+    "pillar": 8,
+    "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  },
+  "adset_name": {
+    "_note": "Vị trí thành phần trong tên ad set, naming mục 2: location|gender|age|audience|format|strategy|angle|content|type",
+    "segments": 9,
+    "location": 0,
+    "format": 4
+  },
+  "objectives": {
+    "_note": "campaign.md C7, C23; adset.md S14, S15. Agent chỉ tạo Reach / Engage từ bài có sẵn. destination_type ON_POST và frequency_control_specs kiểm lại ở lần tạo thật đầu tiên.",
+    "Engage": {
+      "objective": "OUTCOME_ENGAGEMENT",
+      "optimizations": {
+        "PPE": { "optimization_goal": "POST_ENGAGEMENT", "destination_type": "ON_POST" }
+      }
+    },
+    "Reach": {
+      "objective": "OUTCOME_AWARENESS",
+      "optimizations": {
+        "CPR": {
+          "optimization_goal": "REACH",
+          "frequency_control_specs": [{ "event": "IMPRESSIONS", "interval_days": 7, "max_frequency": 5 }]
+        }
+      }
+    }
+  },
+  "format_by_media": {
+    "_note": "Thành phần format của tên ad set theo loại bài Meta trả (attachments.media_type / type, status_type). ad.md A10: lệch thì plan cảnh báo.",
+    "Post": ["photo", "album", "status", "link", "share", "added_photos", "mobile_status_update"],
+    "Video": ["video", "video_inline", "video_autoplay", "reel", "added_video"]
+  },
+  "campaign_params": {
+    "buying_type": "AUCTION",
+    "special_ad_categories": [],
+    "is_adset_budget_sharing_enabled": false
+  },
+  "adset_params": {
+    "billing_event": "IMPRESSIONS",
+    "bid_strategy": "LOWEST_COST_WITHOUT_CAP"
+  },
+  "advantage_audience": 0,
+  "audience": {
+    "_note": "adset.md S12 (policy adset.category_audience). Không gửi genders = tất cả.",
+    "default": { "age_min": 22, "age_max": 44 },
+    "by_pillar": {
+      "MeBau": { "age_min": 18, "age_max": 35, "genders": [2] }
+    }
+  },
+  "country_code": "VN",
+  "provinces": {
+    "_note": "adset.md S11, naming 6.3: chỉ tỉnh có cửa hàng, không bao giờ chọn cả nước. key = regions[].key của Meta, tra bằng search_locations; null = chưa có, plan_post_ads từ chối.",
+    "NOR": [
+      { "name": "Hanoi", "key": null },
+      { "name": "Haiphong", "key": null },
+      { "name": "Bắc Ninh", "key": null },
+      { "name": "Quảng Ninh", "key": null },
+      { "name": "Vĩnh Phúc", "key": null },
+      { "name": "Hải Dương", "key": null },
+      { "name": "Hưng Yên", "key": null },
+      { "name": "Nam Định", "key": null },
+      { "name": "Thái Nguyên", "key": null }
+    ],
+    "SOU": [
+      { "name": "Ho Chi Minh City", "key": null },
+      { "name": "Đồng Nai", "key": null },
+      { "name": "Bình Dương", "key": null }
+    ]
+  },
+  "locations": {
+    "_note": "Mã location của ad set (naming AS3) → các vùng trong provinces. NAT = NOR + SOU, không phải cả nước.",
+    "NAT": ["NOR", "SOU"],
+    "NOR": ["NOR"],
+    "SOU": ["SOU"]
+  },
+  "default_daily_budget": 100000,
+  "late_start_hour": 20
+}

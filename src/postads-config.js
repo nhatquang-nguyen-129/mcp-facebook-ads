@@ -1,0 +1,141 @@
+// Đọc post-ads.json: cấu hình máy đọc cho việc chạy quảng cáo từ bài viết có sẵn (plan_post_ads).
+// Code không biết gì về business: vị trí thành phần trong tên, objective, optimization, đối tượng, mã tỉnh… đều do file này khai báo.
+// File nằm ở rules/{COMPANY}/{DEPARTMENT}/post-ads.json. Không có file => null (tool báo chưa cấu hình).
+
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const CODE_RE = /^[A-Za-z0-9]+$/;
+const KEY_RE = /^\d+$/;
+
+function bad(msg) {
+  throw new Error(`post-ads.json: ${msg}`);
+}
+
+function obj(v, where) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) bad(`${where} phải là object.`);
+  return v;
+}
+
+function index(v, max, where) {
+  if (!Number.isInteger(v) || v < 0 || v >= max) bad(`${where} phải là vị trí 0…${max - 1}.`);
+  return v;
+}
+
+function age(v, where) {
+  if (!Number.isInteger(v) || v < 13 || v > 65) bad(`${where} phải là số nguyên 13…65.`);
+  return v;
+}
+
+function audience(a, where) {
+  obj(a, where);
+  const out = { age_min: age(a.age_min, `${where}.age_min`), age_max: age(a.age_max, `${where}.age_max`) };
+  if (out.age_min > out.age_max) bad(`${where}: age_min lớn hơn age_max.`);
+  if (a.genders !== undefined) {
+    if (!Array.isArray(a.genders) || !a.genders.length || a.genders.some((g) => g !== 1 && g !== 2)) bad(`${where}.genders chỉ gồm 1 (nam) hoặc 2 (nữ).`);
+    out.genders = [...a.genders];
+  }
+  return Object.freeze(out);
+}
+
+/** Kiểm tra và chuẩn hoá nội dung post-ads.json. Hàm thuần. */
+export function parsePostAds(json) {
+  obj(json, 'nội dung');
+
+  const cn = obj(json.campaign_name, 'campaign_name');
+  if (!Number.isInteger(cn.segments) || cn.segments < 2) bad('campaign_name.segments phải là số nguyên ≥ 2.');
+  const campaignName = { segments: cn.segments };
+  for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  if (!Array.isArray(cn.months) || cn.months.length !== 12 || cn.months.some((m) => typeof m !== 'string' || !CODE_RE.test(m))) {
+    bad('campaign_name.months phải là 12 mã tháng (Jan … Dec).');
+  }
+  campaignName.months = Object.freeze([...cn.months]);
+
+  const an = obj(json.adset_name, 'adset_name');
+  if (!Number.isInteger(an.segments) || an.segments < 2) bad('adset_name.segments phải là số nguyên ≥ 2.');
+  const adsetName = { segments: an.segments, location: index(an.location, an.segments, 'adset_name.location'), format: index(an.format, an.segments, 'adset_name.format') };
+
+  const objectives = {};
+  for (const [code, o] of Object.entries(obj(json.objectives, 'objectives'))) {
+    if (code.startsWith('_')) continue;
+    if (!CODE_RE.test(code)) bad(`objectives: mã "${code}" chỉ gồm chữ và số.`);
+    obj(o, `objectives.${code}`);
+    if (typeof o.objective !== 'string' || !/^OUTCOME_[A-Z_]+$/.test(o.objective)) bad(`objectives.${code}.objective phải là OUTCOME_… của Meta.`);
+    const opts = {};
+    for (const [oc, spec] of Object.entries(obj(o.optimizations, `objectives.${code}.optimizations`))) {
+      if (!CODE_RE.test(oc)) bad(`objectives.${code}.optimizations: mã "${oc}" chỉ gồm chữ và số.`);
+      obj(spec, `objectives.${code}.optimizations.${oc}`);
+      if (typeof spec.optimization_goal !== 'string' || !/^[A-Z_]+$/.test(spec.optimization_goal)) bad(`objectives.${code}.optimizations.${oc}.optimization_goal không hợp lệ.`);
+      opts[oc] = Object.freeze(structuredClone(spec));
+    }
+    if (!Object.keys(opts).length) bad(`objectives.${code}.optimizations trống.`);
+    objectives[code] = Object.freeze({ objective: o.objective, optimizations: Object.freeze(opts) });
+  }
+  if (!Object.keys(objectives).length) bad('objectives trống.');
+
+  const formats = {};
+  for (const [code, types] of Object.entries(obj(json.format_by_media, 'format_by_media'))) {
+    if (code.startsWith('_')) continue;
+    if (!Array.isArray(types) || types.some((t) => typeof t !== 'string')) bad(`format_by_media.${code} phải là mảng chuỗi.`);
+    formats[code] = Object.freeze(types.map((t) => t.toLowerCase()));
+  }
+
+  const provinces = {};
+  for (const [region, list] of Object.entries(obj(json.provinces, 'provinces'))) {
+    if (region.startsWith('_')) continue;
+    if (!CODE_RE.test(region)) bad(`provinces: mã vùng "${region}" chỉ gồm chữ và số.`);
+    if (!Array.isArray(list) || !list.length) bad(`provinces.${region} phải là mảng không rỗng.`);
+    provinces[region] = Object.freeze(
+      list.map((p, i) => {
+        obj(p, `provinces.${region}[${i}]`);
+        if (typeof p.name !== 'string' || !p.name.trim()) bad(`provinces.${region}[${i}].name trống.`);
+        const key = p.key === null || p.key === undefined || p.key === '' ? null : String(p.key);
+        if (key !== null && !KEY_RE.test(key)) bad(`provinces.${region}[${i}].key chỉ gồm chữ số (mã region của Meta).`);
+        return Object.freeze({ name: p.name.trim(), key });
+      })
+    );
+  }
+  const locations = {};
+  for (const [code, regions] of Object.entries(obj(json.locations, 'locations'))) {
+    if (code.startsWith('_')) continue;
+    if (!CODE_RE.test(code)) bad(`locations: mã "${code}" chỉ gồm chữ và số.`);
+    if (!Array.isArray(regions) || !regions.length || regions.some((r) => !provinces[r])) bad(`locations.${code} phải là mảng mã vùng có trong provinces.`);
+    locations[code] = Object.freeze([...regions]);
+  }
+
+  const aud = obj(json.audience, 'audience');
+  const byPillar = {};
+  for (const [p, a] of Object.entries(aud.by_pillar ?? {})) {
+    if (p.startsWith('_')) continue;
+    byPillar[p] = audience(a, `audience.by_pillar.${p}`);
+  }
+
+  const budget = json.default_daily_budget;
+  if (!Number.isSafeInteger(budget) || budget <= 0) bad('default_daily_budget phải là số nguyên dương (VND).');
+  const late = json.late_start_hour;
+  if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
+  if (typeof json.country_code !== 'string' || !/^[A-Z]{2}$/.test(json.country_code)) bad('country_code phải là mã quốc gia 2 chữ in hoa.');
+  if (json.advantage_audience !== 0 && json.advantage_audience !== 1) bad('advantage_audience phải là 0 hoặc 1.');
+
+  return Object.freeze({
+    campaignName: Object.freeze(campaignName),
+    adsetName: Object.freeze(adsetName),
+    objectives: Object.freeze(objectives),
+    formats: Object.freeze(formats),
+    provinces: Object.freeze(provinces),
+    locations: Object.freeze(locations),
+    audience: Object.freeze({ default: audience(aud.default, 'audience.default'), byPillar: Object.freeze(byPillar) }),
+    campaignParams: Object.freeze(structuredClone(obj(json.campaign_params, 'campaign_params'))),
+    adsetParams: Object.freeze(structuredClone(obj(json.adset_params, 'adset_params'))),
+    advantageAudience: json.advantage_audience,
+    defaultDailyBudget: budget,
+    lateStartHour: late,
+    countryCode: json.country_code,
+  });
+}
+
+export function loadPostAds(rulesDir) {
+  const file = join(rulesDir, 'post-ads.json');
+  if (!existsSync(file)) return null;
+  return parsePostAds(JSON.parse(readFileSync(file, 'utf8')));
+}

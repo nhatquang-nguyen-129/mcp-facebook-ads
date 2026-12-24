@@ -82,9 +82,9 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
    Guard kiểm tra lại Page với track ở lệnh tạo ad, cả lúc lập plan và lúc chạy plan đã duyệt.
 7. Trình bảng plan, chờ duyệt, rồi mới apply.
 
-**Chưa chạy được bằng công cụ:** CLI chưa có lệnh liệt kê campaign, thêm ad set / ad vào campaign đã có, hay tạo campaign theo tên mới;
-`report` chỉ hiện camp có chi tiêu nên **không** đủ để kết luận "chưa có camp". Trước khi có lệnh, agent chỉ chuẩn bị tên, số tiền
-và phương án, người dùng tự thao tác trên Ads Manager.
+**Công cụ (bản test):** `plan_post_ads` làm bước 2–7 (tìm campaign trùng tên kể cả camp đang tắt, thêm ad set + ad hoặc tạo camp mới, mọi thứ PAUSED); tham số setup ở [post-ads.json](post-ads.json).
+Chỉ tài khoản có `allow_create: true` (account.json) mới được tạo. Bước 1 chưa có tool đọc bảng ngân sách: luôn hỏi xác nhận theo C25.
+Tỉnh lấy theo `location` của tên ad set; mã tỉnh của Meta tra bằng `search_locations`, người dùng xác nhận rồi mới ghi vào post-ads.json.
 
 ## Khuyến nghị
 

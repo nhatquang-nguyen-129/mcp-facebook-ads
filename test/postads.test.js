@@ -1,0 +1,266 @@
+// plan_post_ads: chạy quảng cáo từ bài có sẵn (core/postads.js) và cấu hình post-ads.json — KHÔNG gọi Meta API.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
+import { parsePostAds, loadPostAds } from '../src/postads-config.js';
+import { parseAccount } from '../src/pages.js';
+import { guardConfig, PATHS } from '../src/config.js';
+import { GuardError } from '../src/guard/index.js';
+import { testConfig, CAT } from './helpers.js';
+
+const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const rawPostAds = () => JSON.parse(readFileSync(join(RULES_TEST_DIR, 'post-ads.json'), 'utf8'));
+
+/** post-ads.json của rules-test, điền mã tỉnh giả 1001, 1002… */
+function postAdsWithKeys() {
+  const j = rawPostAds();
+  let n = 1000;
+  for (const [region, list] of Object.entries(j.provinces)) {
+    if (region.startsWith('_')) continue;
+    for (const p of list) p.key = String(++n);
+  }
+  return parsePostAds(j);
+}
+
+const NOON = Date.parse('2026-12-15T03:00:00Z'); // 10:00 giờ VN
+const LATE = Date.parse('2026-12-15T13:30:00Z'); // 20:30 giờ VN
+const ADSET = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+const POSTS = {
+  '999888_1': { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'photo' }] } },
+  '999888_2': { id: '999888_2', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'video' }] } },
+  '777666_3': { id: '777666_3', from: { id: '777666', name: 'Vệ tinh A' }, is_published: true },
+};
+
+function setup({ campaigns = [], over = {} } = {}) {
+  const cfg = testConfig({ allowCreate: true, postAds: postAdsWithKeys(), ...over });
+  const client = {
+    async get(path) {
+      const p = POSTS[path.slice(1)];
+      if (!p) throw new Error('không có bài');
+      return p;
+    },
+    async getAll(path) {
+      assert.equal(path, `/${cfg.actId}/campaigns`);
+      return campaigns;
+    },
+    async fetchTarget(id) {
+      const c = campaigns.find((x) => x.id === String(id));
+      if (!c) throw new Error('không có');
+      return { ...c, type: 'campaign', account_id: cfg.accountId };
+    },
+  };
+  return { cfg, client };
+}
+
+const build = (s, over = {}) =>
+  buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, noBudgetRowConfirmed: true, now: NOON, ...over });
+
+describe('post-ads.json', () => {
+  test('bản trong rules-test đọc được, mã tỉnh chưa điền là null', () => {
+    const pa = loadPostAds(RULES_TEST_DIR);
+    assert.equal(pa.objectives.Engage.objective, 'OUTCOME_ENGAGEMENT');
+    assert.deepEqual(pa.locations.NAT, ['NOR', 'SOU']);
+    assert.equal(pa.provinces.NOR.length + pa.provinces.SOU.length, 12);
+  });
+  test('rule chưa có file => null', () => {
+    assert.equal(loadPostAds(join(RULES_TEST_DIR, 'accounts')), null);
+  });
+  test('từ chối cấu hình sai', () => {
+    const j = rawPostAds();
+    j.locations.NAT = ['NOR', 'MIENTRUNG'];
+    assert.throws(() => parsePostAds(j), /locations.NAT/);
+    const k = rawPostAds();
+    k.provinces.NOR[0].key = 'abc';
+    assert.throws(() => parsePostAds(k), /chỉ gồm chữ số/);
+    const m = rawPostAds();
+    m.objectives.Engage.objective = 'MESSAGES';
+    assert.throws(() => parsePostAds(m), /OUTCOME_/);
+  });
+});
+
+describe('allow_create trong account.json', () => {
+  test('mặc định false, chỉ nhận boolean', () => {
+    assert.equal(parseAccount({ environment: 'prod', label: 'x' }).allowCreate, false);
+    assert.equal(parseAccount({ environment: 'test', label: 'x', allow_create: true }).allowCreate, true);
+    assert.throws(() => parseAccount({ environment: 'test', label: 'x', allow_create: 'yes' }), /allow_create/);
+  });
+  test('allow_create chỉ mở tạo mới, track và field sửa giữ nguyên', () => {
+    const off = guardConfig(testConfig()).scope;
+    const on = guardConfig(testConfig({ allowCreate: true })).scope;
+    assert.equal(off.create, false);
+    assert.equal(on.create, true);
+    assert.deepEqual(on.tracks, off.tracks);
+    assert.deepEqual(on.fields, off.fields);
+  });
+});
+
+describe('giờ bắt đầu (lịch chạy, giờ VN)', () => {
+  test('trước 20:00 chạy ngay, từ 20:00 là 00:00 hôm sau', () => {
+    assert.deepEqual(startOf(NOON, 20), { startTime: null, y: 2026, m: 12 });
+    assert.deepEqual(startOf(LATE, 20), { startTime: '2026-12-16T00:00:00+0700', y: 2026, m: 12 });
+    assert.deepEqual(startOf(Date.parse('2026-12-31T13:00:00Z'), 20), { startTime: '2027-01-01T00:00:00+0700', y: 2027, m: 1 });
+  });
+});
+
+describe('plan_post_ads', () => {
+  test('chưa có campaign: tạo campaign + ad set + creative + ad, tất cả PAUSED', async () => {
+    const plan = await build(setup());
+    assert.deepEqual(plan.ops.map((o) => o.path.split('/').pop()), ['campaigns', 'adsets', 'adcreatives', 'ads']);
+    const [c, as, cr, ad] = plan.ops.map((o) => o.params);
+    assert.equal(c.name, CAT);
+    assert.equal(c.objective, 'OUTCOME_ENGAGEMENT');
+    assert.equal(c.status, 'PAUSED');
+    assert.equal(c.is_adset_budget_sharing_enabled, false);
+    assert.ok(!('daily_budget' in c) && !('spend_cap' in c), 'campaign không có ngân sách, không spend_cap');
+    assert.equal(as.campaign_id, '$ref:campaign');
+    assert.equal(as.daily_budget, '100000');
+    assert.equal(as.optimization_goal, 'POST_ENGAGEMENT');
+    assert.equal(as.destination_type, 'ON_POST');
+    assert.equal(as.billing_event, 'IMPRESSIONS');
+    assert.equal(as.targeting.geo_locations.regions.length, 12);
+    assert.ok(!('countries' in as.targeting.geo_locations), 'không bao giờ chọn cả nước');
+    assert.deepEqual([as.targeting.age_min, as.targeting.age_max], [22, 44]);
+    assert.ok(!('genders' in as.targeting));
+    assert.equal(as.targeting.targeting_automation.advantage_audience, 0);
+    assert.ok(!('start_time' in as), 'trước 20:00 chạy ngay');
+    assert.equal(as.status, 'PAUSED');
+    assert.equal(cr.object_story_id, '999888_1');
+    assert.equal(cr.name, '[AI] Ad');
+    assert.equal(cr.instagram_user_id, '17841400000000000');
+    assert.equal(ad.name, '[AI] Ad');
+    assert.equal(ad.status, 'PAUSED');
+    assert.ok(ad.tracking_specs);
+    assert.ok(plan.warnings.some((w) => /bảng ngân sách/.test(w)));
+    assert.equal(plan.action, 'post-ads');
+  });
+
+  test('đã có đúng 1 campaign trùng tên (kể cả đang tắt): chỉ thêm ad set + ad vào camp đó', async () => {
+    const plan = await build(setup({ campaigns: [{ id: '777', name: CAT, objective: 'OUTCOME_ENGAGEMENT', effective_status: 'PAUSED' }] }));
+    assert.deepEqual(plan.ops.map((o) => o.path.split('/').pop()), ['adsets', 'adcreatives', 'ads']);
+    assert.equal(plan.ops[0].params.campaign_id, '777');
+    assert.match(plan.description, /campaign có sẵn/);
+  });
+
+  test('camp cũ có đuôi |AI vẫn coi là trùng tên', async () => {
+    const plan = await build(setup({ campaigns: [{ id: '778', name: `${CAT}|AI`, objective: 'OUTCOME_ENGAGEMENT' }] }));
+    assert.equal(plan.ops[0].params.campaign_id, '778');
+  });
+
+  test('nhiều campaign trùng tên: dừng và hỏi, có campaign_id thì dùng đúng camp đó', async () => {
+    const campaigns = [
+      { id: '777', name: CAT, objective: 'OUTCOME_ENGAGEMENT', effective_status: 'PAUSED' },
+      { id: '779', name: CAT, objective: 'OUTCOME_ENGAGEMENT', effective_status: 'ACTIVE' },
+    ];
+    await assert.rejects(build(setup({ campaigns })), /Có 2 campaign cùng tên.*777.*779/);
+    const plan = await build(setup({ campaigns }), { campaignId: '779' });
+    assert.equal(plan.ops[0].params.campaign_id, '779');
+  });
+
+  test('chưa xác nhận khi không có dòng ngân sách => hỏi người dùng, không lập plan', async () => {
+    await assert.rejects(build(setup(), { noBudgetRowConfirmed: false }), /có chắc chắn tạo không/);
+  });
+
+  test('tài khoản chưa cho tạo mới (giai đoạn 1) => từ chối', async () => {
+    await assert.rejects(build(setup({ over: { allowCreate: false } })), (e) => e instanceof GuardError && e.code === 'OUT_OF_SCOPE');
+  });
+
+  test('thiếu mã tỉnh => từ chối, chỉ cách tra, không chọn cả nước', async () => {
+    const s = setup({ over: { postAds: loadPostAds(RULES_TEST_DIR) } });
+    await assert.rejects(build(s), /Chưa có mã tỉnh.*Hanoi.*search_locations/s);
+  });
+
+  test('tên campaign phải ghi đúng tháng bắt đầu chạy', async () => {
+    await assert.rejects(build(setup(), { campaignName: CAT.replace('Dec', 'Jan') }), /Jan 2026.*tháng Dec 2026/);
+    await assert.rejects(build(setup(), { now: Date.parse('2026-12-31T13:00:00Z') }), /tháng Jan 2027/);
+  });
+
+  test('sau 20:00: ad set bắt đầu 00:00 hôm sau và plan cảnh báo', async () => {
+    const plan = await build(setup(), { now: LATE });
+    assert.equal(plan.ops[1].params.start_time, '2026-12-16T00:00:00+0700');
+    assert.ok(plan.warnings.some((w) => /sau 20:00/.test(w)));
+  });
+
+  test('location của ad set phải nằm trong vùng của campaign', async () => {
+    const nor = await build(setup(), { adsetName: ADSET.replace(/^NAT/, 'NOR') });
+    assert.equal(nor.ops[1].params.targeting.geo_locations.regions.length, 9);
+    const sou = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
+    await assert.rejects(build(setup(), { campaignName: sou }), /vượt ra ngoài vùng SOU/);
+  });
+
+  test('Page không được phép cho track => KHÔNG ĐƯỢC CHẠY, không lập plan', async () => {
+    await assert.rejects(build(setup(), { post: '777666_3' }), /KHÔNG ĐƯỢC CHẠY/);
+  });
+
+  test('Reach · CPR: objective awareness, tối ưu reach, giới hạn tần suất', async () => {
+    const reach = 'Reach|KIDS|NAT|Nutrition|2026|Dec|CPR|Category|SuaBot|SuaBot';
+    const plan = await build(setup(), { post: '999888_2', campaignName: reach, adsetName: ADSET.replace('|Post|', '|Video|') });
+    assert.equal(plan.ops[0].params.objective, 'OUTCOME_AWARENESS');
+    assert.equal(plan.ops[1].params.optimization_goal, 'REACH');
+    assert.deepEqual(plan.ops[1].params.frequency_control_specs, [{ event: 'IMPRESSIONS', interval_days: 7, max_frequency: 5 }]);
+    assert.ok(!('destination_type' in plan.ops[1].params));
+    assert.ok(!plan.warnings.some((w) => /A10/.test(w)), 'bài video khớp format Video');
+  });
+
+  test('optimization không dùng được với objective => từ chối', async () => {
+    await assert.rejects(build(setup(), { campaignName: CAT.replace('|PPE|', '|LDP|') }), /Optimization "LDP"/);
+    await assert.rejects(build(setup(), { campaignName: CAT.replace(/^Engage/, 'Traffic') }), /Objective "Traffic"/);
+  });
+
+  test('đối tượng theo pillar (MeBau: nữ 18-35)', async () => {
+    const mebau = 'Engage|KIDS|NAT|Prenatal|2026|Dec|PPE|Category|MeBau|MeBau';
+    const t = (await build(setup(), { campaignName: mebau })).ops[1].params.targeting;
+    assert.deepEqual([t.age_min, t.age_max, t.genders], [18, 35, [2]]);
+  });
+
+  test('track ngoài phạm vi agent => guard chặn', async () => {
+    const local = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Local|HaNoi|HaNoi';
+    const s = setup({ over: { pages: { ...setup().cfg.pages, byTrack: { ...setup().cfg.pages.byTrack, Local: ['kidsplaza'] } } } });
+    await assert.rejects(build(s, { campaignName: local }), (e) => e instanceof GuardError && e.code === 'OUT_OF_SCOPE');
+  });
+
+  test('campaign có sẵn đặt ngân sách ở campaign (CBO) hoặc khác objective => từ chối', async () => {
+    await assert.rejects(build(setup({ campaigns: [{ id: '777', name: CAT, objective: 'OUTCOME_ENGAGEMENT', daily_budget: '500000' }] })), /CBO/);
+    await assert.rejects(build(setup({ campaigns: [{ id: '777', name: CAT, objective: 'OUTCOME_AWARENESS' }] })), /objective OUTCOME_AWARENESS/);
+  });
+
+  test('bài video mà tên ad set ghi Post => cảnh báo A10', async () => {
+    const plan = await build(setup(), { post: '999888_2' });
+    assert.ok(plan.warnings.some((w) => /Bài là Video.*A10/.test(w)));
+  });
+
+  test('ngân sách ngày theo người dùng, vượt trần thì guard chặn', async () => {
+    const plan = await build(setup(), { dailyBudget: '400.000' });
+    assert.equal(plan.ops[1].params.daily_budget, '400000');
+    await assert.rejects(build(setup(), { dailyBudget: 2_500_000 }), (e) => e instanceof GuardError && e.code === 'BUDGET_CAP');
+  });
+});
+
+describe('search_locations', async () => {
+  const { searchLocations } = await import('../src/core/readers.js');
+  test('chỉ đọc, lọc đúng quốc gia và loại region, trả bảng gợi ý', async () => {
+    const asked = [];
+    const client = {
+      async get(path, params) {
+        asked.push({ path, params });
+        return {
+          data: [
+            { key: '3001', name: 'Hanoi', type: 'region', country_code: 'VN', country_name: 'Vietnam' },
+            { key: '9', name: 'Hanoi city', type: 'city', country_code: 'VN' },
+            { key: '4001', name: 'Hanoi', type: 'region', country_code: 'XX' },
+          ],
+        };
+      },
+    };
+    const out = await searchLocations(client, setup().cfg, 'Hanoi');
+    assert.deepEqual(asked[0].path, '/search');
+    assert.equal(asked[0].params.type, 'adgeolocation');
+    assert.deepEqual(asked[0].params.location_types, ['region']);
+    assert.equal(asked[0].params.country_code, 'VN');
+    assert.match(out, /3001/);
+    assert.doesNotMatch(out, /4001|Hanoi city/);
+    assert.match(out, /người dùng xác nhận/);
+    await assert.rejects(searchLocations(client, setup().cfg, '  '), /Nhập tên/);
+  });
+});

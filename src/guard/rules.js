@@ -3,7 +3,7 @@
 
 import { GuardError } from './errors.js';
 import { parseVnd, formatVnd } from './money.js';
-import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, isEmergencyPause, campaignTrack } from './scope.js';
+import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, assertTrackInScope, isEmergencyPause, campaignTrack } from './scope.js';
 
 export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
 export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
@@ -275,6 +275,15 @@ export function assertWriteAllowed(req, ctx) {
     // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
     if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
     if (ep.edge === 'ads') checkAdPageTrack(ctx.adLink, cfg.pagesByTrack);
+    // Tạo mới chỉ trong track agent được phép: campaign theo tên của nó; ad set luôn đi cùng đúng 1 ad (adlink.js),
+    // nên kiểm tra campaign của ad là đủ cho cả ad set.
+    if (ep.edge === 'campaigns') assertTrackInScope(cfg.scope, params.name, 'Tạo campaign');
+    if (ep.edge === 'ads') assertTrackInScope(cfg.scope, ctx.adLink.campaignName, 'Tạo ad');
+    // Ngân sách luôn là ngân sách NGÀY ở ad set (campaign.md C2–C4): campaign không có ngân sách, ad set không dùng lifetime.
+    if (ep.edge === 'campaigns') {
+      for (const f of BUDGET_FIELDS) if (f in params) fail('BUDGET_LEVEL', `Tạo campaign: không đặt ${f} ở campaign, ngân sách là ngân sách ngày ở ad set.`);
+    }
+    if (ep.edge === 'adsets' && 'lifetime_budget' in params) fail('BUDGET_LEVEL', 'Tạo ad set: không dùng lifetime_budget, chỉ daily_budget.');
     if (ep.edge !== 'adcreatives') {
       if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
     } else {
