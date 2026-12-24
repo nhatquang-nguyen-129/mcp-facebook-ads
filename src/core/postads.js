@@ -39,6 +39,23 @@ function splitName(name, segments, what) {
   return parts;
 }
 
+/**
+ * Ngày kết thúc người dùng nêu (YYYY-MM-DD, giờ VN) => end_time 23:59 ngày đó. Không nêu => null (không gửi end_time).
+ * Phải từ ngày bắt đầu chạy trở đi và không quá ngày cuối của tháng chạy (camp chỉ chạy trong tháng).
+ */
+export function endTimeOf(endDate, start, nowMs) {
+  if (endDate === undefined || endDate === null || endDate === '') return null;
+  const m = String(endDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) throw new Error(`end_date phải có dạng YYYY-MM-DD (nhận: ${JSON.stringify(endDate)}).`);
+  const [y, mo, d] = m.slice(1).map(Number);
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) throw new Error(`end_date ${endDate} không phải ngày hợp lệ.`);
+  if (y !== start.y || mo !== start.m) throw new Error(`end_date ${endDate} phải nằm trong tháng chạy của campaign (${start.y}-${pad(start.m)}).`);
+  const startDay = start.startTime ? Number(start.startTime.slice(8, 10)) : vnParts(nowMs).d;
+  if (d < startDay) throw new Error(`end_date ${endDate} trước ngày bắt đầu chạy.`);
+  return `${endDate}T23:59:00+0700`;
+}
+
 /** Loại bài (Post / Video…) theo media_type của Meta và bảng format_by_media. null = không xác định. */
 function postFormat(post, formats) {
   const att = post.attachments?.data?.[0];
@@ -107,6 +124,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     throw new Error(`Chưa có mã tỉnh của Meta cho: ${noKey.join(', ')}. Tra bằng search_locations, người dùng xác nhận rồi điền vào post-ads.json (provinces). Không chọn cả nước thay thế.`);
   }
 
+  const endTime = endTimeOf(opts.endDate, start, now);
+
   // ---- ngân sách ----
   const daily = parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
   if (opts.noBudgetRowConfirmed !== true) {
@@ -171,7 +190,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     ...(aud.genders ? { genders: aud.genders } : {}),
     targeting_automation: { advantage_audience: pa.advantageAudience },
   };
-  notes.push('Không có ngày dừng (end_time) và không có spend_cap: theo mặc định của ad set và vì không có dòng ngân sách. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
+  if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
+  else notes.push('Không có ngày kết thúc (end_time): mặc định cho bài AWO và PRM không nêu ngày kết thúc. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
+  notes.push('Không có spend_cap vì không có dòng ngân sách.');
   if (start.startTime) notes.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
 
   // ---- ops ----
@@ -193,6 +214,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ...optExtra,
       targeting,
       ...(start.startTime ? { start_time: start.startTime } : {}),
+      ...(endTime ? { end_time: endTime } : {}),
       status: 'PAUSED',
     },
     force: false,
@@ -245,6 +267,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         `${locCode}: ${where}`,
         `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
         start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : 'chạy ngay khi bật',
+        endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc',
         'PAUSED',
       ].join(' · '),
     },

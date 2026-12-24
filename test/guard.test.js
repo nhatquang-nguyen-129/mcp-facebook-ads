@@ -345,6 +345,10 @@ describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', 
     assert.doesNotThrow(() => createIn(cfg, 'ads', AD_OK, LINK_OK));
     rejects(() => createIn(cfg, 'ads', AD_OK, { campaignName: 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot', objectStoryId: '999888_1' }), 'OUT_OF_SCOPE');
   });
+  test('ad set tạo mới có end_time thì phải ở tương lai', () => {
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', end_time: new Date(NOW - 1000).toISOString() }), 'INVALID_TIME');
+    assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', end_time: new Date(NOW + 86_400_000).toISOString() }));
+  });
   test('giai đoạn chưa mở tạo mới vẫn chặn', () => {
     rejects(() => createIn({ ...SCOPED, scope: { tracks: ['Category'], fields: null, create: false } }, 'campaigns', { name: CAT, status: 'PAUSED' }), 'OUT_OF_SCOPE');
   });

@@ -296,6 +296,10 @@ export function assertWriteAllowed(req, ctx) {
       for (const f of BUDGET_FIELDS) if (f in params) fail('BUDGET_LEVEL', `Tạo campaign: không đặt ${f} ở campaign, ngân sách là ngân sách ngày ở ad set.`);
     }
     if (ep.edge === 'adsets' && 'lifetime_budget' in params) fail('BUDGET_LEVEL', 'Tạo ad set: không dùng lifetime_budget, chỉ daily_budget.');
+    if (ep.edge === 'adsets' && 'end_time' in params) {
+      const t = parseTime(params.end_time, 'end_time');
+      if (t === null || t <= now) fail('INVALID_TIME', 'Tạo ad set: end_time phải là thời điểm trong tương lai.');
+    }
     if (ep.edge !== 'adcreatives') {
       if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
     } else {

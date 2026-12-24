@@ -197,6 +197,7 @@ export function createMcpServer({ store, client, cfg }) {
         adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
+        end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
         no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
       },
       annotations: PLAN,
@@ -209,6 +210,7 @@ export function createMcpServer({ store, client, cfg }) {
         adsetName: a.adset_name,
         campaignId: a.campaign_id,
         dailyBudget: a.daily_budget_vnd,
+        endDate: a.end_date,
         noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
       });
       return saveAndShow(plan, extra);

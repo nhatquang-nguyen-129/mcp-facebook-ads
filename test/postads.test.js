@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
+import { buildPostAdsPlan, startOf, endTimeOf } from '../src/core/postads.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
 import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
@@ -264,6 +264,28 @@ describe('plan_post_ads: mặc định của rule (có thì áp và thông báo,
     const plan = await build(setup({ over: { pages: pages(false) } }));
     assert.ok(!('instagram_user_id' in plan.ops[2].params));
     assert.ok(plan.notes.some((n) => /không bắt buộc nên bỏ qua/.test(n)));
+  });
+});
+
+describe('ngày kết thúc (bài PRM người dùng nêu ngày)', () => {
+  test('không nêu => không gửi end_time, không hỏi', async () => {
+    const plan = await build(setup());
+    assert.ok(!('end_time' in plan.ops[1].params));
+    assert.ok(plan.notes.some((n) => /Không có ngày kết thúc/.test(n)));
+  });
+  test('nêu ngày => end_time 23:59 giờ VN của ngày đó, ghi trong bảng', async () => {
+    const plan = await build(setup(), { endDate: '2026-12-20' });
+    assert.equal(plan.ops[1].params.end_time, '2026-12-20T23:59:00+0700');
+    assert.match(plan.ops[1].summary.note, /dừng 2026-12-20 23:59/);
+  });
+  test('ngày sai dạng, trước ngày chạy hoặc sang tháng khác => từ chối', () => {
+    const start = startOf(NOON, 20);
+    assert.throws(() => endTimeOf('20/12/2026', start, NOON), /YYYY-MM-DD/);
+    assert.throws(() => endTimeOf('2026-12-14', start, NOON), /trước ngày bắt đầu/);
+    assert.throws(() => endTimeOf('2027-01-02', start, NOON), /tháng chạy/);
+    assert.throws(() => endTimeOf('2026-12-32', start, NOON), /không phải ngày hợp lệ/);
+    assert.equal(endTimeOf('2026-12-15', start, NOON), '2026-12-15T23:59:00+0700', 'dừng ngay trong ngày được');
+    assert.throws(() => endTimeOf('2026-12-15', startOf(LATE, 20), LATE), /trước ngày bắt đầu/, 'sau 20:00 thì chạy từ hôm sau');
   });
 });
 
