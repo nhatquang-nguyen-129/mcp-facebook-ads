@@ -45,6 +45,7 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   ];
   if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
+  if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
   if (st === 'pending_approval') {
     lines.push('', `Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan): ${approveUrl(cfg, plan.plan_id)}`);
   }

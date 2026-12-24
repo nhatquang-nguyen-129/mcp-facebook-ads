@@ -72,9 +72,14 @@ function checkCreative(params, cfg) {
   if (!pageIds.length) fail('PAGE_NOT_CONFIGURED', 'Chưa có Page nào được điền page_id trong pages.json: không tạo được creative.');
   if (!pageIds.includes(m[1])) fail('PAGE_NOT_ALLOWED', `Tạo adcreatives: bài thuộc Page ${m[1]}, không có trong pages.json (ad.md A8).`);
 
-  if (typeof cfg.urlTags !== 'string' || !cfg.urlTags) fail('CONFIG', 'Chưa có url_tags trong ad-defaults.json: không tạo được creative.');
-  if (params.url_tags !== cfg.urlTags) {
-    fail('URL_TAGS', `Tạo adcreatives: url_tags phải đúng chuỗi trong ad-defaults.json (ad.md A5). Nhận: ${JSON.stringify(params.url_tags)}.`);
+  // url_tags: có mặc định thì gửi phải đúng mặc định; không có mặc định thì không được gửi; bắt buộc thì phải gửi.
+  if ('url_tags' in params) {
+    if (typeof cfg.urlTags !== 'string' || !cfg.urlTags) fail('URL_TAGS', 'Tạo adcreatives: ad-defaults.json không khai báo url_tags nên không được gửi.');
+    if (params.url_tags !== cfg.urlTags) {
+      fail('URL_TAGS', `Tạo adcreatives: url_tags phải đúng chuỗi trong ad-defaults.json (ad.md A5). Nhận: ${JSON.stringify(params.url_tags)}.`);
+    }
+  } else if (cfg.urlTagsRequired === true) {
+    fail('URL_TAGS', 'Tạo adcreatives: url_tags bắt buộc theo ad-defaults.json nhưng không được gửi.');
   }
   const cma = params.contextual_multi_ads;
   if (!cma || typeof cma !== 'object' || Object.keys(cma).length !== 1 || cma.enroll_status !== 'OPT_OUT') {
@@ -85,6 +90,9 @@ function checkCreative(params, cfg) {
     if (!st.length || st.some((x) => x !== 'OPT_OUT')) {
       fail('ADVANTAGE_CREATIVE', 'Tạo adcreatives: mọi mục trong degrees_of_freedom_spec phải là enroll_status OPT_OUT (tắt Advantage+ creative, ad.md A11).');
     }
+  }
+  if (!('instagram_user_id' in params) && (cfg.pageInstagramRequired ?? []).includes(m[1])) {
+    fail('INSTAGRAM', `Tạo adcreatives: Page ${m[1]} bắt buộc gửi tài khoản Instagram khai báo trong pages.json (instagram.required).`);
   }
   if ('instagram_user_id' in params) {
     const expected = cfg.pageInstagram?.[m[1]] ?? null;
@@ -109,8 +117,12 @@ function canonical(v) {
   return JSON.stringify(v);
 }
 
-/** tracking_specs của ad phải đúng như ad-defaults.json; null trong file = không được gửi (ad.md A5). */
-function checkTrackingSpecs(params, expected) {
+/** tracking_specs của ad phải đúng như ad-defaults.json; không có mặc định = không được gửi; bắt buộc thì phải gửi (ad.md A5). */
+function checkTrackingSpecs(params, expected, required) {
+  if (!('tracking_specs' in params)) {
+    if (required === true) fail('TRACKING_SPECS', 'Tạo ad: tracking_specs bắt buộc theo ad-defaults.json nhưng không được gửi.');
+    return;
+  }
   if (expected === null || expected === undefined) {
     if ('tracking_specs' in params) fail('TRACKING_SPECS', 'Tạo ad: ad-defaults.json không khai báo tracking_specs nên không được gửi (ad.md A5).');
     return;
@@ -292,7 +304,7 @@ export function assertWriteAllowed(req, ctx) {
     }
     if (ep.edge === 'ads') {
       checkAdCreativeRef(params);
-      checkTrackingSpecs(params, cfg.trackingSpecs);
+      checkTrackingSpecs(params, cfg.trackingSpecs, cfg.trackingRequired);
     }
     for (const f of BUDGET_FIELDS) {
       if (params[f] !== undefined) checkBudgetCap(f, parseVnd(params[f], f), params, null, cfg, now);

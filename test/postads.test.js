@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
-import { parseAccount } from '../src/pages.js';
+import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
@@ -182,7 +182,7 @@ describe('plan_post_ads', () => {
   test('sau 20:00: ad set bắt đầu 00:00 hôm sau và plan cảnh báo', async () => {
     const plan = await build(setup(), { now: LATE });
     assert.equal(plan.ops[1].params.start_time, '2026-12-16T00:00:00+0700');
-    assert.ok(plan.warnings.some((w) => /sau 20:00/.test(w)));
+    assert.ok(plan.notes.some((w) => /sau 20:00/.test(w)));
   });
 
   test('location của ad set phải nằm trong vùng của campaign', async () => {
@@ -237,6 +237,33 @@ describe('plan_post_ads', () => {
     const plan = await build(setup(), { dailyBudget: '400.000' });
     assert.equal(plan.ops[1].params.daily_budget, '400000');
     await assert.rejects(build(setup(), { dailyBudget: 2_500_000 }), (e) => e instanceof GuardError && e.code === 'BUDGET_CAP');
+  });
+});
+
+describe('plan_post_ads: mặc định của rule (có thì áp và thông báo, bắt buộc mà thiếu thì dừng, không bắt buộc thì bỏ qua)', () => {
+  test('có mặc định: áp url_tags, tracking_specs, Instagram và chỉ ghi thông báo, không cảnh báo', async () => {
+    const plan = await build(setup());
+    assert.ok(plan.ops[2].params.url_tags);
+    assert.ok(plan.ops[3].params.tracking_specs);
+    assert.equal(plan.ops[2].params.instagram_user_id, '17841400000000000');
+    assert.ok(plan.notes.some((n) => /Instagram: @cuahangmevabekidsplaza/.test(n)));
+    assert.ok(plan.notes.some((n) => /tracking_specs: áp mặc định/.test(n)));
+    assert.ok(!plan.warnings.some((w) => /tracking|Instagram|url_tags/.test(w)));
+  });
+  test('không có mặc định, không bắt buộc: bỏ qua, không gửi, chỉ thông báo', async () => {
+    const plan = await build(setup({ over: { adDefaults: parseAdDefaults({ ad: { tracking_specs: { required: false, default: null } } }) } }));
+    assert.ok(!('url_tags' in plan.ops[2].params));
+    assert.ok(!('tracking_specs' in plan.ops[3].params));
+    assert.ok(plan.notes.some((n) => /tracking_specs: không có mặc định.*bỏ qua/.test(n)));
+    assert.ok(plan.notes.some((n) => /url_tags: không có mặc định.*bỏ qua/.test(n)));
+  });
+  test('Instagram bắt buộc mà chưa có instagram_id => dừng; không bắt buộc => bỏ qua', async () => {
+    const pages = (required) =>
+      parsePages({ pages: { kidsplaza: { page_id: '999888', instagram: { mode: 'linked', username: 'ig', instagram_id: '', required } } }, pages_by_track: { Category: ['kidsplaza'] } });
+    await assert.rejects(build(setup({ over: { pages: pages(true) } })), /bắt buộc chạy kèm Instagram @ig/);
+    const plan = await build(setup({ over: { pages: pages(false) } }));
+    assert.ok(!('instagram_user_id' in plan.ops[2].params));
+    assert.ok(plan.notes.some((n) => /không bắt buộc nên bỏ qua/.test(n)));
   });
 });
 

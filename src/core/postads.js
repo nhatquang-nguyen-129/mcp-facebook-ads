@@ -65,7 +65,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     throw new GuardError('OUT_OF_SCOPE', 'Tài khoản này chưa cho agent tạo mới (giai đoạn 1): chuẩn bị tên, ngân sách để người dùng tự tạo trên Ads Manager.');
   }
   const now = opts.now ?? Date.now();
-  const warnings = [];
+  const warnings = []; // cần người dùng để ý trước khi duyệt
+  const notes = []; // mặc định đã áp hoặc đã bỏ qua theo rule: chỉ thông báo
 
   // ---- tên campaign và ad set ----
   const cn = pa.campaignName;
@@ -144,12 +145,22 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const fmt = postFormat(pr.post, pa.formats);
   if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
   if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
+  // ---- mặc định của rule: có default thì áp và thông báo; bắt buộc mà thiếu thì dừng; không bắt buộc, không có thì bỏ qua ----
+  const page = pageById(cfg.pages, pageId);
+  const pageName = page?.name ?? pageId;
   const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
-  if (!igId) {
-    warnings.push(
-      `Page ${pageById(cfg.pages, pageId)?.name ?? pageId} không khai báo Instagram trong pages.json nên theo rule quảng cáo trên Instagram hiển thị bằng chính Page (không gửi instagram_user_id). Đúng rule; chỉ chưa thử Meta có nhận cách này không.`
-    );
+  if (igId) notes.push(`Instagram: @${page.instagram.username} (mặc định của Page ${pageName} trong pages.json).`);
+  else if (page?.instagram.mode === 'linked' && page.instagram.required) {
+    throw new Error(`Page ${pageName} bắt buộc chạy kèm Instagram @${page.instagram.username} nhưng pages.json chưa có instagram_id: điền ID rồi lập lại plan.`);
+  } else if (page?.instagram.mode === 'linked') {
+    notes.push(`Instagram: Page ${pageName} khai báo @${page.instagram.username} nhưng chưa có instagram_id, không bắt buộc nên bỏ qua; quảng cáo trên Instagram hiển thị bằng chính Page.`);
+  } else {
+    notes.push(`Instagram: Page ${pageName} không khai báo tài khoản Instagram, quảng cáo trên Instagram hiển thị bằng chính Page (chưa thử Meta có nhận cách này không).`);
   }
+  const urlTags = cfg.adDefaults?.urlTags ?? null;
+  notes.push(urlTags ? 'url_tags: áp mặc định trong ad-defaults.json.' : 'url_tags: không có mặc định và không bắt buộc, bỏ qua.');
+  const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
+  notes.push(trackingSpecs ? 'tracking_specs: áp mặc định trong ad-defaults.json.' : 'tracking_specs: không có mặc định và không bắt buộc, bỏ qua (không gửi).');
 
   // ---- đối tượng ----
   const aud = pa.audience.byPillar[cParts[cn.pillar]] ?? pa.audience.default;
@@ -160,8 +171,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     ...(aud.genders ? { genders: aud.genders } : {}),
     targeting_automation: { advantage_audience: pa.advantageAudience },
   };
-  warnings.push('Không có ngày dừng (end_time) và không có spend_cap: theo rule mặc định của ad set và vì không có dòng ngân sách. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
-  if (start.startTime) warnings.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
+  notes.push('Không có ngày dừng (end_time) và không có spend_cap: theo mặc định của ad set và vì không có dòng ngân sách. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
+  if (start.startTime) notes.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
 
   // ---- ops ----
   const ops = [];
@@ -193,13 +204,12 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     params: {
       name: aiAdName(cfg.namePrefix),
       object_story_id: storyId,
-      url_tags: cfg.adDefaults?.urlTags,
+      ...(urlTags ? { url_tags: urlTags } : {}),
       contextual_multi_ads: { enroll_status: 'OPT_OUT' },
       ...(igId ? { instagram_user_id: igId } : {}),
     },
     force: false,
   });
-  const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
   ops.push({
     ref: 'ad',
     method: 'POST',
@@ -245,7 +255,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       field: 'status',
       old: '—',
       new: 'PAUSED',
-      note: trackingSpecs ? 'tracking_specs theo ad-defaults.json' : 'không gửi tracking_specs (ad-defaults.json của tài khoản này khai báo null: đúng rule)',
+      note: trackingSpecs ? 'tracking_specs mặc định' : 'không gửi tracking_specs',
     },
   };
   for (const op of ops) op.summary = summaries[op.ref];
@@ -259,6 +269,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   );
   plan.ops = ops;
   plan.warnings = warnings;
+  plan.notes = notes;
   validatePlanStructure(plan, cfg);
   return plan;
 }

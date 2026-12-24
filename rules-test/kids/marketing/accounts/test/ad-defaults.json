@@ -1,9 +1,15 @@
 {
-  "_note": "MÔI TRƯỜNG TEST (BM dự phòng, ACCOUNT=test). url_tags giống prod để thử đúng luật; tracking_specs = null: không gửi, không thử phần tracking ở test (quyết định 2026-12-23).",
+  "_note": "MÔI TRƯỜNG TEST (BM dự phòng, ACCOUNT=test). Mỗi giá trị ghi { required, default }: có default thì agent luôn áp khi người dùng không nói gì, plan chỉ thông báo; required = true mà thiếu default thì server từ chối khởi động; required = false và default = null thì bỏ qua, không gửi. tracking_specs không có mặc định ở test: không thử phần tracking ở BM dự phòng (quyết định 2026-12-23), tracking không bắt buộc (quyết định 2026-12-24).",
   "creative": {
-    "url_tags": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}"
+    "url_tags": {
+      "required": false,
+      "default": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}"
+    }
   },
   "ad": {
-    "tracking_specs": null
+    "tracking_specs": {
+      "required": false,
+      "default": null
+    }
   }
 }

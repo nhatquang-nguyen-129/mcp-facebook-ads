@@ -120,7 +120,7 @@ describe('Nhãn ngữ cảnh', () => {
     const rules = (a) => rulePaths(a === 'test' ? RULES_TEST : PATHS.rules, readDeployment({ ...DEP, ACCOUNT: a }));
     assert.match(getRules(rules('test'), 'pages.json'), /MÔI TRƯỜNG TEST/);
     assert.doesNotMatch(getRules(rules('main'), 'pages.json'), /MÔI TRƯỜNG TEST/);
-    assert.match(getRules(rules('test'), 'ad-defaults.json'), /"tracking_specs": null/);
+    assert.equal(loadAdDefaults(accountDir('test')).trackingSpecs, null);
     assert.equal(getRules(rules('test'), 'campaign'), getRules(rules('main'), 'campaign'), 'bản copy ban đầu giống rule thật');
     assert.ok(listRuleTopics(rules('main')).includes('account.json'));
   });

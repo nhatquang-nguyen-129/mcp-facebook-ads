@@ -185,6 +185,7 @@ ${approved.length ? `<h1>Đã duyệt, chưa chạy được (${approved.length}
 <h1>${escapeHtml(plan.description)}</h1>
 <p>Trạng thái: <b>${escapeHtml(STATUS_VI[st] ?? st)}</b> · hết hạn ${escapeHtml(formatTimeVN(plan.expires_at))}</p>
 ${warnings.map((w) => `<div class="warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
+${plan.notes?.length ? `<details class="muted"><summary>Mặc định đã áp theo rule (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>ℹ️ ${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
 ${blockers.map((b) => `<div class="bad">${escapeHtml(b)}</div>`).join('')}
 ${planHtmlCards(plan)}
 ${plan.approval ? `<div class="ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}

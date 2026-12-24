@@ -250,10 +250,20 @@ describe('Chỉ Use existing post: field được phép và giá trị cố đ�
       rejects(() => create('adcreatives', CR({ [k]: 'x' })), 'FORBIDDEN_FIELD');
     }
   });
-  test('url_tags sai, thiếu, hoặc chưa cấu hình bị chặn (A5)', () => {
+  test('url_tags: gửi phải đúng mặc định; không bắt buộc thì được bỏ; bắt buộc thì phải gửi; không có mặc định thì không được gửi (A5)', () => {
+    const cr = (params, over = {}) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params }, { config: { ...CFG, ...over } });
     rejects(() => create('adcreatives', CR({ url_tags: 'utm_source=fb' })), 'URL_TAGS');
-    rejects(() => create('adcreatives', CR({ url_tags: undefined })), 'URL_TAGS');
-    rejects(() => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params: CR() }, { config: { ...CFG, urlTags: undefined } }), 'CONFIG');
+    const { url_tags: _drop, ...noTags } = CR();
+    assert.doesNotThrow(() => cr(noTags));
+    rejects(() => cr(noTags, { urlTagsRequired: true }), 'URL_TAGS');
+    rejects(() => cr(CR(), { urlTags: null }), 'URL_TAGS');
+    assert.doesNotThrow(() => cr(noTags, { urlTags: null }));
+  });
+  test('Instagram bắt buộc (instagram.required) mà không gửi => chặn; không bắt buộc thì được bỏ (A13)', () => {
+    const cr = (params, over = {}) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/adcreatives', params }, { config: { ...CFG, ...over } });
+    assert.doesNotThrow(() => cr(CR()));
+    rejects(() => cr(CR(), { pageInstagramRequired: ['999888'] }), 'INSTAGRAM');
+    assert.doesNotThrow(() => cr(CR({ instagram_user_id: '17841400000000000' }), { pageInstagramRequired: ['999888'] }));
   });
   test('multi-advertiser ads phải tắt (A12)', () => {
     rejects(() => create('adcreatives', CR({ contextual_multi_ads: undefined })), 'MULTI_ADVERTISER');
@@ -272,7 +282,7 @@ describe('Chỉ Use existing post: field được phép và giá trị cố đ�
   test('ad: ad-defaults không khai báo tracking_specs => không được gửi (A5)', () => {
     rejects(() => createAd({ ...AD_OK, tracking_specs: [{ 'action.type': ['offsite_conversion'], fb_pixel: ['1'] }] }), 'TRACKING_SPECS');
   });
-  test('ad: có khai báo tracking_specs => bắt buộc gửi đúng, không phụ thuộc thứ tự (A5)', () => {
+  test('ad: có khai báo tracking_specs => gửi thì phải đúng, không phụ thuộc thứ tự; chỉ bắt buộc gửi khi required (A5)', () => {
     const TS = [
       { 'action.type': ['offsite_conversion'], fb_pixel: ['717758208292927'] },
       { 'action.type': ['app_custom_event'], application: ['389408764508634'] },
@@ -280,7 +290,10 @@ describe('Chỉ Use existing post: field được phép và giá trị cố đ�
     const adWith = (p) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params: { ...AD_OK, ...p } }, { ...ctx(), config: { ...CFG, trackingSpecs: TS }, adLink: LINK_OK });
     assert.doesNotThrow(() => adWith({ tracking_specs: TS }));
     assert.doesNotThrow(() => adWith({ tracking_specs: [{ fb_pixel: ['717758208292927'], 'action.type': ['offsite_conversion'] }, TS[1]].reverse() }));
-    rejects(() => adWith({}), 'TRACKING_SPECS');
+    assert.doesNotThrow(() => adWith({}), 'không bắt buộc thì được bỏ');
+    const adReq = (p) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params: { ...AD_OK, ...p } }, { ...ctx(), config: { ...CFG, trackingSpecs: TS, trackingRequired: true }, adLink: LINK_OK });
+    rejects(() => adReq({}), 'TRACKING_SPECS');
+    assert.doesNotThrow(() => adReq({ tracking_specs: TS }));
     rejects(() => adWith({ tracking_specs: [TS[0]] }), 'TRACKING_SPECS');
     rejects(() => adWith({ tracking_specs: [TS[0], { 'action.type': ['app_custom_event'], application: ['999'] }] }), 'TRACKING_SPECS');
     rejects(() => adWith({ tracking_specs: [...TS, { 'action.type': ['offline_conversion'], dataset: ['1'] }] }), 'TRACKING_SPECS');

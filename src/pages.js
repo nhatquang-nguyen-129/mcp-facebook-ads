@@ -36,15 +36,19 @@ export function parsePages(json) {
     // Không khai báo instagram => mặc định dùng chính Page (Page chưa có tài khoản Instagram riêng).
     const ig = p.instagram ?? { mode: 'page' };
     if (!ig || typeof ig !== 'object' || !IG_MODES.includes(ig.mode)) bad(`Page "${alias}": instagram.mode phải là ${IG_MODES.join(' hoặc ')}.`);
+    // required: true = mọi ad của Page phải gửi đúng tài khoản Instagram này; thiếu instagram_id thì dừng. Mặc định false: có ID thì áp, không có thì bỏ qua.
+    const required = ig.required ?? false;
+    if (typeof required !== 'boolean') bad(`Page "${alias}": instagram.required phải là true hoặc false.`);
     let instagram;
     if (ig.mode === 'linked') {
       const username = String(ig.username ?? '').trim();
       if (!username) bad(`Page "${alias}": instagram.mode = linked cần username.`);
       const igId = String(ig.instagram_id ?? '').trim();
       if (igId && !DIGITS_RE.test(igId)) bad(`Page "${alias}": instagram.instagram_id chỉ gồm chữ số.`);
-      instagram = Object.freeze({ mode: 'linked', username, id: igId });
+      instagram = Object.freeze({ mode: 'linked', username, id: igId, required });
     } else {
-      instagram = Object.freeze({ mode: 'page' });
+      if (required) bad(`Page "${alias}": instagram.mode = page (không có tài khoản Instagram) thì không đặt required.`);
+      instagram = Object.freeze({ mode: 'page', required: false });
     }
     list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram }));
   }
@@ -149,14 +153,34 @@ export function pageInstagramForGuard(pages) {
   return Object.fromEntries(configuredPages(pages).filter((p) => p.instagram.mode === 'linked' && p.instagram.id).map((p) => [p.id, p.instagram.id]));
 }
 
+/** Page bắt buộc gửi tài khoản Instagram (instagram.required: true). */
+export function pageInstagramRequiredForGuard(pages) {
+  return configuredPages(pages).filter((p) => p.instagram.required === true).map((p) => p.id);
+}
+
+/**
+ * Một giá trị mặc định trong rule: { required, default }. Có default => luôn áp (plan chỉ thông báo).
+ * required mà không có default => lỗi cấu hình. Không required, không default => bỏ qua.
+ * Cách ghi cũ (chỉ có giá trị) vẫn đọc được: coi là { required: false, default: giá trị }.
+ */
+function defaultSetting(raw, where, validate) {
+  const isNew = raw !== null && typeof raw === 'object' && !Array.isArray(raw) && ('default' in raw || 'required' in raw);
+  const value = isNew ? (raw.default ?? null) : (raw ?? null);
+  const required = isNew ? (raw.required ?? false) : false;
+  if (typeof required !== 'boolean') throw new Error(`ad-defaults.json: ${where}.required phải là true hoặc false.`);
+  if (value !== null) validate(value);
+  if (required && value === null) throw new Error(`ad-defaults.json: ${where} bắt buộc nhưng chưa khai báo default.`);
+  return { value, required };
+}
+
 /**
  * Giá trị cố định của creative: đọc ad-defaults.json trong thư mục rule của tài khoản. Hàm thuần parseAdDefaults dùng được trong test.
  */
 export function parseAdDefaults(json) {
-  const urlTags = json?.creative?.url_tags;
-  if (typeof urlTags !== 'string' || !urlTags.trim() || /\s/.test(urlTags)) throw new Error('ad-defaults.json: creative.url_tags phải là chuỗi không rỗng, không có khoảng trắng.');
-  const ts = json?.ad?.tracking_specs ?? null;
-  if (ts !== null) {
+  const url = defaultSetting(json?.creative?.url_tags, 'creative.url_tags', (v) => {
+    if (typeof v !== 'string' || !v.trim() || /\s/.test(v)) throw new Error('ad-defaults.json: creative.url_tags phải là chuỗi không rỗng, không có khoảng trắng.');
+  });
+  const tracking = defaultSetting(json?.ad?.tracking_specs, 'ad.tracking_specs', (ts) => {
     const ok =
       Array.isArray(ts) &&
       ts.length > 0 &&
@@ -169,8 +193,13 @@ export function parseAdDefaults(json) {
           Object.values(spec).every((v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim()))
       );
     if (!ok) throw new Error('ad-defaults.json: ad.tracking_specs phải là null hoặc mảng spec, mỗi spec có "action.type" và mọi giá trị là mảng chuỗi.');
-  }
-  return Object.freeze({ urlTags, trackingSpecs: ts === null ? null : structuredClone(ts) });
+  });
+  return Object.freeze({
+    urlTags: url.value,
+    urlTagsRequired: url.required,
+    trackingSpecs: tracking.value === null ? null : structuredClone(tracking.value),
+    trackingRequired: tracking.required,
+  });
 }
 
 export function loadAdDefaults(accountDir) {

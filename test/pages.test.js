@@ -63,8 +63,25 @@ describe('ad-defaults.json', () => {
     assert.throws(() => parseAdDefaults({ creative: c, ad: { tracking_specs: [{ fb_pixel: ['1'] }] } }), /tracking_specs/);
     assert.throws(() => parseAdDefaults({ creative: c, ad: { tracking_specs: [{ 'action.type': 'offsite_conversion' }] } }), /tracking_specs/);
   });
-  test('url_tags trống hoặc có khoảng trắng => từ chối', () => {
-    assert.throws(() => parseAdDefaults({}), /url_tags/);
+  test('url_tags có khoảng trắng => từ chối; không khai báo => không có mặc định, không bắt buộc', () => {
     assert.throws(() => parseAdDefaults({ creative: { url_tags: 'a b' } }), /url_tags/);
+    assert.throws(() => parseAdDefaults({ creative: { url_tags: { required: false, default: '' } } }), /url_tags/);
+    const empty = parseAdDefaults({});
+    assert.deepEqual([empty.urlTags, empty.urlTagsRequired, empty.trackingSpecs, empty.trackingRequired], [null, false, null, false]);
+  });
+  test('dạng { required, default }: có default thì áp; required mà thiếu default => lỗi cấu hình', () => {
+    const d = parseAdDefaults({ creative: { url_tags: { required: true, default: 'a=b' } }, ad: { tracking_specs: { required: false, default: null } } });
+    assert.deepEqual([d.urlTags, d.urlTagsRequired, d.trackingSpecs, d.trackingRequired], ['a=b', true, null, false]);
+    assert.throws(() => parseAdDefaults({ ad: { tracking_specs: { required: true, default: null } } }), /bắt buộc nhưng chưa khai báo default/);
+    assert.throws(() => parseAdDefaults({ ad: { tracking_specs: { required: 'yes', default: null } } }), /required/);
+    const legacy = parseAdDefaults({ creative: { url_tags: 'a=b' } });
+    assert.equal(legacy.urlTagsRequired, false, 'cách ghi cũ: không bắt buộc');
+  });
+  test('instagram.required: chỉ với linked, boolean', () => {
+    const p = (ig) => parsePages({ pages: { a: { page_id: '1', instagram: ig } } });
+    assert.equal(p({ mode: 'linked', username: 'x', instagram_id: '2', required: true }).list[0].instagram.required, true);
+    assert.equal(p({ mode: 'linked', username: 'x' }).list[0].instagram.required, false);
+    assert.throws(() => p({ mode: 'page', required: true }), /không đặt required/);
+    assert.throws(() => p({ mode: 'linked', username: 'x', required: 1 }), /required/);
   });
 });

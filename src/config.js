@@ -12,7 +12,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
-import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, loadAdDefaults, loadAccount } from './pages.js';
+import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, pageInstagramRequiredForGuard, loadAdDefaults, loadAccount } from './pages.js';
 import { loadPostAds } from './postads-config.js';
 import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
 
@@ -188,8 +188,11 @@ export function guardConfig(cfg) {
     pageIds: configuredPages(cfg.pages).map((p) => p.id),
     pagesByTrack: pagesByTrackForGuard(cfg.pages),
     pageInstagram: pageInstagramForGuard(cfg.pages),
-    urlTags: cfg.adDefaults?.urlTags,
+    pageInstagramRequired: pageInstagramRequiredForGuard(cfg.pages),
+    urlTags: cfg.adDefaults?.urlTags ?? null,
+    urlTagsRequired: cfg.adDefaults?.urlTagsRequired === true,
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
+    trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
     scope: scopeFor(cfg),
   };
