@@ -3,6 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
 import { buildConfig, checkEnvironment, PATHS, rulesRootFor, checkRulesRoot } from '../src/config.js';
 import { readDeployment, secretName, serviceName, firestoreDatabase, rulePaths, SECRETS } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount, parseAccount } from '../src/pages.js';
@@ -84,6 +85,18 @@ describe('Không lẫn tài sản của main sang test', () => {
     for (const id of ids(testPages)) assert.ok(!ids(prod).includes(id), `Page ID ${id} của main nằm trong rule test`);
     for (const s of slugs(testPages)) assert.ok(!slugs(prod).includes(s), `slug ${s} của main nằm trong rule test`);
     for (const ig of igs(testPages)) assert.ok(!igs(prod).includes(ig), `Instagram ${ig} của main nằm trong rule test`);
+  });
+  test('không file nào trong rules-test (kể cả .md) chứa ID Page, Instagram, Pixel hay app của main', () => {
+    const prodIds = [
+      ...prod.list.flatMap((p) => [p.id, p.instagram.id]),
+      ...loadAdDefaults(accountDir('main')).trackingSpecs.flatMap((sp) => [...(sp.fb_pixel ?? []), ...(sp.application ?? [])]),
+    ].filter(Boolean);
+    assert.ok(prodIds.length > 0);
+    const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+    for (const file of walk(RULES_TEST)) {
+      const text = readFileSync(file, 'utf8');
+      for (const id of prodIds) assert.ok(!text.includes(id), `ID ${id} của main nằm trong ${file}`);
+    }
   });
   test('tracking của test không dùng Pixel / app của main', () => {
     const ts = JSON.stringify(loadAdDefaults(accountDir('test')).trackingSpecs ?? []);
