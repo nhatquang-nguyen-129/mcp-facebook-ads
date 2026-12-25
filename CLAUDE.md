@@ -53,7 +53,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Prod (`ACCOUNT=main`): system user Meta KidsPlaza (gán ad account và 9 Page), 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account `kids-sa-mcpads-marketing-main`,
+- [ ] Prod (`ACCOUNT=main`): app `kids-app-mcp-ads-marketing` và system user `kids-su-mcp-ads-marketing` trên BM KidsPlaza (gán ad account và 8 Page có track), 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account `sa-runtime-mcp-facebook-ads`,
   thêm redirect URI của service main vào Google OAuth client, custom connector `Meta Ads · kids · marketing` trên claude.ai.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).

@@ -6,14 +6,14 @@ Page ID và Instagram ID không phải bí mật: điền thẳng vào `rules/ki
 
 ## 1. Meta: app, system user và token
 
-Làm cho **từng BM** (BM test trước, BM KidsPlaza sau). Bảng tên, `{ACCOUNT}` = `test` hoặc `main`:
+Làm cho **từng BM**, một app và một system user dùng chung cho mọi tài khoản quảng cáo của BM đó (tên không có `{ACCOUNT}`). Bảng tên:
 
-| Tài nguyên | BM test | BM KidsPlaza |
-|---|---|---|
-| App | `kids-app-mcp-ads-marketing-test` | `kids-app-mcp-ads-marketing-main` |
-| System user | `kids-su-mcp-ads-marketing-test` | `kids-su-mcp-ads-marketing-main` |
-| Secret token (GCP) | `kids_secret_marketing_facebook_token_access_test` | `kids_secret_marketing_facebook_token_access_main` |
-| Secret ID tài khoản (GCP) | `kids_secret_marketing_facebook_account_id_test` | `kids_secret_marketing_facebook_account_id_main` |
+| Tài nguyên | BM KidsPlaza |
+|---|---|
+| App | `kids-app-mcp-ads-marketing` |
+| System user | `kids-su-mcp-ads-marketing` |
+| Secret token (GCP) | `kids_secret_marketing_facebook_token_access_main` |
+| Secret ID tài khoản (GCP) | `kids_secret_marketing_facebook_account_id_main` |
 
 **Không** dùng token cá nhân hay token của ETL (`kids_secret_all_facebook_token_access_user`): đó là user token (có `public_profile`),
 gắn với một người, thiếu quyền đọc Page và nếu có `ads_management` thì ghi được trên mọi tài khoản của người đó. MCP dùng token của
@@ -106,7 +106,7 @@ Page không đặt trong Secret Manager: điền `page_id` (và `instagram_id` n
 [`rules/kids/marketing/accounts/main/pages.json`](../rules/kids/marketing/accounts/main/pages.json), commit rồi deploy. Mỗi Page phải được gán cho system user ở bước 1.3.
 
 Sau đó cấp quyền **Secret Manager Secret Accessor** trên **từng secret** (không cấp ở mức project) cho service account của
-Cloud Run của đúng tài khoản đó (`kids-sa-mcpads-marketing-main`, ở test là `kids-sa-mcpads-marketing-test`), xem [tài liệu 03](03-trien-khai.md) bước 4. Không cần cấp cho tài khoản
+Cloud Run của đúng tài khoản đó (`sa-runtime-mcp-facebook-ads`), xem [tài liệu 03](03-trien-khai.md) bước 4. Không cần cấp cho tài khoản
 cá nhân: không chạy server trên máy (test đã giả lập Google), nên cũng không chạy `gcloud auth application-default login`.
 
 **Xoay token:** tạo token mới ở Meta → *Add new version* cho secret token → deploy lại service (tài liệu 03 bước 8) →

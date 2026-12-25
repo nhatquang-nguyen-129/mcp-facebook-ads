@@ -85,8 +85,8 @@ Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, 
 
 | Service account | Quyền | Dùng cho |
 |---|---|---|
-| `{COMPANY}-sa-mcpads-{DEPARTMENT}-{ACCOUNT}` | `secretmanager.secretAccessor` **trên từng secret của tài khoản đó**, `datastore.user` chỉ trên database của tài khoản đó, Viewer trên sheet ngân sách | Cloud Run của tài khoản |
-| Cloud Build mặc định | Push Artifact Registry | Build image (không deploy) |
+| `sa-runtime-mcp-facebook-ads` (mỗi tài khoản một runtime SA nếu cùng project) | `secretmanager.secretAccessor` **trên từng secret của tài khoản đó**, `datastore.user` chỉ trên database của tài khoản đó, Viewer trên sheet ngân sách | Cloud Run của tài khoản |
+| `sa-deploy-build-artifact-reg` | Artifact Registry Writer, Logs Writer | Build image (không deploy) |
 
 Không cấp quyền mức project cho service account của tài khoản. Agent khác sau này (Google Ads, TikTok…) có service account và secret riêng.
 
