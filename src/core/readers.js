@@ -62,7 +62,8 @@ export function parsePostRef(input, pages) {
   if (!/(^|\.)facebook\.com$/.test(url.hostname)) throw new Error('Link không phải facebook.com.');
   const story = url.searchParams.get('story_fbid');
   const id = url.searchParams.get('id');
-  if (story && /^\d+$/.test(story)) return `${id && /^\d+$/.test(id) ? id : onlyPage()}_${story}`;
+  // id trong link có thể là ID hồ sơ của Page giao diện mới (profile.php?id=…): tra qua slug trong pages.json để ra đúng Page ID.
+  if (story && /^\d+$/.test(story)) return `${id && /^\d+$/.test(id) ? pageBySlug(pages, id)?.id ?? id : onlyPage()}_${story}`;
   const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(\d+)/);
   if (m) {
     const page = pageBySlug(pages, decodeURIComponent(m[1]));
@@ -100,7 +101,7 @@ export function pfbidRef(input, pages) {
   const story = url.searchParams.get('story_fbid');
   if (story && /^pfbid[0-9A-Za-z]+$/.test(story)) {
     const id = url.searchParams.get('id');
-    return { pageId: id && /^\d+$/.test(id) ? id : pageFrom(''), token: story };
+    return { pageId: id && /^\d+$/.test(id) ? pageBySlug(pages, id)?.id ?? id : pageFrom(''), token: story };
   }
   const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(pfbid[0-9A-Za-z]+)/);
   return m ? { pageId: pageFrom(m[1]), token: m[2] } : null;

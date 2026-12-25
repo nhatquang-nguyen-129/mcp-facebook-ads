@@ -90,3 +90,21 @@ describe('plan_post_ads cho Page tỉnh', () => {
     await assert.rejects(build({ campaignName: CAMP.replace(/HaiPhong/g, 'HaiDuong') }), /KHÔNG ĐƯỢC CHẠY.*chỉ chạy camp Local của HaiPhong/s);
   });
 });
+
+describe('Nhận ra Page tỉnh từ link bài (slug)', () => {
+  test('link theo slug và link Page giao diện mới (profile.php?id=…) đều ra đúng Page ID', async () => {
+    const { parsePostRef, pfbidRef } = await import('../src/core/readers.js');
+    assert.equal(parsePostRef('https://www.facebook.com/kidsplazahaiphong1/posts/123', MAIN_PAGES), '646148702162770_123');
+    assert.equal(parsePostRef('https://www.facebook.com/KidsPlazaBacNinh/videos/55', MAIN_PAGES), '102123622293032_55');
+    // Hải Dương: ID hồ sơ 100075947741979 khác Page ID 110774401424488
+    assert.equal(parsePostRef('https://www.facebook.com/100075947741979/posts/77', MAIN_PAGES), '110774401424488_77');
+    assert.equal(parsePostRef('https://www.facebook.com/permalink.php?story_fbid=88&id=100075947741979', MAIN_PAGES), '110774401424488_88');
+    assert.deepEqual(pfbidRef('https://www.facebook.com/permalink.php?story_fbid=pfbid0abc&id=100075947741979', MAIN_PAGES), { pageId: '110774401424488', token: 'pfbid0abc' });
+  });
+  test('mọi Page tỉnh và Page Hồ Chí Minh đều có slug, không có Instagram', () => {
+    for (const p of MAIN_PAGES.list.filter((x) => x.alias !== 'kidsplaza')) {
+      assert.ok(p.slug, p.alias);
+      assert.equal(p.instagram.mode, 'page', p.alias);
+    }
+  });
+});
