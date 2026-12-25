@@ -206,7 +206,7 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.match(detail, /class="bar"/);
     // phần đầu chung: Ngân sách → Tài khoản quảng cáo → Page, rồi Campaign / Ad set / Ad
     const order = [...detail.matchAll(/class="panel (?:info info|sec sec)-(\w+)"/g)].map((m) => m[1]);
-    assert.deepEqual(order, ['budget', 'account', 'page', 'campaign', 'adset', 'ad']);
+    assert.deepEqual(order, ['summary', 'budget', 'account', 'page', 'campaign', 'adset', 'ad']);
     assert.match(detail, /No budget found in the budget sheet/);
     assert.match(detail, new RegExp(`act_${cfg.accountId}`));
     assert.match(detail, /No new post in this plan/);
@@ -221,7 +221,9 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.ok(detail.indexOf('<form class="bar"') > detail.indexOf('sec-ad"'));
     assert.ok(detail.indexOf('<form class="bar"') < detail.indexOf('</main>'));
     assert.doesNotMatch(planned.content[0].text, new RegExp(cfg.accountId), 'ID tài khoản không vào kết quả tool cho Claude');
-    assert.match(detail, /Approve and publish/);
+    assert.match(detail, /value="approve">Publish</);
+    assert.doesNotMatch(detail, /Defaults applied|SHA-256|Rule set|class="hint"/);
+    assert.match(detail, /info-summary"><h2>Summary<\/h2>[\s\S]*Edited: 1 campaign \(status\)[\s\S]*<span>Request<\/span><code>pl_/);
 
     assert.equal((await get('/approve')).status, 302); // chưa đăng nhập
     const m = await get('/manifest.webmanifest');

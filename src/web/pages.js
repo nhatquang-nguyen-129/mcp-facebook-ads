@@ -7,7 +7,7 @@ import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeEN, startOfDayVN } from '../format.js';
-import { planHtmlInfo, planHtmlSections, STATUS_EN } from '../core/render.js';
+import { planHeadline, planHtmlInfo, planHtmlSections, STATUS_EN } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -114,7 +114,6 @@ details.panel summary{cursor:pointer;font-weight:600;font-size:14px}details.pane
 code{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 .bar{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:12px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 .bar-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.bar .hint{color:var(--muted);font-size:12px;width:100%}
 .bar button{white-space:nowrap;flex:1 1 0;min-height:48px}
 .top-r{margin-left:auto;display:flex;align-items:center;gap:6px}
 .cd{font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue);background:var(--blue-bg);padding:6px 10px;border-radius:6px}.cd-low{color:var(--red);background:var(--red-bg)}.cd-end{color:var(--muted);background:var(--gray-bg)}
@@ -150,7 +149,6 @@ h1{font-size:18px}
 .kv{grid-template-columns:1fr;gap:2px}.kv span{margin-top:6px}
 .row{min-height:64px}
 .bar{border-radius:0;border-left:0;border-right:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
-.bar .hint{text-align:center}
 .bar button{min-height:52px;font-size:16px;border-radius:8px}
 .stack{flex-direction:column}.stack button{width:100%;min-height:52px}
 button,.btn{min-height:48px}
@@ -288,16 +286,16 @@ export function createWebRouter({ cfg, store, client }) {
     const hidden = `<input type="hidden" name="sha256" value="${escapeHtml(plan.sha256)}"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;
     let bar = '';
     const blockers = [];
-    const form = (hint, buttons) =>
-      `<form class="bar" method="post" action="/approve/${encodeURIComponent(plan.plan_id)}">${hidden}<div class="bar-in"><span class="hint">${hint}</span>${buttons}</div></form>`;
+    const form = (buttons) =>
+      `<form class="bar" method="post" action="/approve/${encodeURIComponent(plan.plan_id)}">${hidden}<div class="bar-in">${buttons}</div></form>`;
     if (st === STATUS.PENDING) {
-      bar = form('Approve and publish sends exactly these changes to Meta right away.', '<button name="decision" value="reject">Reject</button><button class="primary" name="decision" value="approve">Approve and publish</button>');
+      bar = form('<button name="decision" value="reject">Reject</button><button class="primary" name="decision" value="approve">Publish</button>');
     } else if (st === STATUS.APPROVED) {
       const h = await store.getHalt();
       if (h?.on) blockers.push('EMERGENCY STOP is on: turn it off on the Emergency stop page before publishing.');
       const applied = await store.countApplyStartsSince(startOfDayVN(Date.now()));
       if (applied >= cfg.maxAppliesPerDay) blockers.push(`${applied} plans already published today, the daily limit is ${cfg.maxAppliesPerDay}.`);
-      bar = form('Approved but not published yet.', '<button name="decision" value="reject">Cancel plan</button><button class="primary" name="decision" value="apply">Publish</button>');
+      bar = form('<button name="decision" value="reject">Cancel plan</button><button class="primary" name="decision" value="apply">Publish</button>');
     }
     const resultBox = plan.result
       ? st === STATUS.DONE
@@ -314,18 +312,15 @@ export function createWebRouter({ cfg, store, client }) {
       res,
       200,
       `Review plan ${plan.plan_id}`,
-      `${planHtmlInfo(plan, await accountInfo())}
+      // Summary đứng đầu. Mặc định theo rule (plan.notes) không hiện riêng: giá trị đã nằm ở từng trường của Campaign / Ad set / Ad.
+      `<section class="panel info info-summary"><h2>Summary</h2><div class="kv">
+<span>Description</span><b>${escapeHtml(planHeadline(plan))}</b>
+<span>Request</span><code>${escapeHtml(plan.plan_id)}</code>
+<span>Created</span><b>${escapeHtml(formatTimeEN(plan.created_at))} by ${escapeHtml(plan.requested_by ?? '?')}</b>
+<span>Signed in as</span><b>${escapeHtml(req.userEmail)}</b></div></section>
+${planHtmlInfo(plan, await accountInfo())}
 ${planHtmlSections(plan)}
 ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
-${plan.notes?.length ? `<details class="panel"><summary>Defaults applied from rules (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
-<details class="panel"><summary>Technical details</summary><div class="kv" style="margin-top:10px">
-<span>Description</span><b>${escapeHtml(plan.description)}</b>
-<span>Plan</span><code>${escapeHtml(plan.plan_id)}</code>
-<span>Created</span><b>${escapeHtml(formatTimeEN(plan.created_at))} by ${escapeHtml(plan.requested_by ?? '?')}</b>
-<span>Expires</span><b>${escapeHtml(formatTimeEN(plan.expires_at))}</b>
-<span>Rule set</span><code>${escapeHtml(plan.policy_version)}</code>
-<span>SHA-256</span><code>${escapeHtml(plan.sha256)}</code>
-<span>Signed in as</span><b>${escapeHtml(req.userEmail)}</b></div></details>
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
 ${resultBox}
 ${plan.approval ? `<div class="alert ok">Approved by ${escapeHtml(plan.approval.by)} on ${escapeHtml(formatTimeEN(plan.approval.at))}</div>` : ''}`,

@@ -235,6 +235,29 @@ function opCard(op, n, o, isCreate, plan) {
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
+const COUNT_NOUN = { campaign: ['campaign', 'campaigns'], adset: ['ad set', 'ad sets'], ad: ['ad', 'ads'] };
+const FIELD_EN = { status: 'status', daily_budget: 'daily budget', lifetime_budget: 'lifetime budget', name: 'name', end_time: 'end date', start_time: 'start date' };
+
+/**
+ * Một dòng tóm tắt bằng tiếng Anh cho phần Summary, dựng từ các thao tác (không dùng plan.description vì đó là tiếng Việt cho Claude).
+ * Ví dụ "New: 1 campaign, 1 ad set, 1 ad" hoặc "Edited: 1 ad set (daily budget)". Creative đi kèm ad nên không đếm riêng.
+ */
+export function planHeadline(plan) {
+  const g = planSections(plan);
+  const count = (kind) =>
+    Object.keys(COUNT_NOUN)
+      .map((k) => [k, g[k][kind].filter(({ o }) => o.cls === k).length])
+      .filter(([, n]) => n)
+      .map(([k, n]) => `${n} ${COUNT_NOUN[k][n === 1 ? 0 : 1]}`);
+  const fields = [...new Set(plan.ops.filter((op) => op.target).flatMap((op) => Object.keys(op.params ?? {}).map((k) => FIELD_EN[k] ?? k)))];
+  const parts = [];
+  const created = count('create');
+  const edited = count('update');
+  if (created.length) parts.push(`New: ${created.join(', ')}`);
+  if (edited.length) parts.push(`Edited: ${edited.join(', ')}${fields.length ? ` (${fields.join(', ')})` : ''}`);
+  return parts.join(' · ') || `${plan.ops.length} changes`;
+}
+
 /**
  * Phần đầu chung của mọi link duyệt: 1) ngân sách từ sheet, 2) tài khoản quảng cáo, 3) Page.
  * account = { name, id } do trang duyệt đọc lúc mở (ID tài khoản chỉ hiện trên trang đã đăng nhập, không vào markdown cho Claude).
