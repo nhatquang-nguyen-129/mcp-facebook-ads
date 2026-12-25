@@ -172,6 +172,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     accountLabel: acct.label,
     allowActivate: acct.allowActivate,
     allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
+    accountTracks: acct.tracks ?? null, // account.json tracks; thiếu => track mặc định của guard
     rules,
     logo: loadLogo(rules.dir), // brand/logo.png của business, hiện trên trang duyệt; thiếu => biểu tượng mặc định
     budgetSheet: loadBudgetSheet(rules.dir), // budget-sheet.json của business; thiếu => không đọc file ngân sách
@@ -221,7 +222,9 @@ export function guardConfig(cfg) {
  * track và các field khác giữ nguyên như AGENT_SCOPE.
  */
 function scopeFor(cfg) {
-  const base = cfg.scope ?? AGENT_SCOPE;
+  let base = cfg.scope ?? AGENT_SCOPE;
+  // account.json tracks thay danh sách track (ví dụ test: Category + HeroSKU); field được sửa giữ nguyên.
+  if (Array.isArray(cfg.accountTracks) && base.tracks !== null) base = Object.freeze({ ...base, tracks: cfg.accountTracks });
   if (cfg.allowCreate !== true || base.create) return base;
   const fields = base.fields === null ? null : Object.freeze({ ...base.fields, campaign: Object.freeze([...new Set([...(base.fields.campaign ?? []), 'spend_cap'])]) });
   return Object.freeze({ ...base, create: true, fields });

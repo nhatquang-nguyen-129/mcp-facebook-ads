@@ -415,7 +415,8 @@ Quy tắc riêng của `Sales`:
 |---|---|---|
 | `Category` | **Cố định**: ngành hàng cấp 2, bảng dưới | ✅ |
 | SUP (tên nhà cung cấp) | Không cố định: theo từng chương trình (TG6, TG7) | ✅ |
-| `Local`, `HeroSKU`, `Funnel`, `Opening`, `Birthday`, `Activation`, `Promotion`, `Awareness` | Chưa chốt | 🟡 |
+| `HeroSKU` | Không cố định: theo dòng `track = HeroSKU` của bảng ngân sách tháng đó, `pillar` và `group` thường là tên sản phẩm / thương hiệu (`HeroSKU|Hoppi|Hoppi`, campaign.md C26) | ✅ |
+| `Local`, `Funnel`, `Opening`, `Birthday`, `Activation`, `Promotion`, `Awareness` | Chưa chốt | 🟡 |
 
 `pillar` của `track = Category`:
 

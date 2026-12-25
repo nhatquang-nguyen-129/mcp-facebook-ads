@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { campaignTrack, formatVnd } from '../guard/index.js';
 import { mdTable, formatTimeVN } from '../format.js';
 import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
-import { postFormat } from './postads.js';
+import { postFormat, trackSuggestion } from './postads.js';
 
 // ---------- campaign ----------
 export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContains, track } = {}) {
@@ -216,6 +216,12 @@ export async function readPost(client, cfg, input, opts = {}) {
   const att = p.attachments?.data?.[0];
   const format = att?.media_type || att?.type || p.status_type || '?';
   const fmtCode = cfg.postAds ? postFormat(p, cfg.postAds.formats) : null;
+  const sug = await trackSuggestion(cfg, opts.budget, p, { now: opts.now });
+  const sugLines = !sug
+    ? []
+    : sug.multiple
+      ? [`- Gợi ý track: bài nhắc nhiều sản phẩm có ngân sách riêng (${sug.multiple.join(', ')}) nên mặc định Category, trừ khi người dùng nói rõ.`]
+      : [`- **Gợi ý track** (chỉ khi người dùng không nói rõ track): bài chỉ nhắc **${sug.words.join(', ')}**, tháng này có dòng ngân sách riêng \`${sug.key}\` (tab ${sug.tab}, dòng ${sug.row}) → camp \`${sug.campaignName}\`. Bài có thêm sản phẩm khác thì chạy Category. MCP chỉ đọc chữ trong bài, không nhận ra sản phẩm trong ảnh / video.`];
   const defObj = fmtCode ? cfg.postAds.objectiveByFormat?.[fmtCode] ?? null : null;
   const lines = [];
   if (r.ok !== null) {
@@ -234,6 +240,7 @@ export async function readPost(client, cfg, input, opts = {}) {
     `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn (ad.md A9)' : '✓'}`,
     `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set, ad.md A10)`,
     ...(defObj ? [`- Camp mặc định: **${defObj}** (C23, người dùng không nói gì thêm thì soạn tên camp với ${defObj})`] : []),
+    ...sugLines,
     `- Đăng lúc: ${formatTimeVN(p.created_time)}`,
     `- Link: ${p.permalink_url ?? '—'}`,
     '',

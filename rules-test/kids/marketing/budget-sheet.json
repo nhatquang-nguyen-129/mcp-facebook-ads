@@ -22,6 +22,11 @@
     "9": "group"
   },
   "month_column": "month",
+  "suggest_tracks": {
+    "_note": "Gợi ý track theo nội dung bài (chỉ là gợi ý khi người dùng không nói rõ track). Dòng của tháng có cột track bằng một giá trị dưới đây là sản phẩm có ngân sách riêng; tên ở các cột liệt kê (ví dụ Hoppi, Meiji) được dò trong nội dung bài. Bài chỉ nhắc đúng một sản phẩm thì gợi ý track đó, nhắc nhiều sản phẩm thì để Category.",
+    "column": "track",
+    "values": { "HeroSKU": ["pillar", "group"] }
+  },
   "low_remaining_pct": 10,
   "min_spend_cap": 2000000,
   "_min_spend_cap": "Mức tối thiểu Meta cho phép đặt Campaign spending limit (campaign.md C22). Phần còn lại dưới mức này thì không đặt, chỉ cảnh báo.",

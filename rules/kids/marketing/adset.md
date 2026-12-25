@@ -70,6 +70,7 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
    Tìm được mà tổng = 0 thì vẫn lập plan, báo người dùng kiểm tra sheet (C16). **Không tìm được thì không chặn:** hỏi *"Campaign … không có trong bảng ngân sách, có chắc chắn tạo không?"*,
    người dùng đồng ý rõ ràng mới làm tiếp, plan ghi cảnh báo (C25).
 2. **Tìm campaign đang có** cho hạng mục này: khớp **mọi** thành phần tên, gồm cả `year` / `month` ([campaign.md](campaign.md) C17); tính cả camp đang tắt. Tên campaign không có tag AI (naming N14); camp cũ lỡ có đuôi `|AI` thì bỏ đuôi này khi so.
+   **Track:** người dùng thường nói rõ track. Không nói thì xem gợi ý của `read_post`: bài chỉ nhắc đúng một sản phẩm có dòng `HeroSKU` trong tháng thì hỏi người dùng có chạy camp HeroSKU không (campaign.md C26); còn lại chạy `Category`.
 3. Rẽ nhánh:
    - **Có đúng 1 campaign:** tạo ad set mới trong campaign đó (S21, S22).
    - **Chưa có campaign** (kể cả khi chỉ có camp của tháng khác): tạo campaign mới, đặt tên theo naming mục 1, kèm 1 ad set và 1 ad.

@@ -88,7 +88,15 @@ export function parseAccount(json) {
   if (typeof allow !== 'boolean') throw new Error('account.json: allow_activate phải là true hoặc false.');
   const create = json.allow_create ?? false;
   if (typeof create !== 'boolean') throw new Error('account.json: allow_create phải là true hoặc false.');
-  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create });
+  // tracks: track agent được làm ở tài khoản này (thay danh sách mặc định của guard). Không khai báo => mặc định (giai đoạn 1: Category).
+  let tracks = null;
+  if (json.tracks !== undefined) {
+    if (!Array.isArray(json.tracks) || !json.tracks.length || json.tracks.some((t) => typeof t !== 'string' || !/^[A-Za-z0-9]+$/.test(t))) {
+      throw new Error('account.json: tracks phải là danh sách track (chữ và số), không rỗng.');
+    }
+    tracks = Object.freeze([...new Set(json.tracks)]);
+  }
+  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create, tracks });
 }
 
 export function loadAccount(accountDir) {

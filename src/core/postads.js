@@ -89,6 +89,30 @@ export function placementText(m) {
   return m.publisher_platforms.map((pf) => (m[`${pf}_positions`] ? `${pf} (${m[`${pf}_positions`].join(', ')})` : `${pf} (mọi vị trí)`)).join(', ');
 }
 
+/**
+ * Gợi ý track theo nội dung bài (chỉ là gợi ý khi người dùng không nói rõ track; budget-sheet.json suggest_tracks).
+ * Bài chỉ nhắc đúng một sản phẩm có ngân sách riêng trong tháng (ví dụ HeroSKU|Hoppi|Hoppi) => { track, key, words, campaignName, tab, row }.
+ * Nhắc nhiều sản phẩm => { multiple: [key…] } (mặc định Category). Không có gì => null.
+ * Dòng chọn theo camp mặc định của định dạng bài (C23) nếu sản phẩm có cả dòng Reach và Engage.
+ */
+export async function trackSuggestion(cfg, lookup, post, { now = Date.now() } = {}) {
+  if (typeof lookup?.suggest !== 'function' || !post?.message) return null;
+  let res;
+  try {
+    res = await lookup.suggest(post.message, { now });
+  } catch {
+    return null; // không đọc được sheet thì không gợi ý
+  }
+  if (!res.matches.length) return null;
+  if (res.matches.length > 1) return { multiple: res.matches.map((m) => m.key) };
+  const m = res.matches[0];
+  const pa = cfg.postAds;
+  const fmt = pa ? postFormat(post, pa.formats) : null;
+  const want = fmt ? pa.objectiveByFormat?.[fmt] : null;
+  const row = (want && m.rows.find((r) => r.campaignName.split('|')[pa.campaignName.objective] === want)) ?? m.rows[0];
+  return { track: m.track, key: m.key, words: m.words, campaignName: row.campaignName, tab: row.tab, row: row.row };
+}
+
 /** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
 async function findCampaigns(client, cfg, name) {
   const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
@@ -98,6 +122,7 @@ async function findCampaigns(client, cfg, name) {
 /**
  * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, now? }
  * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
+ * trackByUser: true khi người dùng nói rõ track (không nhắc gợi ý HeroSKU…).
  * advantageAudience: true/false theo yêu cầu người dùng, bỏ trống => mặc định của rule (tắt).
  * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
@@ -207,6 +232,12 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const fmt = postFormat(pr.post, pa.formats);
   if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
   if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
+  // Gợi ý track theo sản phẩm có ngân sách riêng (HeroSKU…): chỉ gợi ý, không chặn; người dùng đã nói rõ track thì không nhắc.
+  const sug = await trackSuggestion(cfg, opts.budgetLookup, pr.post, { now });
+  if (sug?.track && sug.track !== track && opts.trackByUser !== true) {
+    warnings.push(`Bài chỉ nhắc ${sug.words.join(', ')}, tháng này có dòng ngân sách riêng ${sug.key} (tab ${sug.tab}, dòng ${sug.row}): nếu người dùng không nói rõ track thì gợi ý chạy camp ${sug.campaignName} thay vì ${track}.`);
+  } else if (sug?.track && sug.track === track) notes.push(`Track ${track}: bài nhắc ${sug.words.join(', ')} (dòng ${sug.key}).`);
+
   // C23: camp mặc định theo định dạng bài; khác mặc định chỉ khi người dùng nói rõ.
   const defaultObjective = fmt ? pa.objectiveByFormat?.[fmt] ?? null : null;
   const chosen = cParts[cn.objective];

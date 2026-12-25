@@ -22,7 +22,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 
 - **Giai đoạn 1 (đang áp dụng):** chỉ thay đổi campaign có `track = Category`: bật/tắt, đổi tên campaign, đổi ngân sách ngày
   của ad set. **Chưa tạo mới, chưa nhân bản.** Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
-  Ngoại lệ: tài khoản test (`allow_create: true`) được tạo camp / ad set / ad từ bài có sẵn bằng `plan_post_ads`, vẫn chỉ `Category`, mọi thứ PAUSED.
+  Ngoại lệ: tài khoản test (`allow_create: true`) được tạo camp / ad set / ad từ bài có sẵn bằng `plan_post_ads`, chỉ các track trong `tracks` của `account.json` (test: `Category`, `HeroSKU`), mọi thứ PAUSED. HeroSKU (campaign.md C26) chỉ là gợi ý theo dòng ngân sách của tháng khi người dùng không nói rõ track.
 - Các giai đoạn sau: agent chỉ tạo camp `Reach` / `Engage` từ bài viết có sẵn. `Lead`, `Traffic`, `Sales`, `App` luôn tạo thủ công.
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
   không gắn tag AI (ad set cũng vậy). `year`, `month` là tháng camp chạy; tháng viết `Jan` … `Dec`.

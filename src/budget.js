@@ -39,6 +39,18 @@ export function parseBudgetSheet(json) {
   const bc = json.budget_columns ?? bad('thiếu budget_columns.');
   const lowPct = json.low_remaining_pct ?? 10;
   if (typeof lowPct !== 'number' || lowPct < 0 || lowPct > 100) bad('low_remaining_pct phải là số từ 0 đến 100.');
+  let suggest = null;
+  if (json.suggest_tracks) {
+    const st = json.suggest_tracks;
+    const values = {};
+    for (const [track, cols] of Object.entries(st.values ?? {})) {
+      if (track.startsWith('_')) continue;
+      if (!Array.isArray(cols) || !cols.length) bad(`suggest_tracks.values.${track} phải là danh sách cột.`);
+      values[track] = Object.freeze(cols.map((c) => str(c, `suggest_tracks.values.${track}`)));
+    }
+    if (!Object.keys(values).length) bad('suggest_tracks.values trống.');
+    suggest = Object.freeze({ column: str(st.column, 'suggest_tracks.column'), values: Object.freeze(values) });
+  }
   const minCap = json.min_spend_cap ?? null;
   if (minCap !== null && (!Number.isSafeInteger(minCap) || minCap <= 0)) bad('min_spend_cap phải là số nguyên VNĐ dương.');
   return Object.freeze({
@@ -52,6 +64,7 @@ export function parseBudgetSheet(json) {
     monthColumn: str(json.month_column, 'month_column'),
     lowRemainingPct: lowPct,
     minSpendCap: minCap,
+    suggestTracks: suggest,
     filters: Object.freeze(filters),
     budgetColumns: Object.freeze({ initial: str(bc.initial, 'budget_columns.initial'), adjusted: str(bc.adjusted, 'budget_columns.adjusted'), additional: str(bc.additional, 'budget_columns.additional') }),
   });
@@ -110,6 +123,12 @@ export function daysLeftIn(y, m, now) {
   return last - td + 1;
 }
 
+/** Chữ thường, bỏ dấu tiếng Việt, để dò tên sản phẩm trong nội dung bài. */
+function fold(v) {
+  return String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase();
+}
+const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /** Ngày VN dạng YYYY-MM-DD. */
 function vnDate(ms) {
   return new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -167,7 +186,46 @@ export function createBudgetLookup({ config, fetchTab, client, actId = null, cac
     return out;
   }
 
-  return async function lookup(campaignName, { campaignIds = [], now = Date.now() } = {}) {
+  /**
+   * Gợi ý track theo nội dung bài (chỉ gợi ý): dò tên sản phẩm của các dòng track có ngân sách riêng (suggest_tracks) trong tháng của now.
+   * Trả { matches: [{ track, key, words, rows: [{ campaignName, tab, row }] }] }; chỉ có ý nghĩa khi đúng 1 key khớp.
+   */
+  async function suggest(text, { now = Date.now(), year, month } = {}) {
+    const st = config.suggestTracks;
+    if (!st || !text) return { matches: [] };
+    const [ty, tm] = vnDate(now).split('-').map(Number);
+    const y = year ?? ty;
+    const m = month ?? tm;
+    const tab = config.tab.replace('{MM}', String(m).padStart(2, '0')).replace('{YYYY}', String(y));
+    const values = await rows(tab);
+    if (!values) return { matches: [], tab };
+    const header = (values[config.headerRow - 1] ?? []).map(norm);
+    const col = (name) => header.indexOf(name);
+    if (col(st.column) < 0) return { matches: [], tab };
+    const hay = ` ${fold(text)} `;
+    const byKey = new Map();
+    values.slice(config.headerRow).forEach((r, i) => {
+      if (config.filters.some((f) => norm(r[col(f.column)]) !== f.value)) return;
+      const track = norm(r[col(st.column)]);
+      const cols = st.values[track];
+      if (!cols) return;
+      const ym = yearMonth(r[col(config.monthColumn)]);
+      if (!ym || ym.y !== y || ym.m !== m) return;
+      const names = [...new Set(cols.map((c) => norm(r[col(c)])).filter((v) => v.length >= 3))];
+      const words = names.filter((w) => new RegExp(`[^a-z0-9]${escapeRe(fold(w))}[^a-z0-9]`).test(hay));
+      if (!words.length) return;
+      const parts = Array(config.segments).fill('');
+      for (const x of config.match) parts[x.index] = norm(r[col(x.column)]);
+      parts[config.yearIndex] = String(y);
+      parts[config.monthIndex] = config.months[m - 1];
+      const key = [track, ...cols.map((c) => norm(r[col(c)]))].join('|');
+      if (!byKey.has(key)) byKey.set(key, { track, key, words, rows: [] });
+      byKey.get(key).rows.push({ campaignName: parts.join('|'), tab, row: config.headerRow + i + 1 });
+    });
+    return { matches: [...byKey.values()], tab };
+  }
+
+  async function lookup(campaignName, { campaignIds = [], now = Date.now() } = {}) {
     const base = { campaign: campaignName, found: false };
     const parts = String(campaignName ?? '').split('|');
     const month = config.months.indexOf(parts[config.monthIndex]) + 1;
@@ -230,7 +288,9 @@ export function createBudgetLookup({ config, fetchTab, client, actId = null, cac
       adsets = null;
     }
     return { campaign: campaignName, found: true, tab, row, initial, adjusted, additional, total, spent, remaining: spent === null ? null : total - spent, lowPct: config.lowRemainingPct, campaigns: list, adsets, daysLeft: daysLeftIn(year, month, now) };
-  };
+  }
+  lookup.suggest = suggest;
+  return lookup;
 }
 
 /**

@@ -159,7 +159,8 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       description:
         'Đọc bài viết: thuộc Page nào trong pages.json, còn công khai không, định dạng gì, object_story_id. ' +
         'Đưa thêm campaign_id (hoặc track) thì kết luận bài có được chạy cho camp đó không (Page phải được phép cho track). ' +
-        'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan.',
+        'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan. ' +
+        'Có thể kèm gợi ý track (ví dụ HeroSKU) khi bài chỉ nhắc một sản phẩm có ngân sách riêng trong tháng: chỉ dùng khi người dùng không nói rõ track, hỏi lại người dùng trước khi theo.',
       inputSchema: {
         post: z.string().describe('Link bài (facebook.com/.../posts/<số>) hoặc ID <page>_<post> hoặc ID bài'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Campaign sẽ chạy bài (ưu tiên hơn track)'),
@@ -167,7 +168,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       },
       annotations: READ,
     },
-    run(async ({ post, campaign_id, track }) => readPost(client, cfg, post, { campaignId: campaign_id, track }))
+    run(async ({ post, campaign_id, track }) => readPost(client, cfg, post, { campaignId: campaign_id, track, budget }))
   );
 
   server.registerTool(
@@ -229,6 +230,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
           })
           .optional()
           .describe('Chỉ khi người dùng bảo tắt Advantage+ placements và nêu vị trí muốn chạy; bỏ trống => Advantage+ placements (mặc định)'),
+        track_by_user: z.boolean().optional().describe('true khi người dùng đã nói rõ track (không nhắc gợi ý HeroSKU trong plan)'),
         objective_by_user: z.boolean().optional().describe('Chỉ khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23: video/reel → Reach, ảnh/album/chữ → Engage)'),
         new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có (C17): hai camp chia spend_cap theo ngân sách tổng'),
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
@@ -246,6 +248,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         campaignId: a.campaign_id,
         newCampaign: a.new_campaign === true,
         objectiveByUser: a.objective_by_user === true,
+        trackByUser: a.track_by_user === true,
         advantageAudience: a.advantage_audience,
         placements: a.placements,
         dailyBudget: a.daily_budget_vnd,
