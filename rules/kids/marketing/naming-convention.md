@@ -416,7 +416,8 @@ Quy tắc riêng của `Sales`:
 | `Category` | **Cố định**: ngành hàng cấp 2, bảng dưới | ✅ |
 | SUP (tên nhà cung cấp) | Không cố định: theo từng chương trình (TG6, TG7) | ✅ |
 | `HeroSKU` | Không cố định: theo dòng `track = HeroSKU` của bảng ngân sách tháng đó, `pillar` và `group` thường là tên sản phẩm / thương hiệu (`HeroSKU|Hoppi|Hoppi`, campaign.md C26) | ✅ |
-| `Local`, `Funnel`, `Opening`, `Birthday`, `Activation`, `Promotion`, `Awareness` | Chưa chốt | 🟡 |
+| `Local` | Page tỉnh (campaign.md C28): `pillar` = tên tỉnh viết liền (`HaiPhong`, `HaiDuong`, `BinhDuong`, `BacNinh`, `QuangNinh`, `NamDinh`, `DongNai`), `group` lặp lại `pillar` (Live: `Livestream`); `category_level_1` = `All` (Reach, Engage Post) hoặc `Other` (Engage Live). Ví dụ `Engage\|KIDS\|NOR\|All\|2026\|Dec\|PPE\|Local\|HaiPhong\|HaiPhong` | ✅ |
+| `Funnel`, `Opening`, `Birthday`, `Activation`, `Promotion`, `Awareness` | Chưa chốt | 🟡 |
 
 `pillar` của `track = Category`:
 
@@ -743,3 +744,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-23 | Người dùng chốt, Claude sửa code | Mục 7: guard chỉ bắt tiền tố `[AI]` ở ad | Tag AI chỉ áp dụng cho ad |
 | 2026-12-23 | Người dùng chốt, Claude soạn | Mục 3–4: tên ad và creative do agent tạo cố định `[AI] Ad`, bỏ AD2 tên tự do và ví dụ theo hook; campaign / ad set không kiểm tra, không gắn tiền tố | Không cần đặt tên mới cho ad |
 | 2026-12-25 | Người dùng chốt, Claude sửa code | AS5: ad set của camp Livestream ghi `format = Live` | Phân biệt ad set live với video thường |
+| 2026-12-25 | Người dùng chốt, Claude soạn | Chốt `pillar` của `Local` cho Page tỉnh: tên tỉnh, không chia ngành (`All`, Live `Other`), campaign.md C28 | Page tỉnh chạy chung mọi ngành |

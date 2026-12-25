@@ -198,15 +198,15 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const aParts = splitName(opts.adsetName, an.segments, 'ad set');
   const adsetName = aParts.join('|');
   const locCode = aParts[an.location];
-  const regions = pa.locations[locCode];
-  if (!regions) throw new Error(`Location "${locCode}" trong tên ad set không có trong post-ads.json (chỉ ${Object.keys(pa.locations).join(', ')}).`);
-  const outside = regions.filter((r) => !campaignRegions.includes(r));
-  if (outside.length) throw new Error(`Location ${locCode} của ad set vượt ra ngoài vùng ${cParts[cn.region]} của campaign.`);
+  // location là mã vùng (NAT / NOR / SOU) hoặc mã một tỉnh (HPG, HDG…, khai báo code trong provinces).
+  const provinces = pa.locations[locCode] ? pa.locations[locCode].flatMap((r) => pa.provinces[r]) : pa.provinceCodes?.[locCode] ? [pa.provinceCodes[locCode]] : null;
+  if (!provinces) throw new Error(`Location "${locCode}" trong tên ad set không có trong post-ads.json (vùng ${Object.keys(pa.locations).join(', ')}; tỉnh ${Object.keys(pa.provinceCodes ?? {}).join(', ') || 'chưa khai báo'}).`);
+  const inCampaign = new Set(campaignRegions.flatMap((r) => pa.provinces[r]).map((p) => p.name));
+  if (provinces.some((p) => !inCampaign.has(p.name))) throw new Error(`Location ${locCode} của ad set vượt ra ngoài vùng ${cParts[cn.region]} của campaign.`);
   // Ad set của camp live ghi format Live (naming AS5), không theo Post / Video của bài.
   if (live && aParts[an.format] !== live.adsetFormat) {
     throw new Error(`Ad set của camp Livestream ghi format ${live.adsetFormat} (naming AS5), nhận ${aParts[an.format]}: soạn lại tên, ví dụ ${aParts.map((p, i) => (i === an.format ? live.adsetFormat : p)).join('|')}.`);
   }
-  const provinces = regions.flatMap((r) => pa.provinces[r]);
   // S11: mặc định location = region của campaign; người dùng cho bài chạy hẹp hơn (ví dụ camp NAT, bài chạy NOR) thì ad set theo người dùng.
   const narrower = locCode !== cParts[cn.region];
   const noKey = provinces.filter((p) => !p.key).map((p) => p.name);
@@ -273,7 +273,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   }
 
   // ---- bài viết ----
-  const pr = await checkPost(client, cfg, opts.post, existing ? { campaignId: existing.id } : { track });
+  const pr = await checkPost(client, cfg, opts.post, existing ? { campaignId: existing.id } : { track, pillar: cParts[cn.pillar] });
   if (!pr.ok) throw new Error(`KHÔNG ĐƯỢC CHẠY bài ${pr.storyId}: ${pr.reasons.join(' ')}`);
   const storyId = pr.storyId;
   const pageId = storyId.split('_')[0];
@@ -302,6 +302,11 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // ---- mặc định của rule: có default thì áp và thông báo; bắt buộc mà thiếu thì dừng; không bắt buộc, không có thì bỏ qua ----
   const page = pageById(cfg.pages, pageId);
   const pageName = page?.name ?? pageId;
+  // Page chỉ chạy một số pillar (Page tỉnh): ad set mặc định chạy đúng tỉnh của Page (adset.md S11).
+  if (page?.pillarsByTrack?.[track] && page.location) {
+    if (locCode !== page.location) warnings.push(`Page ${pageName} mặc định chạy ${page.location}, tên ad set ghi ${locCode}: đúng nếu người dùng yêu cầu, không thì sửa lại location.`);
+    else notes.push(`Vị trí: ${page.location}, tỉnh của Page ${pageName} (mặc định).`);
+  }
   const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
   if (igId) notes.push(`Instagram: @${page.instagram.username} (mặc định của Page ${pageName} trong pages.json).`);
   else if (page?.instagram.mode === 'linked' && page.instagram.required) {

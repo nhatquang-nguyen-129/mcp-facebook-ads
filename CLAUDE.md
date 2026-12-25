@@ -32,6 +32,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - Camp `Category` chỉ chạy cho đúng một tháng, sang tháng mới là campaign mới.
 - **Ngân sách:** luôn là ngân sách ngày ở ad set, không dùng lifetime. Cấu trúc 1-N-N, mỗi ad set đúng 1 ad.
   Ngân sách tổng = `initial_budget` + `adjusted_budget` (âm hoặc dương) + `additional_budget`; không đặt số tổng vào ngân sách ngày.
+- **Page tỉnh (campaign.md C28):** mọi Page không phải KidsPlaza.vn tích xanh, không Instagram, track `Local`, không chia ngành (`All`, Live `Other`), 1 camp mỗi loại mỗi tỉnh mỗi tháng, người dùng phải nói tên Page cụ thể; Page KidsPlaza Hồ Chí Minh agent từ chối. Mới mở ở tài khoản test.
 - **Ngoại lệ Livestream (campaign.md C27):** luôn camp mới 1-1-1, ngân sách trọn đời ở ad set kèm giờ kết thúc (thiếu giờ hay ngân sách thì hỏi), cảnh báo trên 10.000.000 ₫, chạy ngay bỏ qua 20:00, tạm không đặt `spend_cap`.
 
 ## Việc đang tiến hành (cập nhật 2026-12-22)

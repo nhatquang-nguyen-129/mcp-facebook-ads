@@ -18,6 +18,12 @@ const AI_MARKER = 'AI';
 const SEGMENTS = 10; // objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
 const TRACK_INDEX = 7;
 
+/** Tách pillar (thành phần ngay sau track) từ tên campaign. Tên sai cấu trúc => null. */
+export function campaignPillar(name) {
+  if (!campaignTrack(name)) return null;
+  return name.split('|')[TRACK_INDEX + 1];
+}
+
 /** Tách track từ tên campaign (có hoặc không có đuôi |AI). Tên sai cấu trúc => null. */
 export function campaignTrack(name) {
   if (typeof name !== 'string') return null;

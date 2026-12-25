@@ -7,7 +7,13 @@
       "slug": "alika.giaiphapchamsoctoc.caocap",
       "also_called": [
         "page test"
-      ]
+      ],
+      "pillars_by_track": {
+        "Local": [
+          "HaiPhong"
+        ]
+      },
+      "location": "HPG"
     }
   },
   "pages_by_track": {
@@ -16,7 +22,11 @@
     ],
     "HeroSKU": [
       "test_page"
+    ],
+    "Local": [
+      "test_page"
     ]
   },
-  "default_page": "test_page"
+  "default_page": "test_page",
+  "_local": "Track Local (campaign.md C28): Page test đóng vai Page tỉnh Hải Phòng (pillar HaiPhong, location HPG) để thử; ở Category / HeroSKU vẫn chạy mọi pillar."
 }

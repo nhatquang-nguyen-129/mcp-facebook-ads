@@ -78,22 +78,22 @@
   },
   "country_code": "VN",
   "provinces": {
-    "_note": "adset.md S11, naming 6.3: chỉ tỉnh có cửa hàng, không bao giờ chọn cả nước. key = regions[].key của Meta, tra bằng search_locations và người dùng xác nhận 2026-12-24 (Nam Định 4149, không nhầm Bình Định 3986); null = chưa có, plan_post_ads từ chối.",
+    "_note": "adset.md S11, naming 6.3: chỉ tỉnh có cửa hàng, không bao giờ chọn cả nước. key = regions[].key của Meta, tra bằng search_locations và người dùng xác nhận 2026-12-24 (Nam Định 4149, không nhầm Bình Định 3986); null = chưa có, plan_post_ads từ chối. code = mã 3 ký tự của tỉnh (naming AS3): ad set ghi location bằng mã này thì chỉ chọn đúng tỉnh đó (Page tỉnh, campaign.md C28).",
     "NOR": [
-      { "name": "Hanoi", "key": "3983" },
-      { "name": "Haiphong", "key": "4150" },
-      { "name": "Bắc Ninh", "key": "3961" },
-      { "name": "Quảng Ninh", "key": "3968" },
-      { "name": "Vĩnh Phúc", "key": "3982" },
-      { "name": "Hải Dương", "key": "4146" },
-      { "name": "Hưng Yên", "key": "4147" },
-      { "name": "Nam Định", "key": "4149" },
-      { "name": "Thái Nguyên", "key": "4156" }
+      { "name": "Hanoi", "code": "HNI", "key": "3983" },
+      { "name": "Haiphong", "code": "HPG", "key": "4150" },
+      { "name": "Bắc Ninh", "code": "BNH", "key": "3961" },
+      { "name": "Quảng Ninh", "code": "QNH", "key": "3968" },
+      { "name": "Vĩnh Phúc", "code": "VPC", "key": "3982" },
+      { "name": "Hải Dương", "code": "HDG", "key": "4146" },
+      { "name": "Hưng Yên", "code": "HYN", "key": "4147" },
+      { "name": "Nam Định", "code": "NDH", "key": "4149" },
+      { "name": "Thái Nguyên", "code": "TNN", "key": "4156" }
     ],
     "SOU": [
-      { "name": "Ho Chi Minh City", "key": "3984" },
-      { "name": "Đồng Nai", "key": "3977" },
-      { "name": "Bình Dương", "key": "4159" }
+      { "name": "Ho Chi Minh City", "code": "HCM", "key": "3984" },
+      { "name": "Đồng Nai", "code": "DNI", "key": "3977" },
+      { "name": "Bình Dương", "code": "BDG", "key": "4159" }
     ]
   },
   "locations": {

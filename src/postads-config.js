@@ -91,6 +91,7 @@ export function parsePostAds(json) {
   }
 
   const provinces = {};
+  const provinceCodes = {}; // mã 3 ký tự của từng tỉnh (naming AS3) → tỉnh, để ad set chạy riêng một tỉnh (ví dụ Page tỉnh)
   for (const [region, list] of Object.entries(obj(json.provinces, 'provinces'))) {
     if (region.startsWith('_')) continue;
     if (!CODE_RE.test(region)) bad(`provinces: mã vùng "${region}" chỉ gồm chữ và số.`);
@@ -101,7 +102,14 @@ export function parsePostAds(json) {
         if (typeof p.name !== 'string' || !p.name.trim()) bad(`provinces.${region}[${i}].name trống.`);
         const key = p.key === null || p.key === undefined || p.key === '' ? null : String(p.key);
         if (key !== null && !KEY_RE.test(key)) bad(`provinces.${region}[${i}].key chỉ gồm chữ số (mã region của Meta).`);
-        return Object.freeze({ name: p.name.trim(), key });
+        const code = p.code === undefined ? null : String(p.code);
+        if (code !== null && !/^[A-Z]{3}$/.test(code)) bad(`provinces.${region}[${i}].code phải là mã 3 chữ in hoa (naming AS3).`);
+        const out = Object.freeze({ name: p.name.trim(), key, ...(code ? { code } : {}) });
+        if (code) {
+          if (provinceCodes[code]) bad(`provinces: mã tỉnh ${code} bị trùng.`);
+          provinceCodes[code] = out;
+        }
+        return out;
       })
     );
   }
@@ -110,6 +118,7 @@ export function parsePostAds(json) {
     if (code.startsWith('_')) continue;
     if (!CODE_RE.test(code)) bad(`locations: mã "${code}" chỉ gồm chữ và số.`);
     if (!Array.isArray(regions) || !regions.length || regions.some((r) => !provinces[r])) bad(`locations.${code} phải là mảng mã vùng có trong provinces.`);
+    if (provinceCodes[code]) bad(`locations.${code} trùng mã tỉnh trong provinces.`);
     locations[code] = Object.freeze([...regions]);
   }
 
@@ -151,6 +160,7 @@ export function parsePostAds(json) {
 
   return Object.freeze({
     live,
+    provinceCodes: Object.freeze(provinceCodes),
     campaignName: Object.freeze(campaignName),
     adsetName: Object.freeze(adsetName),
     objectives: Object.freeze(objectives),

@@ -2,7 +2,7 @@
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { campaignTrack, formatVnd } from '../guard/index.js';
+import { campaignTrack, campaignPillar, formatVnd } from '../guard/index.js';
 import { mdTable, formatTimeVN } from '../format.js';
 import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
 import { postFormat, trackSuggestion } from './postads.js';
@@ -166,7 +166,7 @@ const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,st
  * opts: { campaignId?, track? } — có campaignId thì đọc tên camp từ Meta để ra track (ưu tiên hơn track).
  * Trả { ok, storyId, post, page, track, campaign, reasons, tracks }. ok = null khi không đưa camp / track (chỉ đọc bài).
  */
-export async function checkPost(client, cfg, input, { campaignId, track } = {}) {
+export async function checkPost(client, cfg, input, { campaignId, track, pillar } = {}) {
   const storyId = await resolvePostRef(client, cfg, input);
   const reader = await pageReader(client, cfg, String(storyId).split('_')[0]);
   const post = await reader.get(`/${storyId}`, { fields: POST_FIELDS });
@@ -184,7 +184,7 @@ export async function checkPost(client, cfg, input, { campaignId, track } = {}) 
   const page = pageById(cfg.pages, pageId);
   const asked = Boolean(campaignId || track);
   if (asked) {
-    const r = checkPageForTrack(cfg.pages, pageId, t);
+    const r = checkPageForTrack(cfg.pages, pageId, t, campaign ? campaignPillar(campaign.name) : pillar ?? null);
     if (!r.ok) reasons.push(r.reason);
   } else if (!page) {
     reasons.push(`Bài thuộc Page ${pageId ?? '?'}, không có trong pages.json.`);

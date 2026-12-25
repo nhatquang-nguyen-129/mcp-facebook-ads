@@ -3,7 +3,7 @@
 
 import { GuardError } from './errors.js';
 import { parseVnd, formatVnd } from './money.js';
-import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, assertTrackInScope, isEmergencyPause, campaignTrack } from './scope.js';
+import { checkScopeConfig, assertCreateInScope, assertUpdateInScope, assertTrackInScope, isEmergencyPause, campaignTrack, campaignPillar } from './scope.js';
 
 export const CREATE_EDGES = Object.freeze(['campaigns', 'adsets', 'ads', 'adcreatives']);
 export const UPDATE_TYPES = Object.freeze(['campaign', 'adset', 'ad']);
@@ -195,8 +195,14 @@ function checkAdPageTrack(adLink, pagesByTrack) {
   }
   const allowed = pagesByTrack?.[track] ?? [];
   if (!allowed.length) fail('PAGE_TRACK', `Tạo ad: track ${track} chưa được khai báo Page nào trong pages_by_track (pages.json).`);
-  if (!allowed.some((p) => p.id === m[1])) {
+  const page = allowed.find((p) => p.id === m[1]);
+  if (!page) {
     fail('PAGE_TRACK', `Tạo ad: bài thuộc Page ${m[1]}; camp track ${track} chỉ được dùng Page: ${allowed.map((p) => p.alias).join(', ')} (pages.json).`);
+  }
+  // Page chỉ chạy cho một số pillar của track (ví dụ Page tỉnh chỉ chạy camp Local của tỉnh mình).
+  const pillar = campaignPillar(adLink.campaignName);
+  if (Array.isArray(page.pillars) && !page.pillars.includes(pillar)) {
+    fail('PAGE_PILLAR', `Tạo ad: Page ${page.alias} chỉ chạy camp ${track} của ${page.pillars.join(', ')}, campaign ghi pillar ${pillar} (pages.json pillars_by_track).`);
   }
 }
 

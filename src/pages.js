@@ -50,7 +50,21 @@ export function parsePages(json) {
       if (required) bad(`Page "${alias}": instagram.mode = page (không có tài khoản Instagram) thì không đặt required.`);
       instagram = Object.freeze({ mode: 'page', required: false });
     }
-    list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram }));
+    // pillars_by_track: Page chỉ chạy cho các pillar này của track đó (ví dụ Page tỉnh: { "Local": ["HaiPhong"] }). Track không ghi => mọi pillar.
+    const pillarsByTrack = {};
+    for (const [t, arr] of Object.entries(p.pillars_by_track ?? {})) {
+      if (t.startsWith('_')) continue;
+      if (!/^[A-Za-z0-9]+$/.test(t) || !Array.isArray(arr) || !arr.length || arr.some((x) => typeof x !== 'string' || !/^[A-Za-z0-9]+$/.test(x))) {
+        bad(`Page "${alias}": pillars_by_track.${t} phải là danh sách pillar (chữ và số), không rỗng.`);
+      }
+      pillarsByTrack[t] = Object.freeze([...arr]);
+    }
+    // location: mã location mặc định của ad set khi chạy Page này ở track có pillars_by_track (ví dụ Page tỉnh: HPG).
+    const location = p.location === undefined ? null : String(p.location);
+    if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa (naming AS3).`);
+    // refuse: lý do khi người dùng yêu cầu chạy Page này mà Page không được gán track (ví dụ Page tạo tay hoàn toàn).
+    const refuse = p.refuse === undefined ? null : String(p.refuse).trim() || null;
+    list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram, pillarsByTrack: Object.freeze(pillarsByTrack), location, refuse }));
   }
 
   const aliases = new Set(list.map((p) => p.alias));
@@ -141,17 +155,22 @@ export function defaultPage(pages) {
 }
 
 /**
- * Page có được chạy cho track này không (ad.md A8). Hàm thuần.
+ * Page có được chạy cho track này không (ad.md A8). Có pillar thì kiểm cả pillars_by_track của Page. Hàm thuần.
  * Trả { ok, page, reason }: page = Page trong pages.json (null nếu không có), reason = lý do khi không được.
  */
-export function checkPageForTrack(pages, pageId, track) {
+export function checkPageForTrack(pages, pageId, track, pillar = null) {
   const page = pageById(pages, pageId);
   if (!page) return { ok: false, page: null, reason: `Bài thuộc Page ${pageId ?? '?'}, không có trong pages.json.` };
   if (!track) return { ok: false, page, reason: 'Tên campaign sai quy ước nên không xác định được track: không Page nào được dùng.' };
   const allowed = pagesForTrack(pages, track);
   if (!allowed.length) return { ok: false, page, reason: `Track ${track} chưa được khai báo Page nào trong pages_by_track.` };
   if (!allowed.some((p) => p.alias === page.alias)) {
+    if (page.refuse && !tracksForPage(pages, page.alias).length) return { ok: false, page, reason: `Page ${page.name}: ${page.refuse}` };
     return { ok: false, page, reason: `Bài thuộc Page "${page.alias}"; camp track ${track} chỉ được dùng Page: ${allowed.map((p) => p.alias).join(', ')}.` };
+  }
+  const only = page.pillarsByTrack[track];
+  if (only && pillar && !only.includes(pillar)) {
+    return { ok: false, page, reason: `Page ${page.name} chỉ chạy camp ${track} của ${only.join(', ')}, tên campaign ghi pillar ${pillar}.` };
   }
   return { ok: true, page, reason: null };
 }
@@ -216,5 +235,5 @@ export function loadAdDefaults(accountDir) {
 
 /** Bảng track → [{ id, alias }] cho guard (chỉ Page đã điền ID). */
 export function pagesByTrackForGuard(pages) {
-  return Object.fromEntries(Object.keys(pages?.byTrack ?? {}).map((t) => [t, pagesForTrack(pages, t).map((p) => ({ id: p.id, alias: p.alias }))]));
+  return Object.fromEntries(Object.keys(pages?.byTrack ?? {}).map((t) => [t, pagesForTrack(pages, t).map((p) => ({ id: p.id, alias: p.alias, ...(p.pillarsByTrack[t] ? { pillars: [...p.pillarsByTrack[t]] } : {}) }))]));
 }

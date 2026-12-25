@@ -4,6 +4,10 @@
   "label": "BM dự phòng",
   "allow_activate": false,
   "allow_create": true,
-  "tracks": ["Category", "HeroSKU"],
-  "_tracks": "Track agent được làm ở tài khoản test: Category và HeroSKU (người dùng chốt 2026-12-25). main chưa khai báo nên vẫn chỉ Category; mở y hệt test khi rule HeroSKU hoàn thành."
+  "tracks": [
+    "Category",
+    "HeroSKU",
+    "Local"
+  ],
+  "_tracks": "Track agent được làm ở tài khoản test: Category, HeroSKU (người dùng chốt 2026-12-25) và Local cho Page tỉnh (người dùng chốt 2026-12-25). main chưa khai báo nên vẫn chỉ Category; mở y hệt test khi rule hoàn thành."
 }
