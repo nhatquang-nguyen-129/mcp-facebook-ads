@@ -61,7 +61,7 @@ export function parsePages(json) {
     }
     // location: mã location mặc định của ad set khi chạy Page này ở track có pillars_by_track (ví dụ Page tỉnh: HPG).
     const location = p.location === undefined ? null : String(p.location);
-    if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa (naming AS3).`);
+    if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa.`);
     // refuse: lý do khi người dùng yêu cầu chạy Page này mà Page không được gán track (ví dụ Page tạo tay hoàn toàn).
     const refuse = p.refuse === undefined ? null : String(p.refuse).trim() || null;
     list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram, pillarsByTrack: Object.freeze(pillarsByTrack), location, refuse }));

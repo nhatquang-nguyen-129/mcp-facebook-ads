@@ -60,11 +60,11 @@ function enrollStatuses(v, out = []) {
   return out;
 }
 
-/** Creative: chỉ Use existing post với các thiết lập đã chốt (ad.md A2, A4, A5, A8, A11, A12, A13). */
+/** Creative: chỉ Use existing post với các thiết lập đã chốt. */
 function checkCreative(params, cfg) {
   for (const k of Object.keys(params)) {
     if (!CREATIVE_FIELDS.includes(k)) {
-      fail('FORBIDDEN_FIELD', `Tạo adcreatives: field "${k}" bị cấm. Chỉ dùng bài có sẵn (Use existing post), chỉ nhận ${CREATIVE_FIELDS.join(', ')} (ad.md A2, A4).`);
+      fail('FORBIDDEN_FIELD', `Tạo adcreatives: field "${k}" bị cấm. Chỉ dùng bài có sẵn (Use existing post), chỉ nhận ${CREATIVE_FIELDS.join(', ')}.`);
     }
   }
   const pageIds = cfg.pageIds ?? [];
@@ -72,25 +72,25 @@ function checkCreative(params, cfg) {
   const m = typeof story === 'string' ? story.match(/^(\d+)_(\d+)$/) : null;
   if (!m) fail('CREATIVE_SOURCE', `Tạo adcreatives: cần object_story_id dạng <page_id>_<post_id> (nhận: ${JSON.stringify(story)}).`);
   if (!pageIds.length) fail('PAGE_NOT_CONFIGURED', 'Chưa có Page nào được điền page_id trong pages.json: không tạo được creative.');
-  if (!pageIds.includes(m[1])) fail('PAGE_NOT_ALLOWED', `Tạo adcreatives: bài thuộc Page ${m[1]}, không có trong pages.json (ad.md A8).`);
+  if (!pageIds.includes(m[1])) fail('PAGE_NOT_ALLOWED', `Tạo adcreatives: bài thuộc Page ${m[1]}, không có trong pages.json.`);
 
   // url_tags: có mặc định thì gửi phải đúng mặc định; không có mặc định thì không được gửi; bắt buộc thì phải gửi.
   if ('url_tags' in params) {
     if (typeof cfg.urlTags !== 'string' || !cfg.urlTags) fail('URL_TAGS', 'Tạo adcreatives: ad-defaults.json không khai báo url_tags nên không được gửi.');
     if (params.url_tags !== cfg.urlTags) {
-      fail('URL_TAGS', `Tạo adcreatives: url_tags phải đúng chuỗi trong ad-defaults.json (ad.md A5). Nhận: ${JSON.stringify(params.url_tags)}.`);
+      fail('URL_TAGS', `Tạo adcreatives: url_tags phải đúng chuỗi trong ad-defaults.json. Nhận: ${JSON.stringify(params.url_tags)}.`);
     }
   } else if (cfg.urlTagsRequired === true) {
     fail('URL_TAGS', 'Tạo adcreatives: url_tags bắt buộc theo ad-defaults.json nhưng không được gửi.');
   }
   const cma = params.contextual_multi_ads;
   if (!cma || typeof cma !== 'object' || Object.keys(cma).length !== 1 || cma.enroll_status !== 'OPT_OUT') {
-    fail('MULTI_ADVERTISER', 'Tạo adcreatives: contextual_multi_ads phải là { enroll_status: "OPT_OUT" } (tắt multi-advertiser ads, ad.md A12).');
+    fail('MULTI_ADVERTISER', 'Tạo adcreatives: contextual_multi_ads phải là { enroll_status: "OPT_OUT" } (tắt multi-advertiser ads).');
   }
   if ('degrees_of_freedom_spec' in params) {
     const st = enrollStatuses(params.degrees_of_freedom_spec);
     if (!st.length || st.some((x) => x !== 'OPT_OUT')) {
-      fail('ADVANTAGE_CREATIVE', 'Tạo adcreatives: mọi mục trong degrees_of_freedom_spec phải là enroll_status OPT_OUT (tắt Advantage+ creative, ad.md A11).');
+      fail('ADVANTAGE_CREATIVE', 'Tạo adcreatives: mọi mục trong degrees_of_freedom_spec phải là enroll_status OPT_OUT (tắt Advantage+ creative).');
     }
   }
   if (!('instagram_user_id' in params) && (cfg.pageInstagramRequired ?? []).includes(m[1])) {
@@ -98,9 +98,9 @@ function checkCreative(params, cfg) {
   }
   if ('instagram_user_id' in params) {
     const expected = cfg.pageInstagram?.[m[1]] ?? null;
-    if (!expected) fail('INSTAGRAM', `Tạo adcreatives: Page ${m[1]} không khai báo instagram_id trong pages.json, không được gửi instagram_user_id (ad.md A13).`);
+    if (!expected) fail('INSTAGRAM', `Tạo adcreatives: Page ${m[1]} không khai báo instagram_id trong pages.json, không được gửi instagram_user_id.`);
     if (String(params.instagram_user_id) !== expected) {
-      fail('INSTAGRAM', `Tạo adcreatives: instagram_user_id phải là tài khoản Instagram khai báo cho Page ${m[1]} trong pages.json (ad.md A13).`);
+      fail('INSTAGRAM', `Tạo adcreatives: instagram_user_id phải là tài khoản Instagram khai báo cho Page ${m[1]} trong pages.json.`);
     }
   }
 }
@@ -119,25 +119,25 @@ function canonical(v) {
   return JSON.stringify(v);
 }
 
-/** tracking_specs của ad phải đúng như ad-defaults.json; không có mặc định = không được gửi; bắt buộc thì phải gửi (ad.md A5). */
+/** tracking_specs của ad phải đúng như ad-defaults.json; không có mặc định = không được gửi; bắt buộc thì phải gửi. */
 function checkTrackingSpecs(params, expected, required) {
   if (!('tracking_specs' in params)) {
     if (required === true) fail('TRACKING_SPECS', 'Tạo ad: tracking_specs bắt buộc theo ad-defaults.json nhưng không được gửi.');
     return;
   }
   if (expected === null || expected === undefined) {
-    if ('tracking_specs' in params) fail('TRACKING_SPECS', 'Tạo ad: ad-defaults.json không khai báo tracking_specs nên không được gửi (ad.md A5).');
+    if ('tracking_specs' in params) fail('TRACKING_SPECS', 'Tạo ad: ad-defaults.json không khai báo tracking_specs nên không được gửi.');
     return;
   }
   if (canonical(params.tracking_specs) !== canonical(expected)) {
-    fail('TRACKING_SPECS', 'Tạo ad: tracking_specs phải đúng như ad-defaults.json (Pixel và app đã chốt, ad.md A5).');
+    fail('TRACKING_SPECS', 'Tạo ad: tracking_specs phải đúng như ad-defaults.json (Pixel và app đã chốt).');
   }
 }
 
 function checkAdCreativeRef(params) {
   const c = params.creative;
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1 || typeof c.creative_id !== 'string' || !c.creative_id) {
-    fail('FORBIDDEN_FIELD', 'Tạo ad: creative chỉ được là { creative_id } của creative đã tạo từ bài có sẵn, không nhúng creative mới (ad.md A2).');
+    fail('FORBIDDEN_FIELD', 'Tạo ad: creative chỉ được là { creative_id } của creative đã tạo từ bài có sẵn, không nhúng creative mới.');
   }
 }
 
@@ -262,7 +262,7 @@ function checkBudgetStep(field, amount, target, cfg, force) {
 function checkSpendCap(value, cfg, where) {
   const amount = parseVnd(value, 'spend_cap');
   if (Number.isSafeInteger(cfg.minSpendCap) && amount < cfg.minSpendCap) {
-    fail('SPEND_CAP_MIN', `${where}: spend_cap ${formatVnd(amount)} thấp hơn mức tối thiểu ${formatVnd(cfg.minSpendCap)} (C22). Không đặt spend_cap thì bỏ trường này.`);
+    fail('SPEND_CAP_MIN', `${where}: spend_cap ${formatVnd(amount)} thấp hơn mức tối thiểu ${formatVnd(cfg.minSpendCap)}. Không đặt spend_cap thì bỏ trường này.`);
   }
 }
 
@@ -291,7 +291,7 @@ function checkAdvantageAudience(targeting, where) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) fail('INVALID_PARAMS', `${where}: cần targeting (object JSON).`);
   const v = t.targeting_automation?.advantage_audience;
   if (v !== 0 && v !== 1) {
-    fail('ADVANTAGE_AUDIENCE', `${where}: phải ghi rõ targeting.targeting_automation.advantage_audience = 0 (tắt, mặc định) hoặc 1 (bật) (adset.md S7). Nhận: ${JSON.stringify(t.targeting_automation ?? null)}.`);
+    fail('ADVANTAGE_AUDIENCE', `${where}: phải ghi rõ targeting.targeting_automation.advantage_audience = 0 (tắt, mặc định) hoặc 1 (bật). Nhận: ${JSON.stringify(t.targeting_automation ?? null)}.`);
   }
 }
 

@@ -141,7 +141,7 @@ describe('plan_post_ads dùng gợi ý', () => {
   test('người dùng nêu số: theo người dùng, ghi kèm gợi ý; vượt 400.000 thì cảnh báo', async () => {
     const plan = await build({ dailyBudget: 500_000 });
     assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '500000');
-    assert.ok(plan.notes.some((n) => /theo người dùng 500\.000 ₫; gợi ý theo S18 là 250\.000 ₫/.test(n)));
+    assert.ok(plan.notes.some((n) => /theo người dùng 500\.000 ₫; gợi ý theo rule \(adset\.md S18\) là 250\.000 ₫/.test(n)));
     assert.ok(plan.warnings.some((w) => /vượt mức 400\.000 ₫/.test(w)));
   });
   test('không đọc được số đã chi: cảnh báo, tính như camp chưa có post', async () => {

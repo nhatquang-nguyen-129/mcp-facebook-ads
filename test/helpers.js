@@ -4,6 +4,7 @@ import { guardConfig, PATHS } from '../src/config.js';
 import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { parsePages, parseAdDefaults } from '../src/pages.js';
 import { loadPostAds } from '../src/postads-config.js';
+import { loadAgent } from '../src/agent-config.js';
 
 /** Hai Page giả: kidsplaza (Page chính, Instagram gắn sẵn) và vetinh_a (Page vệ tinh, chưa có Instagram). */
 export const TEST_PAGES = parsePages({
@@ -28,6 +29,8 @@ export const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|Sua
 /** post-ads.json thật của KidsPlaza (cấu trúc tên campaign, objective…), mã tỉnh để trống. */
 export const TEST_POSTADS = loadPostAds(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'marketing', account: 'main' }).dir);
 /** Cấu trúc tên campaign của KidsPlaza (track ở vị trí 7, pillar 8, đuôi cũ |AI) cho test gọi guard trực tiếp. */
+/** agent.json thật của KidsPlaza (mã rule trong thông báo, mô tả tool thêm). */
+export const TEST_AGENT = loadAgent(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'marketing', account: 'main' }).dir);
 export const TEST_NAME_SHAPE = Object.freeze({ segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' });
 
 /** Ngữ cảnh giả: KidsPlaza (kids · marketing · main), đọc rule thật trong rules/kids/marketing. */
@@ -51,6 +54,7 @@ export function testConfig(over = {}) {
     allowActivate: true,
     accountTracks: ['Category'], // như account.json; test cần track khác thì truyền
     postAds: TEST_POSTADS,
+    agent: TEST_AGENT,
     namePrefix: '[AI]',
     publicUrl: 'http://localhost:8080',
     allowedEmails: ['owner@example.com'],

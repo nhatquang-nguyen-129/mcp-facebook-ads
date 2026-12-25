@@ -421,7 +421,7 @@ export function budgetIssues(b) {
 export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minCap = null } = {}) {
   const out = { caps: [], rows: [], warnings: [], notes: [] };
   if (!b?.found) {
-    out.notes.push('Không có dòng ngân sách: không đặt spend_cap (C25).');
+    out.notes.push('Không có dòng ngân sách: không đặt spend_cap{rule:budget_row}.');
     return out;
   }
   if (b.spent === null || b.spent === undefined) {

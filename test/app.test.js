@@ -112,7 +112,11 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     const t = await connectorToken();
     assert.equal(verifyToken(t.access_token, cfg.signingKey).sub, OWNER);
 
-    const tools = (await mcp(t.access_token, 'tools/list')).tools.map((x) => x.name);
+    const listed = (await mcp(t.access_token, 'tools/list')).tools;
+    const tools = listed.map((x) => x.name);
+    // Mô tả riêng của business (agent.json) được nối sau mô tả chung
+    const postAds = listed.find((x) => x.name === 'plan_post_ads');
+    assert.ok(postAds.description.endsWith(cfg.agent.tools.plan_post_ads), postAds.description);
     for (const n of ['get_rules', 'report', 'plan_set_budget', 'apply_plan', 'get_plan', 'review_spend']) assert.ok(tools.includes(n), n);
     assert.ok(!tools.some((n) => /approve|halt|panic|secret|duyet/i.test(n)), tools.join(','));
 

@@ -81,7 +81,7 @@ export function buildAdLink(ops, i, names = {}) {
       return { problem: 'ad set của ad không có campaign_id hợp lệ.' };
     }
   } else if (as !== undefined && DIGITS_RE.test(String(as))) {
-    return { problem: 'không thêm ad vào ad set có sẵn: mỗi ad set đúng 1 ad, ad phải đi cùng ad set tạo mới trong plan (ad.md A3).' };
+    return { problem: 'không thêm ad vào ad set có sẵn: mỗi ad set đúng 1 ad, ad phải đi cùng ad set tạo mới trong plan.' };
   } else {
     return { problem: 'ad không có adset_id hợp lệ.' };
   }
@@ -89,19 +89,19 @@ export function buildAdLink(ops, i, names = {}) {
 }
 
 /**
- * Cấu trúc 1-N-N (ad.md A3): mỗi ad set tạo trong plan có đúng 1 ad. Trả danh sách lỗi (rỗng = đạt).
+ * Cấu trúc 1-N-N: mỗi ad set tạo trong plan có đúng 1 ad. Trả danh sách lỗi (rỗng = đạt).
  * Xét trên plan chưa thay $ref; ad trỏ ad set có sẵn đã bị buildAdLink báo lỗi.
  */
 export function oneAdPerAdsetProblems(ops) {
   const count = new Map(ops.filter((o) => edgeOf(o) === 'adsets' && o.ref).map((o) => [o.ref, 0]));
   const problems = [];
   ops.forEach((o, i) => {
-    if (edgeOf(o) === 'adsets' && !o.ref) problems.push(`#${i + 1}: ad set tạo mới phải có ref để nối đúng 1 ad (ad.md A3).`);
+    if (edgeOf(o) === 'adsets' && !o.ref) problems.push(`#${i + 1}: ad set tạo mới phải có ref để nối đúng 1 ad.`);
     const r = edgeOf(o) === 'ads' ? refOf(o.params?.adset_id) : null;
     if (r && count.has(r)) count.set(r, count.get(r) + 1);
   });
   for (const [ref, n] of count) {
-    if (n !== 1) problems.push(`ad set $ref:${ref} có ${n} ad trong plan, phải đúng 1 (ad.md A3).`);
+    if (n !== 1) problems.push(`ad set $ref:${ref} có ${n} ad trong plan, phải đúng 1.`);
   }
   return problems;
 }

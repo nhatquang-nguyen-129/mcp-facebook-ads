@@ -316,10 +316,10 @@ describe('plan_post_ads', () => {
 
   test('C23: bài video mặc định camp Reach, bài ảnh mặc định Engage; khác mặc định phải do người dùng nói rõ', async () => {
     const REACH = CAT.replace('Engage', 'Reach').replace('PPE', 'CPR');
-    await assert.rejects(build(setup(), { post: '999888_2' }), /Bài là Video, mặc định chạy camp Reach \(C23\) nhưng tên camp ghi Engage[\s\S]*objective_by_user/);
+    await assert.rejects(build(setup(), { post: '999888_2' }), /Bài là Video, mặc định chạy camp Reach\{rule:objective_by_format\} nhưng tên camp ghi Engage[\s\S]*objective_by_user/);
     const reach = await build(setup(), { post: '999888_2', campaignName: REACH, adsetName: ADSET.replace('|Post|', '|Video|') });
     assert.equal(reach.ops[0].params.objective, 'OUTCOME_AWARENESS');
-    assert.ok(reach.notes.some((n) => /Camp Reach: mặc định cho bài Video \(C23\)/.test(n)));
+    assert.ok(reach.notes.some((n) => /Camp Reach: mặc định cho bài Video \(campaign\.md C23\)/.test(n)));
     await assert.rejects(build(setup(), { campaignName: REACH }), /Bài là Post, mặc định chạy camp Engage/);
     const byUser = await build(setup(), { post: '999888_2', objectiveByUser: true });
     assert.ok(byUser.warnings.some((w) => /chạy camp Engage theo yêu cầu người dùng/.test(w)));

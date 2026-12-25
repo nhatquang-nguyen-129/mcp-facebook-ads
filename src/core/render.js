@@ -354,7 +354,7 @@ function budgetHtml(b, withName = false) {
 /** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */
 export function budgetMarkdown(b) {
   if (!b.found) return `Ngân sách ${b.campaign}: KHÔNG tìm thấy dòng ngân sách. ${b.detail ?? ''}`.trim();
-  const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0, kiểm tra lại sheet (C16)', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG (C14)', low: ` · ⚠️ GẦN HẾT NGÂN SÁCH (còn ${i.pct}%)` })[i.code]).join('');
+  const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0, kiểm tra lại sheet', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG', low: ` · ⚠️ GẦN HẾT NGÂN SÁCH (còn ${i.pct}%)` })[i.code]).join('');
   const many = (b.campaigns ?? []).length > 1 ? ` · ${b.campaigns.length} campaign cùng dòng` : '';
   const p = b.projection;
   const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (tính cả ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';

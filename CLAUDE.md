@@ -101,7 +101,8 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   KidsPlaza: `kids` · `marketing` · `main` (prod), project `mcp-ads-external-agent-prod`. Kết quả tool có nhãn **[TEST]**
   thì đang ở tài khoản có `environment: test`. Tài khoản test (BM dự phòng) đã xoá 2026-12-25; cần lại thì thêm `rules/kids/marketing/accounts/test/` (docs/03 mục 9). Không thêm tool nhận company / account làm tham số.
 - **Code generic, phần riêng của business chỉ nằm trong `rules/{COMPANY}/{DEPARTMENT}/` hoặc biến môi trường** (quyết định của người dùng 2026-12-23):
-  không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`.
+  không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`. Mô tả tool / hướng dẫn riêng của business ở `agent.json` (`tools`, `instructions`);
+  thông báo cần dẫn mã rule thì code ghi `{rule:<khoá>}` và thêm khoá vào `rule_refs` của `agent.json`, không viết thẳng `(campaign.md C27)` trong chuỗi (test `agentconfig` kiểm tra).
 - **Page ID và Instagram ID không phải bí mật** (ai có Facebook cũng xem được; quyết định của người dùng 2026-12-23): ghi thẳng
   trong `rules/kids/marketing/accounts/main/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
 - **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `docs/`,

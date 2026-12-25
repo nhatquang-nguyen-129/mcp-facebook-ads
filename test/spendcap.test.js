@@ -159,7 +159,7 @@ describe('plan_spend_cap', () => {
     const list = [camp('777', 'ACTIVE', 10 * M, 2 * M, '01')];
     const s = setup(list);
     await assert.rejects(buildSpendCapPlan(s.client, s.cfg, '777', lookupOf(list), { now: NOON }), /không có gì cần đổi/);
-    await assert.rejects(buildSpendCapPlan(s.client, s.cfg, '777', async () => ({ found: false, detail: 'x' }), { now: NOON }), /C25/);
+    await assert.rejects(buildSpendCapPlan(s.client, s.cfg, '777', async () => ({ found: false, detail: 'x' }), { now: NOON }), /không đặt spend_cap\{rule:budget_row\}/);
     await assert.rejects(buildSpendCapPlan(s.client, s.cfg, '777', null), /Chưa cấu hình file ngân sách/);
   });
 });

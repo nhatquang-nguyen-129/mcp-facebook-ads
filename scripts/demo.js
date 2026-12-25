@@ -13,6 +13,7 @@ import { PATHS, policyVersion, loadLogo, guardConfig } from '../src/config.js';
 import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount } from '../src/pages.js';
 import { loadPostAds } from '../src/postads-config.js';
+import { loadAgent } from '../src/agent-config.js';
 import { loadBudgetSheet, createBudgetLookup, attachBudgets } from '../src/budget.js';
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
@@ -40,6 +41,9 @@ const cfg = Object.freeze({
   accountLabel: 'Demo trên máy, dữ liệu giả',
   allowActivate: account.allowActivate,
   allowCreate: account.allowCreate,
+  createStatus: account.createStatus,
+  accountTracks: account.tracks ?? null,
+  agent: loadAgent(rules.dir),
   rules,
   pages,
   adDefaults: loadAdDefaults(rules.accountDir),

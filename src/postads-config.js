@@ -105,7 +105,7 @@ export function parsePostAds(json) {
         const key = p.key === null || p.key === undefined || p.key === '' ? null : String(p.key);
         if (key !== null && !KEY_RE.test(key)) bad(`provinces.${region}[${i}].key chỉ gồm chữ số (mã region của Meta).`);
         const code = p.code === undefined ? null : String(p.code);
-        if (code !== null && !/^[A-Z]{3}$/.test(code)) bad(`provinces.${region}[${i}].code phải là mã 3 chữ in hoa (naming AS3).`);
+        if (code !== null && !/^[A-Z]{3}$/.test(code)) bad(`provinces.${region}[${i}].code phải là mã 3 chữ in hoa.`);
         const out = Object.freeze({ name: p.name.trim(), key, ...(code ? { code } : {}) });
         if (code) {
           if (provinceCodes[code]) bad(`provinces: mã tỉnh ${code} bị trùng.`);

@@ -13,6 +13,8 @@
   trên server. Claude hiểu sai hay bị lừa cũng không tự apply được.
 - **Token Meta chỉ nằm trong Secret Manager.** Không tool nào trả token về cho Claude.
 - **Nhiều business model:** mỗi bộ `COMPANY` / `DEPARTMENT` một thư mục `rules/{COMPANY}/{DEPARTMENT}/` (phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`). Thêm business là thêm rule và deploy service mới với bộ biến môi trường mới, không sửa code.
+  Code không gắn cứng tên, track, mã rule hay mô tả tool của business nào: phần đó nằm trong `agent.json` (hướng dẫn và mô tả tool nối thêm, `rule_refs` cho mã rule;
+  code chỉ ghi khoá `{rule:<khoá>}`, không có mã thì bỏ trống), `post-ads.json` (cấu trúc tên campaign, vị trí track), `account.json` (track được làm) và `templates/`.
 
 Không nằm trong phạm vi v2: mở rộng quyền ngoài mục Phạm vi của `CLAUDE.md` (thanh toán, tài khoản, Business Manager, đăng bài,
 nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn áp dụng, và giờ được guard thực thi.

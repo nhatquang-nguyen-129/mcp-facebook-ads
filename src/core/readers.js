@@ -192,7 +192,7 @@ export async function checkPost(client, cfg, input, { campaignId, track, pillar 
   } else if (!page) {
     reasons.push(`Bài thuộc Page ${pageId ?? '?'}, không có trong pages.json.`);
   }
-  if (post.is_published === false) reasons.push('Bài chưa đăng hoặc đã bị ẩn (ad.md A9).');
+  if (post.is_published === false) reasons.push('Bài chưa đăng hoặc đã bị ẩn{rule:post_public}.');
   return {
     ok: asked ? reasons.length === 0 : null,
     storyId: String(post.id ?? storyId),
@@ -240,9 +240,9 @@ export async function readPost(client, cfg, input, opts = {}) {
     `**Bài viết** \`${r.storyId}\` (object_story_id)`,
     `- Page: ${p.from?.name ?? '?'} (${p.from?.id ?? '?'}) ${pageLine}`,
     ...(igLine ? [`- ${igLine}`] : []),
-    `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn (ad.md A9)' : '✓'}`,
-    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set, ad.md A10)`,
-    ...(defObj ? [`- Camp mặc định: **${defObj}** (C23, người dùng không nói gì thêm thì soạn tên camp với ${defObj})`] : []),
+    `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn{rule:post_public}' : '✓'}`,
+    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set){rule:post_format}`,
+    ...(defObj ? [`- Camp mặc định: **${defObj}** (người dùng không nói gì thêm thì soạn tên camp với ${defObj}){rule:objective_by_format}`] : []),
     ...sugLines,
     `- Đăng lúc: ${formatTimeVN(p.created_time)}`,
     `- Link: ${p.permalink_url ?? '—'}`,

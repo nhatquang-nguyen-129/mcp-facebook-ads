@@ -1,0 +1,25 @@
+{
+  "_note": "Phần riêng của KidsPlaza cho agent: hướng dẫn thêm khi kết nối, mô tả thêm cho từng tool (nối sau mô tả chung trong code), mã rule hiện trong thông báo của code ({rule:<khoá>} → ' (<mã>)'). Code generic không gắn cứng nội dung này.",
+  "instructions": "KidsPlaza: quy trình thêm bài nằm ở mục \"Thêm bài mới\" của adset.md. Những gì rule bắt hỏi khi gửi bài: ngành hàng, angle / content / type, thời hạn bài khuyến mại, Page cụ thể khi là Page tỉnh.",
+  "tools": {
+    "read_post": "KidsPlaza: gợi ý track thường là HeroSKU (sản phẩm có dòng ngân sách riêng trong tháng); bài có thêm sản phẩm khác thì chạy Category.",
+    "plan_post_ads": "KidsPlaza: Page tỉnh (campaign.md C28, mọi Page không phải KidsPlaza.vn): người dùng phải nói tên Page cụ thể, chỉ nói \"page tỉnh\" thì hỏi Page nào; camp track Local của đúng tỉnh, không chia ngành (All, Live là Other), 1 camp mỗi loại mỗi tỉnh mỗi tháng, ad set location = mã tỉnh của Page (ví dụ HPG); Page KidsPlaza Hồ Chí Minh thì từ chối. Livestream (campaign.md C27): tên camp Engage|…|ThruPlay|<track>|<pillar>|Livestream; ad set ghi format Live, ví dụ NAT|All|2244|Broad|Live|PRM|Catalog|PWD|Mixed, không ghi Video hay Post. Camp mặc định theo định dạng bài (C23): video/reel → Reach, ảnh/album/chữ → Engage. Ngân sách ngày gợi ý theo adset.md S18 (post thường tối đa 400.000 ₫, post có ngày dừng vừa qua 1.000.000 ₫).",
+    "plan_set_budget": "KidsPlaza: không đổi ngân sách một ad set trong 48 giờ (adset.md S19); post đuổi kịp mức chung thì hạ về 100.000 ₫.",
+    "review_spend": "KidsPlaza: barem ở adset.md S18, S19."
+  },
+  "rule_refs": {
+    "live": "campaign.md C27",
+    "objective_by_format": "campaign.md C23",
+    "budget_row": "campaign.md C25",
+    "budget_sheet_total": "campaign.md C16",
+    "spend_cap": "campaign.md C19",
+    "spend_cap_update": "campaign.md C21",
+    "location": "adset.md S11",
+    "budget_suggestion": "adset.md S18",
+    "budget_suggestion_short": "adset.md S18 c",
+    "budget_change": "adset.md S19",
+    "adset_format": "naming AS5",
+    "post_public": "ad.md A9",
+    "post_format": "ad.md A10"
+  }
+}

@@ -66,7 +66,7 @@ describe('Livestream (C27)', () => {
     assert.deepEqual(c.promoted_object, { live_video_destination: 'FACEBOOK' });
     assert.equal(a.end_time, '2026-12-15T12:00:00+0700');
     assert.equal(a.start_time, undefined);
-    assert.ok(plan.notes.some((n) => /không đặt Campaign spending limit \(C27\)/.test(n)));
+    assert.ok(plan.notes.some((n) => /không đặt Campaign spending limit \(campaign\.md C27\)/.test(n)));
     assert.match(plan.description, /Livestream/);
   });
 
@@ -87,7 +87,7 @@ describe('Livestream (C27)', () => {
   });
 
   test('tên có group Livestream mà không truyền live => từ chối; live mà tên sai optimization => từ chối', async () => {
-    await assert.rejects(build({ live: undefined }), /camp Livestream \(C27\)/);
+    await assert.rejects(build({ live: undefined }), /camp Livestream\{rule:live\}, gọi lại với live/);
     await assert.rejects(build({ campaignName: LIVE.replace('ThruPlay', 'PPE') }), /optimization = ThruPlay/);
     await assert.rejects(build({ campaignId: '555' }), /luôn là campaign mới/);
     // ad set live ghi format Live, không phải Video / Post

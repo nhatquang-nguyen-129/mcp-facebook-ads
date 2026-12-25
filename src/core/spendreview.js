@@ -44,7 +44,7 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
     const lastChange = lockedFrom.length ? Math.max(...lockedFrom) : null;
     const canChangeAt = lastChange !== null && hoursSince(new Date(lastChange).toISOString(), now) < s.minChangeHours ? lastChange + s.minChangeHours * 3_600_000 : null;
     const out = { ...a, amount: null, canChangeAt };
-    if (Number(a.lifetime_budget) > 0) return { ...out, kind: 'skip', advice: 'Ngân sách trọn đời (Livestream): không áp barem ngày.' };
+    if (Number(a.lifetime_budget) > 0) return { ...out, kind: 'skip', advice: 'Ngân sách trọn đời (camp live): không áp barem ngày.' };
     if (!live(a)) return { ...out, kind: 'skip', advice: `Không chạy (${a.effective_status ?? 'không rõ'}).` };
     const d = daily(a);
     if (a.end_time) {
@@ -78,7 +78,7 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
     const window = Math.max(1, Math.min(s.catchUpDays, daysLeft));
     const target = Math.min(s.max, ceilTo(s.base + gap / window, s.round));
     if (gap > 0 && target > d) {
-      return { ...out, kind: 'raise', amount: target, advice: `Tụt sau mức chung ${formatVnd(gap)}: theo S18 gợi ý ${formatVnd(target)}/ngày (đuổi trong ${window} ngày). Tăng quá bước tối đa của guard thì chỉ làm khi người dùng yêu cầu rõ (force).` };
+      return { ...out, kind: 'raise', amount: target, advice: `Tụt sau mức chung ${formatVnd(gap)}: theo rule{rule:budget_suggestion} gợi ý ${formatVnd(target)}/ngày (đuổi trong ${window} ngày). Tăng quá bước tối đa của guard thì chỉ làm khi người dùng yêu cầu rõ (force).` };
     }
     return { ...out, kind: 'ok', advice: `Ở mức chung (đã chi ${formatVnd(a.spent)}, mức chung ${formatVnd(reference)}). Giữ.` };
   });
@@ -118,7 +118,7 @@ export function spendReviewMarkdown(r, s) {
     '| Ad set | Ngân sách ngày | Đã chi tháng | Gợi ý |',
     '|---|---|---|---|',
     ...r.rows.map((a) => {
-      const lock = a.amount !== null && a.canChangeAt ? ` **Chưa đổi được đến ${vnText(a.canChangeAt)}** (${s.minChangeHours} giờ, S19).` : '';
+      const lock = a.amount !== null && a.canChangeAt ? ` **Chưa đổi được đến ${vnText(a.canChangeAt)}** (${s.minChangeHours} giờ){rule:budget_change}.` : '';
       return `| ${a.name} (${a.id}) | ${Number(a.lifetime_budget) > 0 ? `trọn đời ${formatVnd(Number(a.lifetime_budget))}` : formatVnd(Number(a.daily_budget) || 0)} | ${formatVnd(a.spent)} | ${KIND[a.kind]} ${a.advice}${lock} |`;
     }),
   ].filter((l) => l !== '');

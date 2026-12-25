@@ -10,6 +10,7 @@ import { buildOpsFromTemplate, collectRefs } from '../template.js';
 import { defaultPage } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { hoursSince } from './dailybudget.js';
+import { resolveRuleRefs } from '../agent-config.js';
 
 export const SCHEMA_VERSION = 2;
 export const STATUS = Object.freeze({
@@ -69,6 +70,14 @@ export function validatePlanStructure(plan, cfg) {
   });
 }
 
+/** Bước cuối của mọi plan_*: thay {rule:<khoá>} bằng mã rule của business (agent.json rule_refs) rồi kiểm tra cấu trúc. */
+export function finalizePlan(plan, cfg) {
+  const refs = cfg.agent?.refs ?? {};
+  for (const k of ['description', 'warnings', 'notes', 'budgets', 'ops']) if (plan[k] !== undefined) plan[k] = resolveRuleRefs(plan[k], refs);
+  validatePlanStructure(plan, cfg);
+  return plan;
+}
+
 export function newPlan(cfg, action, description) {
   return {
     schema_version: SCHEMA_VERSION,
@@ -114,8 +123,7 @@ export async function buildSetStatusPlan(client, cfg, status, ids) {
     };
     plan.ops.push(op);
   }
-  validatePlanStructure(plan, cfg);
-  return plan;
+  return finalizePlan(plan, cfg);
 }
 
 // ---------- set-budget ----------
@@ -138,9 +146,9 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
     if (recent.length) {
       const why = recent.map((x) => `${Math.floor(x.h)} giờ kể từ ${x.what}`).join(', ');
       if (!allowWithinMinHours) {
-        throw new GuardError('BUDGET_TOO_SOON', `Không đổi ngân sách ${objLabel(t)}: mới ${why}, cần ít nhất ${minHours} giờ (adset.md S19). Đợi đủ ${minHours} giờ; chỉ khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này mới gọi lại với allow_within_min_hours = true.`);
+        throw new GuardError('BUDGET_TOO_SOON', `Không đổi ngân sách ${objLabel(t)}: mới ${why}, cần ít nhất ${minHours} giờ{rule:budget_change}. Đợi đủ ${minHours} giờ; chỉ khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này mới gọi lại với allow_within_min_hours = true.`);
       }
-      warnings.push(`Đổi ngân sách khi chưa qua ${minHours} giờ (${why}), theo yêu cầu rõ của người dùng (S19).`);
+      warnings.push(`Đổi ngân sách khi chưa qua ${minHours} giờ (${why}), theo yêu cầu rõ của người dùng{rule:budget_change}.`);
     }
   }
   const old = Number(t[field] || 0);
@@ -156,8 +164,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
   const plan = newPlan(cfg, 'set-budget', `Ngân sách ngày của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
   plan.ops.push(op);
   plan.warnings.push(...warnings);
-  validatePlanStructure(plan, cfg);
-  return plan;
+  return finalizePlan(plan, cfg);
 }
 
 // ---------- rename-campaign ----------
@@ -170,8 +177,7 @@ export async function buildRenameCampaignPlan(client, cfg, id, newName) {
   op.summary = { action: 'Đổi tên', object: objLabel(t), field: 'name', old: t.name, new: newName, note: '' };
   const plan = newPlan(cfg, 'rename-campaign', `Đổi tên ${objLabel(t)}`);
   plan.ops.push(op);
-  validatePlanStructure(plan, cfg);
-  return plan;
+  return finalizePlan(plan, cfg);
 }
 
 // ---------- create-from-template ----------
@@ -221,8 +227,7 @@ export function buildCreatePlan(cfg, templateName, template, varsList) {
     };
     plan.ops.push(op);
   }
-  validatePlanStructure(plan, cfg);
-  return plan;
+  return finalizePlan(plan, cfg);
 }
 
 // ---------- bản ghi plan ----------

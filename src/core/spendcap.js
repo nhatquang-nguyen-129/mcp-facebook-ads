@@ -5,7 +5,7 @@
 import { assertWriteAllowed, formatVnd } from '../guard/index.js';
 import { guardConfig } from '../config.js';
 import { allocateSpendCaps } from '../budget.js';
-import { newPlan, validatePlanStructure, snapshot } from './plans.js';
+import { newPlan, finalizePlan, snapshot } from './plans.js';
 
 /** campaignId: một campaign bất kỳ của dòng ngân sách; plan tính lại cho mọi camp cùng dòng. */
 export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, { now = Date.now() } = {}) {
@@ -13,7 +13,7 @@ export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, {
   const t = await client.fetchTarget(campaignId);
   if (t.type !== 'campaign') throw new Error(`${campaignId} là ${t.type}, không phải campaign.`);
   const b = await budgetLookup(t.name, { campaignIds: [String(t.id)], now });
-  if (!b.found) throw new Error(`Không tìm thấy dòng ngân sách cho ${t.name}: ${b.detail ?? ''} Không có dòng thì không đặt spend_cap (C25).`.trim());
+  if (!b.found) throw new Error(`Không tìm thấy dòng ngân sách cho ${t.name}: ${b.detail ?? ''} Không có dòng thì không đặt spend_cap{rule:budget_row}.`.trim());
   const alloc = allocateSpendCaps(b, { minCap: cfg.budgetSheet?.minSpendCap ?? null });
   if (!alloc.caps.length) {
     throw new Error(`Spend_cap của các camp cùng dòng (tab ${b.tab}, dòng ${b.row}) đã khớp ngân sách tổng ${formatVnd(b.total)}, không có gì cần đổi.${alloc.warnings.length ? ` Lưu ý: ${alloc.warnings.join(' ')}` : ''}`);
@@ -24,12 +24,11 @@ export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, {
     const target = String(c.id) === String(t.id) ? t : await client.fetchTarget(c.id);
     const op = { method: 'POST', path: `/${target.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(target) };
     assertWriteAllowed(op, { config: gcfg, target, now });
-    op.summary = { action: 'Đổi spend cap', object: `Campaign "${target.name}" (${target.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng (C21)' : 'camp chưa có spend_cap (C19)' };
+    op.summary = { action: 'Đổi spend cap', object: `Campaign "${target.name}" (${target.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng{rule:spend_cap_update}' : 'camp chưa có spend_cap{rule:spend_cap}' };
     plan.ops.push(op);
   }
   plan.budgets = [b];
   plan.warnings = alloc.warnings;
   plan.notes = alloc.notes;
-  validatePlanStructure(plan, cfg);
-  return plan;
+  return finalizePlan(plan, cfg);
 }

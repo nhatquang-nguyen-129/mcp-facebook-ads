@@ -25,7 +25,7 @@ describe('Nối lệnh tạo ad', () => {
   test('ad vào ad set có sẵn bị báo lỗi (A3)', () => {
     const ops = [creative, ad({ adset_id: '555' })];
     assert.deepEqual(adLinkIdsToRead(ops), []);
-    assert.match(buildAdLink(ops, 1, { 555: CAT }).problem, /A3/);
+    assert.match(buildAdLink(ops, 1, { 555: CAT }).problem, /mỗi ad set đúng 1 ad/);
   });
   test('mỗi ad set tạo mới đúng 1 ad (A3)', () => {
     const as = op('as', 'adsets', { campaign_id: '777' });

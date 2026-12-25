@@ -166,7 +166,7 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.equal(b.projection.projected, 5_000_000 + 240_000 * 17);
     assert.equal(b.projection.projectedIfOn, 5_000_000 + 340_000 * 17); // 10.780.000 > 10.000.000
     assert.equal(budgetState(b), 'projected_over');
-    assert.match(budgetMarkdown(b), /DỰ KIẾN VƯỢT TỔNG \(C14\)/);
+    assert.match(budgetMarkdown(b), /DỰ KIẾN VƯỢT TỔNG/);
   });
 
   test('dòng cuối thẻ là một câu: gần hết ngân sách, dự kiến vượt, đã vượt (chỉ hiển thị)', () => {
