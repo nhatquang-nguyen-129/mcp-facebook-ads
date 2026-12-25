@@ -236,7 +236,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         track_by_user: z.boolean().optional().describe('true khi người dùng đã nói rõ track (không nhắc gợi ý HeroSKU trong plan)'),
         objective_by_user: z.boolean().optional().describe('Chỉ khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23: video/reel → Reach, ảnh/album/chữ → Engage)'),
         new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có (C17): hai camp chia spend_cap theo ngân sách tổng'),
-        daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
+        daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set. Chỉ truyền khi người dùng nêu số; bỏ trống thì tool gợi ý theo rule (S18: đuổi số đã chi của các post đang chạy trong camp, tối đa 400.000)'),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
         no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
         live: z
@@ -291,17 +291,20 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       title: 'Lập plan đổi ngân sách ngày',
       description:
         'Lập plan đổi ngân sách NGÀY của ad set (VNĐ, số nguyên). Tăng quá bước cho phép (mặc định 20%) bị chặn, trừ khi force = true; ' +
-        'chỉ đặt force khi người dùng yêu cầu rõ ràng cho đúng ad set này. Không ghi gì lên Meta.',
+        'chỉ đặt force khi người dùng yêu cầu rõ ràng cho đúng ad set này. ' +
+        'Ad set mới tạo hoặc agent vừa đổi ngân sách chưa đủ số giờ tối thiểu của rule (min_change_hours) thì bị từ chối; ' +
+        'chỉ đặt allow_within_min_hours = true khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này. Không ghi gì lên Meta.',
       inputSchema: {
         adset_id: z.string().regex(/^\d+$/),
         amount_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ví dụ 600000 hoặc "600.000"'),
         force: z.boolean().optional(),
+        allow_within_min_hours: z.boolean().optional().describe('Chỉ khi người dùng yêu cầu rõ đổi ngân sách sớm cho đúng ad set này'),
       },
       annotations: PLAN,
     },
-    run(async ({ adset_id, amount_vnd, force }, extra) => {
+    run(async ({ adset_id, amount_vnd, force, allow_within_min_hours }, extra) => {
       await assertNotHalted();
-      return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { force: !!force }), extra);
+      return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { force: !!force, store, allowWithinMinHours: !!allow_within_min_hours }), extra);
     })
   );
 

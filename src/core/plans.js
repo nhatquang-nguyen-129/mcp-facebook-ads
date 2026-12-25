@@ -9,6 +9,7 @@ import { guardConfig, PATHS } from '../config.js';
 import { buildOpsFromTemplate, collectRefs } from '../template.js';
 import { defaultPage } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
+import { hoursSince } from './dailybudget.js';
 
 export const SCHEMA_VERSION = 2;
 export const STATUS = Object.freeze({
@@ -118,13 +119,30 @@ export async function buildSetStatusPlan(client, cfg, status, ids) {
 }
 
 // ---------- set-budget ----------
-export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = false } = {}) {
+export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = false, store = null, now = Date.now(), allowWithinMinHours = false } = {}) {
   if (!id || amountRaw === undefined) throw new Error('Thiếu ID hoặc số tiền.');
   const amount = parseVnd(amountRaw);
   const field = 'daily_budget'; // quy tắc: luôn ngân sách ngày ở ad set, không dùng lifetime
   const t = await client.fetchTarget(id);
   const op = { method: 'POST', path: `/${t.id}`, params: { [field]: String(amount) }, force: !!force, target: snapshot(t) };
   assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
+  // Không đổi ngân sách một ad set khi chưa qua min_change_hours kể từ lúc tạo hoặc lần đổi trước của agent (rule business, KidsPlaza: adset.md S19).
+  const warnings = [];
+  const minHours = cfg.postAds?.budgetSuggestion?.minChangeHours ?? null;
+  if (minHours) {
+    const lastAgent = store && typeof store.lastBudgetChange === 'function' ? await store.lastBudgetChange(t.id) : null;
+    const recent = [
+      { what: 'lúc tạo', h: hoursSince(t.created_time, now) },
+      { what: 'lần đổi trước của agent', h: hoursSince(lastAgent, now) },
+    ].filter((x) => x.h !== null && x.h < minHours);
+    if (recent.length) {
+      const why = recent.map((x) => `${Math.floor(x.h)} giờ kể từ ${x.what}`).join(', ');
+      if (!allowWithinMinHours) {
+        throw new GuardError('BUDGET_TOO_SOON', `Không đổi ngân sách ${objLabel(t)}: mới ${why}, cần ít nhất ${minHours} giờ (adset.md S19). Đợi đủ ${minHours} giờ; chỉ khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này mới gọi lại với allow_within_min_hours = true.`);
+      }
+      warnings.push(`Đổi ngân sách khi chưa qua ${minHours} giờ (${why}), theo yêu cầu rõ của người dùng (S19).`);
+    }
+  }
   const old = Number(t[field] || 0);
   const pct = old ? (((amount - old) / old) * 100).toFixed(1) + '%' : 'n/a';
   op.summary = {
@@ -137,6 +155,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
   };
   const plan = newPlan(cfg, 'set-budget', `Ngân sách ngày của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
   plan.ops.push(op);
+  plan.warnings.push(...warnings);
   validatePlanStructure(plan, cfg);
   return plan;
 }

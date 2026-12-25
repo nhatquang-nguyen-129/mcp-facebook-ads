@@ -131,6 +131,16 @@ export function parsePostAds(json) {
 
   const budget = json.default_daily_budget;
   if (!Number.isSafeInteger(budget) || budget <= 0) bad('default_daily_budget phải là số nguyên dương (VND).');
+  // Gợi ý ngân sách ngày cho ad set mới (adset.md S18) và khoảng cách tối thiểu giữa hai lần agent đổi ngân sách một ad set (S19). Không bắt buộc.
+  let budgetSuggestion = null;
+  if (json.budget_suggestion !== undefined) {
+    const b = obj(json.budget_suggestion, 'budget_suggestion');
+    for (const k of ['max', 'round', 'catch_up_days', 'short_target', 'short_round', 'min_change_hours']) {
+      if (!Number.isSafeInteger(b[k]) || b[k] <= 0) bad(`budget_suggestion.${k} phải là số nguyên dương.`);
+    }
+    if (b.max < budget) bad('budget_suggestion.max phải ≥ default_daily_budget.');
+    budgetSuggestion = Object.freeze({ base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortRound: b.short_round, minChangeHours: b.min_change_hours });
+  }
   const late = json.late_start_hour;
   if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
   if (typeof json.country_code !== 'string' || !/^[A-Z]{2}$/.test(json.country_code)) bad('country_code phải là mã quốc gia 2 chữ in hoa.');
@@ -174,6 +184,7 @@ export function parsePostAds(json) {
     advantageAudience: json.advantage_audience,
     advantagePlacements: json.advantage_placements ?? true,
     defaultDailyBudget: budget,
+    budgetSuggestion,
     lateStartHour: late,
     countryCode: json.country_code,
   });

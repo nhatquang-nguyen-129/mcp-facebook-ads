@@ -34,7 +34,7 @@ const POSTS = {
   '777666_3': { id: '777666_3', from: { id: '777666', name: 'Vệ tinh A' }, is_published: true },
 };
 
-function setup({ campaigns = [], over = {} } = {}) {
+function setup({ campaigns = [], adsets = {}, insights = {}, over = {} } = {}) {
   const cfg = testConfig({ allowCreate: true, postAds: postAdsWithKeys(), ...over });
   const client = {
     async get(path) {
@@ -43,6 +43,8 @@ function setup({ campaigns = [], over = {} } = {}) {
       return p;
     },
     async getAll(path) {
+      if (path.endsWith('/adsets')) return adsets[path.split('/')[1]] ?? [];
+      if (path.endsWith('/insights')) return insights[path.split('/')[1]] ?? [];
       assert.equal(path, `/${cfg.actId}/campaigns`);
       return campaigns;
     },
@@ -134,7 +136,7 @@ describe('plan_post_ads', () => {
     assert.equal(c.is_adset_budget_sharing_enabled, false);
     assert.ok(!('daily_budget' in c) && !('spend_cap' in c), 'campaign không có ngân sách, không spend_cap');
     assert.equal(as.campaign_id, '$ref:campaign');
-    assert.equal(as.daily_budget, '100000');
+    assert.equal(as.daily_budget, '300000', 'camp mới ngày 15: đuổi 100.000 × 14 ngày trong 7 ngày (S18)');
     assert.equal(as.optimization_goal, 'POST_ENGAGEMENT');
     assert.equal(as.destination_type, 'ON_POST');
     assert.equal(as.billing_event, 'IMPRESSIONS');

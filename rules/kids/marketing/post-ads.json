@@ -212,5 +212,14 @@
     ]
   },
   "default_daily_budget": 100000,
+  "budget_suggestion": {
+    "_note": "adset.md S18, S19: gợi ý ngân sách ngày khi tạo ad set (người dùng nêu số thì theo người dùng). Mức chuẩn là default_daily_budget. Post set sau: chuẩn + khoảng cách ÷ số ngày đuổi (catch_up_days, ít hơn nếu tháng còn ít ngày), làm tròn lên round, tối đa max. Khoảng cách = số đã chi trung bình của các post đang chạy trong camp; chưa có post nào thì chuẩn × số ngày đã qua của tháng. Post có ngày dừng: short_target ÷ số ngày, làm tròn lên short_round, từ chuẩn đến max. Agent không đổi ngân sách một ad set khi chưa qua min_change_hours kể từ lúc tạo hoặc lần đổi trước của agent, trừ khi người dùng yêu cầu rõ.",
+    "max": 400000,
+    "round": 50000,
+    "catch_up_days": 7,
+    "short_target": 1000000,
+    "short_round": 10000,
+    "min_change_hours": 48
+  },
   "late_start_hour": 20
 }

@@ -10,6 +10,7 @@ import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, validatePlanStructure, snapshot } from './plans.js';
 import { allocateSpendCaps } from '../budget.js';
+import { suggestDailyBudget, runningPostSpends } from './dailybudget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 const AI_SUFFIX = '|AI'; // camp cũ lỡ có đuôi |AI vẫn được coi là cùng tên (naming N14)
@@ -223,7 +224,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     throw new Error('Camp Livestream cần ngân sách trọn đời (C27): hỏi người dùng rồi gọi lại với live.lifetime_budget_vnd.');
   }
   if (live && opts.dailyBudget !== undefined) throw new Error('Camp Livestream dùng ngân sách trọn đời (live.lifetime_budget_vnd), không dùng daily_budget_vnd.');
-  const daily = live ? null : parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
+  const userDaily = live || opts.dailyBudget === undefined || opts.dailyBudget === null || opts.dailyBudget === '' ? null : parseVnd(opts.dailyBudget, 'ngân sách ngày');
   const lifetime = live ? parseVnd(opts.live.lifetimeBudget, 'ngân sách trọn đời') : null;
   if (live && lifetime > live.warnLifetimeBudget) {
     warnings.push(`Ngân sách trọn đời ${formatVnd(lifetime)} vượt mức nhắc ${formatVnd(live.warnLifetimeBudget)} của camp Livestream (C27): xác nhận lại với người dùng.`);
@@ -254,6 +255,44 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (existing.objective && existing.objective !== obj.objective) throw new Error(`Campaign ${existing.id} có objective ${existing.objective}, tên ghi ${cParts[cn.objective]} (${obj.objective}).`);
     if (Number(existing.daily_budget) || Number(existing.lifetime_budget)) {
       throw new Error(`Campaign ${existing.id} đặt ngân sách ở campaign (CBO): không thêm ad set; ngân sách phải ở ad set.`);
+    }
+  }
+
+  // ---- ngân sách ngày của ad set (adset.md S18): người dùng nêu thì theo người dùng, không thì gợi ý theo các post trong camp ----
+  let daily = null;
+  if (!live) {
+    const sg = pa.budgetSuggestion;
+    let suggestion = null;
+    if (sg) {
+      const startDay = start.startTime ? Number(start.startTime.slice(8, 10)) : vnParts(now).d;
+      const endDay = endTime ? Number(String(opts.endDate).slice(8, 10)) : null;
+      let running = null;
+      if (existing && !endDay) {
+        try {
+          running = await runningPostSpends(client, existing.id, { y: start.y, m: start.m, now });
+        } catch (e) {
+          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): gợi ý ngân sách tính như camp chưa có post nào.`);
+        }
+      }
+      suggestion = suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, running });
+    }
+    daily = userDaily ?? suggestion?.amount ?? pa.defaultDailyBudget;
+    if (suggestion) {
+      const base = formatVnd(sg.base);
+      const why =
+        suggestion.kind === 'short'
+          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, từ ${base} đến ${formatVnd(sg.max)}; dự kiến ${formatVnd(suggestion.total)}${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)}`}`
+          : suggestion.kind === 'base'
+          ? `mức chuẩn, không có khoảng cách cần đuổi`
+          : `${suggestion.posts ? `${suggestion.posts} post đang chạy trong camp đã chi trung bình ${formatVnd(suggestion.gap)}` : `camp chưa có post nào đang chạy: coi như đuổi một post chạy ${base}/ngày từ đầu tháng (${formatVnd(suggestion.gap)})`}; ${base} + ${formatVnd(suggestion.gap)} ÷ ${suggestion.window} ngày, làm tròn lên ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}; ${
+              suggestion.reached
+                ? `dự kiến đuổi kịp sau khoảng ${suggestion.catchUpDays} ngày${suggestion.reachDay ? ` (khoảng ngày ${pad(suggestion.reachDay)}/${pad(start.m)})` : ''}, khi đó đề xuất hạ về ${base} bằng plan đổi ngân sách (không sớm hơn ${sg.minChangeHours} giờ sau khi tạo)`
+                : `không đuổi kịp trong ${suggestion.daysLeft} ngày còn lại của tháng`
+            }`;
+      if (userDaily === null) notes.push(`Ngân sách ngày gợi ý ${formatVnd(daily)} (adset.md S18): ${why}.`);
+      else if (userDaily !== suggestion.amount) notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}; gợi ý theo S18 là ${formatVnd(suggestion.amount)} (${why}).`);
+      else notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}, trùng gợi ý S18 (${why}).`);
+      if (userDaily !== null && userDaily > sg.max) warnings.push(`Ngân sách ngày ${formatVnd(userDaily)} vượt mức ${formatVnd(sg.max)} của S18/S19: chỉ đặt khi người dùng yêu cầu rõ.`);
     }
   }
 
