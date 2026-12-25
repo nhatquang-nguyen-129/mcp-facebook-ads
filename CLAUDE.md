@@ -87,7 +87,7 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại.
 
-Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `get_plan`) không cần duyệt.
+Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `review_spend`, `get_plan`) không cần duyệt.
 
 ## Cấm với agent
 

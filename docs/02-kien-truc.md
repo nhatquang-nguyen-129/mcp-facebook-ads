@@ -182,6 +182,8 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | `report(...)`, `analyze(...)` | Không | Như v1 |
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
 | `read_post(url_or_id)` | Không | Định dạng, công khai, thuộc Page nào (ad.md A8–A10) |
+| `read_budget(campaign_name)` | Không | Dòng ngân sách trong sheet: tổng, đã chi, còn lại |
+| `review_spend(campaign_id)` | Không | Chi tiêu tháng từng ad set của một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19); không lập plan |
 | `plan_set_status`, `plan_set_budget`, `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
 | `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
 | `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |

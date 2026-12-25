@@ -11,6 +11,7 @@ import { listCampaigns, readPost, getRules, searchLocations } from '../core/read
 import { buildPostAdsPlan } from '../core/postads.js';
 import { attachBudgets } from '../budget.js';
 import { buildSpendCapPlan } from '../core/spendcap.js';
+import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
 import { budgetMarkdown } from '../core/render.js';
 import {
   buildSetStatusPlan,
@@ -185,6 +186,21 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       annotations: READ,
     },
     run(async ({ query, country_code }) => searchLocations(client, cfg, query, { countryCode: country_code }))
+  );
+
+  server.registerTool(
+    'review_spend',
+    {
+      title: 'Xem chi tiêu campaign và gợi ý chỉnh ngân sách',
+      description:
+        'Xem chi tiêu trong tháng của từng ad set trong một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19): ' +
+        'post đang đuổi sắp kịp thì hạ bớt để không đuổi vượt, đã kịp thì về mức chuẩn, post tụt xa thì gợi ý mức đuổi, post có ngày dừng thì xem có đạt mức tối thiểu không; ' +
+        'ghi rõ ad set nào chưa đổi được do chưa đủ số giờ tối thiểu. Chỉ đọc, KHÔNG lập plan. Trình bày bảng gợi ý; người dùng đồng ý thì mới gọi plan_set_budget cho từng ad set. ' +
+        'Không biết ID thì tìm bằng list_campaigns (name_contains).',
+      inputSchema: { campaign_id: z.string().regex(/^\d+$/) },
+      annotations: READ,
+    },
+    run(async ({ campaign_id }) => spendReviewMarkdown(await reviewCampaignSpend(client, cfg, store, campaign_id), cfg.postAds.budgetSuggestion))
   );
 
   server.registerTool(
