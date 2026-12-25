@@ -196,12 +196,12 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `PUBLIC_URL` | ✓ | | URL gốc của service |
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
-| `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ) |
+| `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ), cũng là trần `bid_amount`. `0` = không giới hạn |
 | `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
-| `META_MAX_LIFETIME_BUDGET` | | trống (không trần) | Trần ngân sách trọn đời của ad set Livestream (VNĐ). Vượt thì guard chặn cả lúc lập plan lẫn lúc apply |
+| `META_MAX_LIFETIME_BUDGET` | | trống (không giới hạn) | Trần ngân sách trọn đời của ad set Livestream (VNĐ). Vượt thì guard chặn cả lúc lập plan lẫn lúc apply. `0` = không giới hạn |
 | `SESSION_TTL_DAYS` | | `30` | Số ngày đăng nhập trang duyệt còn hiệu lực (tối đa 90). Hạ xuống thì phiên cũ quá số ngày mới hết hạn ngay |
 
 Secret luôn đọc version `latest` (giống ETL). Plan ghi phiên bản bộ rule (`version` + băm thư mục rule): sửa rule rồi deploy lại thì

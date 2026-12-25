@@ -224,6 +224,7 @@ function lifetimeDays(params, target, now) {
 }
 
 function checkBudgetCap(field, amount, params, target, cfg, now) {
+  if (cfg.maxDailyBudget === null) return; // META_MAX_DAILY_BUDGET = 0: không giới hạn
   if (field === 'daily_budget') {
     if (amount > cfg.maxDailyBudget) {
       fail('BUDGET_CAP', `daily_budget ${formatVnd(amount)} vượt trần META_MAX_DAILY_BUDGET ${formatVnd(cfg.maxDailyBudget)}.`);
@@ -269,7 +270,7 @@ function checkSpendCap(value, cfg, where) {
 /**
  * Ngân sách trọn đời khi tạo ad set: chỉ cho camp Livestream (campaign.md C27) của business có khai báo live trong post-ads.json.
  * Điều kiện: optimization_goal đúng của live, có end_time trong tương lai, không kèm daily_budget.
- * Trần số tiền theo biến môi trường META_MAX_LIFETIME_BUDGET (không đặt => không có trần); dưới trần mà lớn thì chỉ cảnh báo ở plan (warn_lifetime_budget).
+ * Trần số tiền theo biến môi trường META_MAX_LIFETIME_BUDGET (không đặt hoặc 0 => không giới hạn); dưới trần mà lớn thì chỉ cảnh báo ở plan (warn_lifetime_budget).
  */
 function checkLiveLifetime(params, cfg, now) {
   if (!cfg.liveOptimizationGoal || params.optimization_goal !== cfg.liveOptimizationGoal) {
@@ -299,7 +300,10 @@ function checkAdvantageAudience(targeting, where) {
 }
 
 function checkGuardConfig(cfg) {
-  if (!cfg || !Number.isSafeInteger(cfg.maxDailyBudget) || cfg.maxDailyBudget <= 0) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
+  // null = không giới hạn (biến môi trường đặt 0); thiếu hẳn (undefined) hay số sai thì chặn, không tự hiểu là không giới hạn.
+  const okCap = (v) => v === null || (Number.isSafeInteger(v) && v > 0);
+  if (!cfg || !okCap(cfg.maxDailyBudget)) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
+  if (cfg.maxLifetimeBudget !== undefined && !okCap(cfg.maxLifetimeBudget)) fail('CONFIG', 'maxLifetimeBudget không hợp lệ.');
   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
   if (cfg.pageIds !== undefined && (!Array.isArray(cfg.pageIds) || cfg.pageIds.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)))) {
@@ -376,7 +380,7 @@ export function assertWriteAllowed(req, ctx) {
     }
     if (params.bid_amount !== undefined) {
       const bid = parseVnd(params.bid_amount, 'bid_amount');
-      if (bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
+      if (cfg.maxDailyBudget !== null && bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
     }
     return { kind: 'create', edge: ep.edge };
   }
@@ -432,7 +436,7 @@ export function assertWriteAllowed(req, ctx) {
   }
   if ('bid_amount' in params) {
     const bid = parseVnd(params.bid_amount, 'bid_amount');
-    if (bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
+    if (cfg.maxDailyBudget !== null && bid > cfg.maxDailyBudget) fail('BUDGET_CAP', `bid_amount ${formatVnd(bid)} vượt trần ${formatVnd(cfg.maxDailyBudget)}.`);
   }
   if ('end_time' in params) {
     const t = parseTime(params.end_time, 'end_time');
