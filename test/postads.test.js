@@ -151,7 +151,8 @@ describe('plan_post_ads', () => {
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
     // creative gộp vào thẻ ad; thứ tự trường như Ads Manager
     const adPart = html.split('sec-ad"')[1];
-    assert.match(adPart, /1 change[\s\S]*New \(1\)[\s\S]*<span class="stt stt-off"><i><\/i>Paused[\s\S]*#3–4/);
+    assert.match(adPart, /1 change[\s\S]*New \(1\)[\s\S]*<span class="stt stt-off"><i><\/i>Paused<\/span><\/div>/);
+    assert.doesNotMatch(html, /class="(?:n|act)"/); // không còn số thứ tự và nhãn thao tác ở đầu thẻ
     assert.doesNotMatch(adPart, /lvl-creative|Creative name/);
     const labels = [...adPart.matchAll(/<div class="fl">([^<]+)<\/div>/g)].map((m) => m[1]);
     assert.deepEqual(labels, ['Ad name', 'Facebook Page', 'Instagram account', 'Ad setup', 'Post', 'Multi-advertiser ads', 'URL parameters', 'Tracking']);

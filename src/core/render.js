@@ -124,7 +124,6 @@ const DESTINATION = { ON_POST: 'On your ad', WEBSITE: 'Website', MESSENGER: 'Mes
 const BUYING = { AUCTION: 'Auction', RESERVED: 'Reservation' };
 const LEVEL_NAME = { campaign: 'Campaign name', adset: 'Ad set name', creative: 'Creative name', ad: 'Ad name', other: 'Name' };
 // Hành động của thao tác điều chỉnh (op.summary.action do plan_* ghi bằng tiếng Việt cho Claude).
-const ACTION_EN = { 'Đổi ngân sách ngày': 'Edit daily budget', Bật: 'Turn on', Tắt: 'Turn off', 'Đổi tên': 'Rename' };
 const NOTE_EN = { 'đã ở trạng thái này': 'Already in this status' };
 
 const label = (map, v) => (v === undefined || v === null || v === '' ? '—' : map[v] ?? String(v));
@@ -249,7 +248,7 @@ function opCard(op, n, o, isCreate, plan, creative = null) {
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
   const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h">${status ? statusDot(status) : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${creative ? `${creative.n}–${n}` : n}</span></div>
+<div class="op-h">${status ? statusDot(status) : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${op.force ? '<span class="force">FORCE</span>' : ''}</div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
