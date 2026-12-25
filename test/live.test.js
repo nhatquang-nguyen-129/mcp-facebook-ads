@@ -59,6 +59,7 @@ describe('Livestream (C27)', () => {
     assert.equal(a.daily_budget, undefined);
     assert.equal(a.optimization_goal, 'THRUPLAY');
     assert.equal(a.destination_type, 'ON_VIDEO');
+    assert.equal(a.targeting.targeting_automation.advantage_audience, 0); // live cũng mặc định tắt Advantage+ audience (S7)
     assert.deepEqual(a.live_video_ad_campaign_config, { live_video_ad_type: 'CURRENT_LIVE' });
     assert.deepEqual(c.promoted_object, { live_video_destination: 'FACEBOOK' });
     assert.equal(a.end_time, '2026-12-15T12:00:00+0700');
