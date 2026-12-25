@@ -163,3 +163,38 @@ describe('plan_spend_cap', () => {
     await assert.rejects(buildSpendCapPlan(s.client, s.cfg, '777', null), /Chưa cấu hình file ngân sách/);
   });
 });
+
+describe('Các trường hợp gửi bài khi có dòng ngân sách (tổng 10tr, tối thiểu 2tr)', () => {
+  const C = (cap, status = 'ACTIVE') => ({ ...camp('777', status, cap, 3 * M, '01'), objective: 'OUTCOME_ENGAGEMENT' });
+  const go = (camps, over = {}) => {
+    const s = setup(camps);
+    return buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: lookupOf(camps), now: NOON, ...over });
+  };
+  test('camp có sẵn đã có spend_cap bằng tổng: chỉ thêm ad set, không sửa camp', async () => {
+    const plan = await go([C(10 * M)]);
+    assert.deepEqual(plan.ops.map((o) => o.ref ?? o.path), ['adset', 'creative', 'ad']);
+    assert.equal(plan.ops[0].params.campaign_id, '777');
+  });
+  test('chỉ thêm bài, camp có sẵn spend_cap thấp hơn tổng (chênh lớn hay nhỏ hơn 2tr): nâng lên bằng tổng', async () => {
+    for (const cap of [6 * M, 8.5 * M]) {
+      const plan = await go([C(cap)]);
+      assert.equal(plan.ops[0].path, '/777');
+      assert.deepEqual(plan.ops[0].params, { spend_cap: '10000000' });
+    }
+  });
+  test('tạo thêm camp, camp cũ chiếm hết tổng: camp mới không có spend_cap, cảnh báo', async () => {
+    const plan = await go([C(10 * M)], { newCampaign: true });
+    assert.equal(plan.ops.find((o) => o.ref === 'campaign').params.spend_cap, undefined);
+    assert.ok(plan.warnings.some((w) => /0 ₫, dưới mức tối thiểu/.test(w)));
+  });
+  test('tạo thêm camp khi camp cũ đã tắt: tính theo số đã chi', async () => {
+    const plan = await go([C(6 * M, 'PAUSED')], { newCampaign: true });
+    assert.equal(plan.ops.find((o) => o.ref === 'campaign').params.spend_cap, '7000000');
+  });
+  test('2 camp trùng tên, người dùng chọn camp cũ hơn: không sửa spend_cap khi đã khớp tổng', async () => {
+    const camps = [C(6 * M), { ...camp('778', 'ACTIVE', 4 * M, 1 * M, '10'), objective: 'OUTCOME_ENGAGEMENT' }];
+    await assert.rejects(go(camps), /Có 2 campaign cùng tên[\s\S]*777[\s\S]*778[\s\S]*campaign_id/);
+    const plan = await go(camps, { campaignId: '777' });
+    assert.deepEqual(plan.ops.map((o) => o.ref), ['adset', 'creative', 'ad']);
+  });
+});
