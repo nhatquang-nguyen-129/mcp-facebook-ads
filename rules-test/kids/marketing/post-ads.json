@@ -47,13 +47,13 @@
     "Post": "Engage"
   },
   "live": {
-    "_note": "Livestream (campaign.md C27): luôn tạo campaign mới, cấu trúc 1-1-1, ngân sách trọn đời (lifetime_budget) kèm end_time, chạy ngay (bỏ qua giờ 20:00), không spend_cap. Tên camp: Engage|…|ThruPlay|<track>|<pillar>|Livestream (naming TG12). campaign_params / adset_params riêng của live (nút Live video ad, vị trí live Facebook, Engagement type Video plays) CHƯA tra được tên trường Graph API: kiểm lại ở lần tạo thật đầu tiên rồi điền.",
+    "_note": "Livestream (campaign.md C27): luôn tạo campaign mới, cấu trúc 1-1-1, ngân sách trọn đời (lifetime_budget) kèm end_time, chạy ngay (bỏ qua giờ 20:00), không spend_cap. Tên camp: Engage|…|ThruPlay|<track>|<pillar>|Livestream (naming TG12). campaign_params / adset_params lấy từ camp live tạo tay trên Ads Manager (đọc bằng Graph API Explorer 2026-12-25): campaign promoted_object.live_video_destination = FACEBOOK (Live video ad, vị trí live Facebook); ad set live_video_ad_campaign_config.live_video_ad_type = CURRENT_LIVE (Current live video), destination_type ON_VIDEO (Engagement type Video plays). Chưa thử gửi khi tạo.",
     "objective": "Engage",
     "optimization": "ThruPlay",
     "group": "Livestream",
     "optimization_goal": "THRUPLAY",
-    "campaign_params": {},
-    "adset_params": { "destination_type": "ON_VIDEO" },
+    "campaign_params": { "promoted_object": { "live_video_destination": "FACEBOOK" } },
+    "adset_params": { "destination_type": "ON_VIDEO", "live_video_ad_campaign_config": { "live_video_ad_type": "CURRENT_LIVE" } },
     "warn_lifetime_budget": 10000000
   },
   "campaign_params": {

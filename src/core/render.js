@@ -162,6 +162,8 @@ function createFields(cls, p, op, plan, creative = null) {
   if (cls === 'campaign') {
     out.push(['Campaign objective', label(OBJECTIVE, p.objective)]);
     if (p.buying_type) out.push(['Buying type', label(BUYING, p.buying_type)]);
+    const liveDest = p.promoted_object?.live_video_destination;
+    if (liveDest) out.push(['Live video ad', `On · live location ${liveDest === 'FACEBOOK' ? 'Facebook' : liveDest}`]);
     out.push(['Budget', p.daily_budget ? `Advantage+ campaign budget · ${formatVnd(Number(p.daily_budget))} daily` : 'Ad set budget (Advantage+ campaign budget off)']);
     out.push(['Campaign spending limit', Number(p.spend_cap) > 0 ? formatVnd(Number(p.spend_cap)) : 'None']);
     if (Array.isArray(p.special_ad_categories)) out.push(['Special ad categories', p.special_ad_categories.length ? p.special_ad_categories.join(', ') : 'None']);
@@ -170,6 +172,8 @@ function createFields(cls, p, op, plan, creative = null) {
     out.push(['Campaign', parentText(p.campaign_id, 'New campaign above', plan)]);
     if (p.daily_budget) out.push(['Daily budget', formatVnd(Number(p.daily_budget))]);
     if (p.lifetime_budget) out.push(['Lifetime budget', formatVnd(Number(p.lifetime_budget))]);
+    const liveType = p.live_video_ad_campaign_config?.live_video_ad_type;
+    if (liveType) out.push(['Live video', liveType === 'CURRENT_LIVE' ? 'Current live video' : liveType]);
     out.push(['Start date', timeOr(p.start_time, 'When turned on')]);
     out.push(['End date', timeOr(p.end_time, 'No end date')]);
     if (p.optimization_goal) out.push(['Performance goal', label(OPTIMIZATION, p.optimization_goal)]);

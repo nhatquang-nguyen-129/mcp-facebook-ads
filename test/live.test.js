@@ -59,6 +59,8 @@ describe('Livestream (C27)', () => {
     assert.equal(a.daily_budget, undefined);
     assert.equal(a.optimization_goal, 'THRUPLAY');
     assert.equal(a.destination_type, 'ON_VIDEO');
+    assert.deepEqual(a.live_video_ad_campaign_config, { live_video_ad_type: 'CURRENT_LIVE' });
+    assert.deepEqual(c.promoted_object, { live_video_destination: 'FACEBOOK' });
     assert.equal(a.end_time, '2026-12-15T12:00:00+0700');
     assert.equal(a.start_time, undefined);
     assert.ok(plan.notes.some((n) => /không đặt Campaign spending limit \(C27\)/.test(n)));
@@ -89,7 +91,10 @@ describe('Livestream (C27)', () => {
 
   test('trang duyệt hiện Lifetime budget', async () => {
     const plan = await build();
-    assert.match(planHtmlSections(plan), /7\.000\.000 ₫/);
+    const html = planHtmlSections(plan);
+    assert.match(html, /7\.000\.000 ₫/);
+    assert.match(html, /Live video ad<\/div><div class="fv">On · live location Facebook/);
+    assert.match(html, /Live video<\/div><div class="fv">Current live video/);
   });
 
   test('liveEndOf đọc giờ VN', () => {
