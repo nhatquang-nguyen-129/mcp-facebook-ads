@@ -291,7 +291,7 @@ function budgetsOf(plan) {
   return plan.budget ? [{ found: true, campaign: plan.budget.name, ...plan.budget }] : [];
 }
 
-/** Ngân sách từ sheet của một campaign: thẻ nằm ngay dưới thẻ campaign. withName khi không gắn được vào campaign nào. */
+/** Ngân sách từ sheet của một campaign: thẻ đứng đầu khung campaign, trước thẻ cài đặt campaign. withName khi không gắn được vào campaign nào. */
 function budgetHtml(b, withName = false) {
   const vnd = (v) => escapeHtml(formatVnd(v));
   const head = `<div class="op-h"><span class="sl">Budget sheet</span>${b.found ? `<span class="bsrc">${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</span>` : ''}</div>`;
@@ -443,7 +443,7 @@ export function planHtmlSections(plan) {
   };
   const adsetBlock = (node) =>
     `<details class="lvb lvb-adset sec-adset" open>${levelHead('adset', 'Ad set', node.item ? 1 : 0, nodeName(node))}${node.item ? one(node.item) : existingCard('adset', node.existing, null, plan)}${adBlock(node)}</details>`;
-  // Ngân sách từ sheet gắn vào campaign cùng tên, ngay dưới thẻ campaign. Không gắn được thì hiện riêng ở đầu.
+  // Ngân sách từ sheet gắn vào campaign cùng tên, đứng đầu khung campaign (trước thẻ cài đặt campaign). Không gắn được thì hiện riêng ở đầu.
   const budgets = budgetsOf(plan);
   const used = new Set();
   const budgetFor = (c) => {
@@ -454,7 +454,7 @@ export function planHtmlSections(plan) {
     return budgetHtml(b);
   };
   const campBlock = (c) =>
-    `<details class="panel tree sec-campaign" open>${levelHead('campaign', 'Campaign', c.item ? 1 : 0, nodeName(c))}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${budgetFor(c)}${c.adsets.map(adsetBlock).join('')}</details>`;
+    `<details class="panel tree sec-campaign" open>${levelHead('campaign', 'Campaign', c.item ? 1 : 0, nodeName(c))}${budgetFor(c)}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${c.adsets.map(adsetBlock).join('')}</details>`;
   const camps = t.campaigns.map(campBlock).join('');
   const other = t.other.length ? `<details class="panel tree sec-other" open>${levelHead('other', 'Other', t.other.length)}${t.other.map(card).join('')}</details>` : '';
   const loose = budgets.filter((b) => !used.has(b));
