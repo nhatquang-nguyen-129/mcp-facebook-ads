@@ -210,15 +210,19 @@ export function guardConfig(cfg) {
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
+    minSpendCap: cfg.budgetSheet?.minSpendCap ?? null, // budget-sheet.json min_spend_cap (C22)
     scope: scopeFor(cfg),
   };
 }
 
 /**
  * Cấu hình thật không đặt scope => AGENT_SCOPE (chỉ test truyền khác).
- * account.json allow_create: true chỉ mở thêm việc TẠO MỚI; track và field được sửa giữ nguyên như AGENT_SCOPE.
+ * account.json allow_create: true mở thêm việc TẠO MỚI và đổi Campaign spending limit của campaign (C19, C21: đi cùng việc tạo camp);
+ * track và các field khác giữ nguyên như AGENT_SCOPE.
  */
 function scopeFor(cfg) {
   const base = cfg.scope ?? AGENT_SCOPE;
-  return cfg.allowCreate === true && !base.create ? Object.freeze({ ...base, create: true }) : base;
+  if (cfg.allowCreate !== true || base.create) return base;
+  const fields = base.fields === null ? null : Object.freeze({ ...base.fields, campaign: Object.freeze([...new Set([...(base.fields.campaign ?? []), 'spend_cap'])]) });
+  return Object.freeze({ ...base, create: true, fields });
 }

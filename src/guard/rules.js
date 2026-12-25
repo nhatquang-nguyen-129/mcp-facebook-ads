@@ -15,11 +15,13 @@ export const UPDATE_FIELDS = Object.freeze([
   'bid_amount',
   'targeting',
   'end_time',
+  'spend_cap', // Campaign spending limit: chỉ campaign (checkSpendCap)
 ]);
 export const UPDATE_STATUSES = Object.freeze(['ACTIVE', 'PAUSED']);
 const BUDGET_FIELDS = ['daily_budget', 'lifetime_budget'];
 
 // Khoá không bao giờ được xuất hiện trong payload tạo mới (thanh toán, chi tiêu tài khoản, business...).
+// spend_cap chỉ được ở campaign (Campaign spending limit, campaign.md C6, C19), các edge khác vẫn cấm.
 const CREATE_FORBIDDEN_KEYS = Object.freeze([
   'spend_cap',
   'funding_source',
@@ -246,6 +248,18 @@ function checkBudgetStep(field, amount, target, cfg, force) {
   }
 }
 
+/**
+ * Campaign spending limit (campaign.md C6, C19, C22): số nguyên VNĐ dương, không nhỏ hơn mức tối thiểu Meta cho phép (minSpendCap từ rule).
+ * Không có trần theo file ngân sách (người dùng chốt 2026-12-25): limit chỉ giới hạn chi, đặt cao hơn sheet không làm chi nhiều hơn.
+ * Giới hạn chi tiêu của TÀI KHOẢN không đi qua đây: endpoint act_ chỉ nhận tạo mới (classifyEndpoint).
+ */
+function checkSpendCap(value, cfg, where) {
+  const amount = parseVnd(value, 'spend_cap');
+  if (Number.isSafeInteger(cfg.minSpendCap) && amount < cfg.minSpendCap) {
+    fail('SPEND_CAP_MIN', `${where}: spend_cap ${formatVnd(amount)} thấp hơn mức tối thiểu ${formatVnd(cfg.minSpendCap)} (C22). Không đặt spend_cap thì bỏ trường này.`);
+  }
+}
+
 function checkGuardConfig(cfg) {
   if (!cfg || !Number.isSafeInteger(cfg.maxDailyBudget) || cfg.maxDailyBudget <= 0) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
@@ -261,7 +275,7 @@ function checkGuardConfig(cfg) {
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, scope },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, minSpendCap?, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, scope },
  *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
@@ -281,8 +295,10 @@ export function assertWriteAllowed(req, ctx) {
   if (ep.kind === 'create') {
     assertCreateInScope(cfg.scope, ep.edge);
     for (const k of Object.keys(params)) {
+      if (k === 'spend_cap' && ep.edge === 'campaigns') continue;
       if (CREATE_FORBIDDEN_KEYS.includes(k)) fail('FORBIDDEN_FIELD', `Field "${k}" bị cấm khi tạo ${ep.edge}.`);
     }
+    if (ep.edge === 'campaigns' && 'spend_cap' in params) checkSpendCap(params.spend_cap, cfg, 'Tạo campaign');
     if (ep.edge === 'ads') checkAdFields(params);
     // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
     if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
@@ -355,6 +371,10 @@ export function assertWriteAllowed(req, ctx) {
         fail('AD_NAME', `Đổi tên ad tạo tay: không được gắn tiền tố "${cfg.namePrefix}" (nhận: ${JSON.stringify(params.name)}).`);
       }
     }
+  }
+  if ('spend_cap' in params) {
+    if (target.type !== 'campaign') fail('FORBIDDEN_FIELD', `spend_cap chỉ đặt ở campaign (nhận ${target.type}).`);
+    checkSpendCap(params.spend_cap, cfg, `Campaign ${target.id}`);
   }
   if (('daily_budget' in params || 'lifetime_budget' in params) && target.type === 'ad') {
     fail('FORBIDDEN_FIELD', 'Ad không có ngân sách.');

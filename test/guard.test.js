@@ -176,9 +176,35 @@ describe('Field cấm', () => {
     assert.doesNotThrow(() => update({ name: '[AI] Q1' }));
     assert.doesNotThrow(() => update({ name: 'Engage|KIDS' }, adset({ type: 'campaign', name: '[AI] camp cũ' })));
   });
-  test('tạo mới có field thanh toán / spend_cap bị chặn', () => {
-    rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', spend_cap: 1 }), 'FORBIDDEN_FIELD');
+  test('tạo mới có field thanh toán bị chặn; spend_cap chỉ được ở campaign', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', funding_source: '1' }), 'FORBIDDEN_FIELD');
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', spend_cap: '5000000' }), 'FORBIDDEN_FIELD');
+    assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED', spend_cap: '5000000' }));
+  });
+
+  describe('Campaign spending limit (C6, C19, C22)', () => {
+    const MIN = { ...CFG, minSpendCap: 2_000_000 };
+    const camp = { id: '777', type: 'campaign', name: CAT, account_id: '111222333', status: 'PAUSED' };
+    const createMin = (params) => assertWriteAllowed({ method: 'POST', path: '/act_111222333/campaigns', params }, { config: MIN, now: NOW });
+    const updateMin = (params, target = camp) => assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: MIN, target, now: NOW });
+    test('dưới mức tối thiểu bị chặn (Meta không nhận), đủ mức thì được', () => {
+      rejects(() => createMin({ name: CAT, status: 'PAUSED', spend_cap: '1.999.999' }), 'SPEND_CAP_MIN');
+      assert.doesNotThrow(() => createMin({ name: CAT, status: 'PAUSED', spend_cap: '2.000.000' }));
+      rejects(() => updateMin({ spend_cap: 1_500_000 }), 'SPEND_CAP_MIN');
+      assert.doesNotThrow(() => updateMin({ spend_cap: 7_000_000 }));
+    });
+    test('không có trần theo sheet: số lớn vẫn được (limit chỉ giới hạn chi)', () => {
+      assert.doesNotThrow(() => updateMin({ spend_cap: 900_000_000 }));
+    });
+    test('spend_cap ở ad set / ad bị chặn; số lẻ, số âm bị chặn', () => {
+      rejects(() => updateMin({ spend_cap: 5_000_000 }, adset()), 'FORBIDDEN_FIELD');
+      rejects(() => updateMin({ spend_cap: '5000000.5' }), 'INVALID_AMOUNT');
+      rejects(() => updateMin({ spend_cap: -5_000_000 }), 'INVALID_AMOUNT');
+    });
+    test('phạm vi giai đoạn 1 (không allow_create) không cho đổi spend_cap', () => {
+      const scoped = { ...MIN, scope: { tracks: ['Category'], fields: { campaign: ['status', 'name'], adset: ['daily_budget'] }, create: false } };
+      rejects(() => assertWriteAllowed({ method: 'POST', path: '/777', params: { spend_cap: 5_000_000 } }, { config: scoped, target: camp, now: NOW }), 'OUT_OF_SCOPE');
+    });
   });
   test('tạo mới không PAUSED bị chặn', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'ACTIVE' }), 'CREATE_NOT_PAUSED');

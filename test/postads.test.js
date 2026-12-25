@@ -88,13 +88,15 @@ describe('allow_create trong account.json', () => {
     assert.equal(parseAccount({ environment: 'test', label: 'x', allow_create: true }).allowCreate, true);
     assert.throws(() => parseAccount({ environment: 'test', label: 'x', allow_create: 'yes' }), /allow_create/);
   });
-  test('allow_create chỉ mở tạo mới, track và field sửa giữ nguyên', () => {
+  test('allow_create mở tạo mới và spend_cap của campaign, track và field khác giữ nguyên', () => {
     const off = guardConfig(testConfig()).scope;
     const on = guardConfig(testConfig({ allowCreate: true })).scope;
     assert.equal(off.create, false);
     assert.equal(on.create, true);
     assert.deepEqual(on.tracks, off.tracks);
-    assert.deepEqual(on.fields, off.fields);
+    assert.deepEqual(on.fields.adset, off.fields.adset);
+    assert.deepEqual(on.fields.campaign, [...off.fields.campaign, 'spend_cap']);
+    assert.ok(!off.fields.campaign.includes('spend_cap'));
   });
 });
 
