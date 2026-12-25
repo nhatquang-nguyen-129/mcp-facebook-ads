@@ -299,7 +299,7 @@ const BUDGET_HEAD = {
 };
 
 /**
- * Dòng cuối thẻ ngân sách: đúng một câu, chấm màu theo mức nặng nhất (như Delivery của Ads Manager). Chỉ hiển thị, không chặn.
+ * Câu trạng thái ở đầu thẻ ngân sách: đúng một câu, chấm màu theo mức nặng nhất (như Delivery của Ads Manager). Chỉ hiển thị, không chặn.
  *   Eligible · Eligible with only 8% of the budget left · Eligible but projected to spend … by month end, above the total budget
  *   Not eligible due to spending … over the total budget · Not eligible due to a total budget of 0 ₫
  */
@@ -328,17 +328,17 @@ function budgetHtml(b, withName = false) {
   const vnd = (v) => escapeHtml(formatVnd(v));
   const [headText, level] = BUDGET_HEAD[budgetState(b)] ?? ['Budget found', ''];
   const grp = `<h3 class="grp${level ? ` grp-${level}` : ''}">${headText}</h3>`;
-  const head = `<div class="op-h"><span class="sl">Budget sheet</span>${b.found ? `<span class="bsrc">${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</span>` : ''}</div>`;
   const name = withName ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
   if (!b.found) {
     const confirmed = b.confirmed ? '<div class="soft">Creating anyway: confirmed by the requester. No spending limit is set.</div>' : '';
-    return `${grp}<div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>${confirmed}</div>`;
+    return `${grp}<div class="op op-budget">${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>${confirmed}</div>`;
   }
   const na = (v) => (v === null || v === undefined ? 'Unavailable' : vnd(v));
-  return `${grp}<div class="op op-budget">${head}${name}<div class="kv">
+  // Câu trạng thái đứng đầu thẻ, cùng chỗ với chấm trạng thái của thẻ Campaign / Ad set / Ad.
+  return `${grp}<div class="op op-budget">${budgetSentence(b)}${name}<div class="kv">
 <span>Total budget</span><b>${vnd(b.total)}</b>
 <span>Spent this month</span><b>${na(b.spent)}</b>
-<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining)}</b></div>${budgetSentence(b)}</div>`;
+<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining)}</b></div></div>`;
 }
 
 /** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */

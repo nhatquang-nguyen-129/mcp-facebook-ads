@@ -94,7 +94,7 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     assert.doesNotMatch(planHtmlInfo(plan, { id: '1', name: 'x' }), /Total/);
     // ngân sách nằm trong khung campaign (đã có), đứng đầu khung campaign, trước thẻ campaign có sẵn
     const html = planHtmlSections(plan);
-    assert.match(html, /sec-campaign"[\s\S]*<\/summary><h3 class="grp">Budget found<\/h3><div class="op op-budget">[\s\S]*m122026 · row 2[\s\S]*Already exists[\s\S]*sec-adset"/);
+    assert.match(html, /sec-campaign"[\s\S]*<\/summary><h3 class="grp">Budget found<\/h3><div class="op op-budget"><div class="bst bst-ok"><i><\/i>Eligible<\/div><div class="kv">[\s\S]*Already exists[\s\S]*sec-adset"/);
     assert.doesNotMatch(html, /info-budget/);
     assert.match(html, /<span>Total budget<\/span><b>11\.500\.000 ₫<\/b>/);
     assert.match(html, /<span>Spent this month<\/span><b>4\.000\.000 ₫<\/b>[\s\S]*<span>Remaining<\/span><b class="">7\.500\.000 ₫<\/b>/);
@@ -148,7 +148,7 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.deepEqual(b.projection, { daysLeft: 17, activeBefore: 200_000, activeAfter: 200_000, newDaily: 0, projected: 8_400_000, projectedIfOn: null });
     assert.equal(budgetState(b), 'ok');
     const html = planHtmlSections({ ...plan, ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }] });
-    assert.match(html, /<h3 class="grp">Budget found<\/h3>[\s\S]*Spent this month<\/span><b>5\.000\.000 ₫[\s\S]*Eligible/);
+    assert.match(html, /<h3 class="grp">Budget found<\/h3><div class="op op-budget"><div class="bst bst-ok"><i><\/i>Eligible<\/div>[\s\S]*Spent this month<\/span><b>5\.000\.000 ₫/);
   });
 
   test('tính cả thay đổi trong plan và ad set mới (PAUSED) => dự kiến vượt tổng', async () => {
