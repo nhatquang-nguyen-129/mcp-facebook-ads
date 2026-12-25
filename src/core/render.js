@@ -155,7 +155,7 @@ function parentText(v, refText, plan) {
 }
 
 /** Các trường của đối tượng TẠO MỚI, dựng từ chính tham số sẽ gửi Meta. */
-function createFields(cls, p, op, plan) {
+function createFields(cls, p, op, plan, creative = null) {
   const out = [[LEVEL_NAME[cls] ?? 'Name', p.name]];
   if (cls === 'campaign') {
     out.push(['Campaign objective', label(OBJECTIVE, p.objective)]);
@@ -188,8 +188,23 @@ function createFields(cls, p, op, plan) {
     if (p.url_tags) out.push(['URL parameters', p.url_tags]);
     if (p.contextual_multi_ads) out.push(['Multi-advertiser ads', p.contextual_multi_ads.enroll_status === 'OPT_OUT' ? 'Off' : 'On']);
   } else if (cls === 'ad') {
-    out.push(['Ad set', parentText(p.adset_id, 'New ad set above', plan)]);
-    out.push(['Creative', parentText(p.creative?.creative_id, 'Creative above', plan)]);
+    // Ad và creative tạo cùng lúc hiện chung một thẻ, theo thứ tự màn hình ad của Ads Manager:
+    // Ad name → Identity (Facebook Page, Instagram account) → Ad setup → Ad creative → Multi-advertiser ads → Tracking.
+    const c = creative ?? {};
+    if (creative) {
+      const pageId = c.object_story_id ? String(c.object_story_id).split('_')[0] : null;
+      const page = plan.page?.id && plan.page.id === pageId ? plan.page : null;
+      if (pageId) out.push(['Facebook Page', page?.name ? `${page.name} (ID ${pageId})` : `ID ${pageId}`]);
+      out.push(['Instagram account', c.instagram_user_id ? `Page's Instagram account (ID ${c.instagram_user_id})` : 'Use Facebook Page']);
+      if (c.object_story_id) {
+        out.push(['Ad setup', 'Use existing post']);
+        out.push(['Post', c.object_story_id]);
+      }
+      if (c.contextual_multi_ads) out.push(['Multi-advertiser ads', c.contextual_multi_ads.enroll_status === 'OPT_OUT' ? 'Off' : 'On']);
+      out.push(['URL parameters', c.url_tags ?? 'None']);
+    } else {
+      out.push(['Creative', parentText(p.creative?.creative_id, 'Creative above', plan)]);
+    }
     out.push(['Tracking', p.tracking_specs ? 'Account default' : 'Not set']);
   }
   return out.filter(([, v]) => v !== null && v !== undefined).map(([l, v]) => ({ label: l, value: v }));
@@ -224,14 +239,14 @@ function fieldHtml(f) {
 }
 
 /** Một thẻ cho một thao tác: nhãn cấp + chấm trạng thái, rồi các trường như form của Ads Manager. */
-function opCard(op, n, o, isCreate, plan) {
+function opCard(op, n, o, isCreate, plan, creative = null) {
   const cls = o.cls;
   const status = isCreate ? op.params?.status : op.params?.status ?? op.target?.status;
-  const fields = isCreate ? createFields(cls, op.params ?? {}, op, plan) : updateFields(cls, op);
+  const fields = isCreate ? createFields(cls, op.params ?? {}, op, plan, creative?.op.params ?? null) : updateFields(cls, op);
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
   const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h">${status ? `<span class="sl">Status</span>${statusDot(status)}` : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
+<div class="op-h">${status ? `<span class="sl">Status</span>${statusDot(status)}` : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${creative ? `${creative.n}–${n}` : n}</span></div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
@@ -362,7 +377,7 @@ export function planTree(plan) {
     const node = ensureAdset(adsetKey, op.target?.campaign_id ?? '?');
     const cr = isCreate ? creatives.get(op.params?.creative?.creative_id) : null;
     if (cr) usedCreatives.add(cr);
-    node.ads.push(...(cr ? [cr] : []), it);
+    node.ads.push(cr ? { ...it, creative: cr } : it); // creative tạo kèm ad: gộp vào thẻ ad
   }
   for (const cr of creatives.values()) if (!usedCreatives.has(cr)) other.push(cr);
   return { campaigns: [...camps.values()], other };
@@ -388,7 +403,7 @@ const nodeName = (node) => node.item?.op.params?.name ?? node.item?.op.target?.n
 /** HTML các thay đổi: mỗi campaign một khung; ad set thụt vào một bậc, ad thụt thêm một bậc. */
 export function planHtmlSections(plan) {
   const t = planTree(plan);
-  const card = (it) => opCard(it.op, it.n, it.o, it.isCreate, plan);
+  const card = (it) => opCard(it.op, it.n, it.o, it.isCreate, plan, it.creative ?? null);
   const one = (it) => `<h3 class="grp">${it.isCreate ? 'New' : 'Edited'}</h3>${card(it)}`;
   const adBlock = (node) => {
     const n = node.ads.length;

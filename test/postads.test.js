@@ -145,7 +145,12 @@ describe('plan_post_ads', () => {
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
-    assert.match(html.split('sec-ad"')[1], /2 changes[\s\S]*New \(2\)[\s\S]*lvl-creative">Creative[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off"><i><\/i>Paused/);
+    // creative gộp vào thẻ ad; thứ tự trường như Ads Manager
+    const adPart = html.split('sec-ad"')[1];
+    assert.match(adPart, /1 change[\s\S]*New \(1\)[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off"><i><\/i>Paused[\s\S]*#3–4/);
+    assert.doesNotMatch(adPart, /lvl-creative|Creative name/);
+    const labels = [...adPart.matchAll(/<div class="fl">([^<]+)<\/div>/g)].map((m) => m[1]);
+    assert.deepEqual(labels, ['Ad name', 'Facebook Page', 'Instagram account', 'Ad setup', 'Post', 'Multi-advertiser ads', 'URL parameters', 'Tracking']);
     // thụt tầng: ad set nằm trong khung campaign, ad nằm trong ad set
     assert.match(html, /^<details class="panel tree sec-campaign" open><summary class="lv-h">[\s\S]*<details class="lvb lvb-adset sec-adset" open><summary class="lv-h">[\s\S]*<details class="lvb lvb-ad sec-ad" open>[\s\S]*<\/details><\/details><\/details>$/);
     // thu gọn: tên đối tượng nằm trong tiêu đề để vẫn nhận ra
