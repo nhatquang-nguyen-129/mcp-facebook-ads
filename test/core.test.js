@@ -205,19 +205,19 @@ describe('Trình bày cho điện thoại', () => {
     const html = planHtmlSections(b);
     assert.ok(!html.includes('<b>x</b>'));
     assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫ \(-20\.0%\)<\/b>/);
-    // kiểu Ads Manager: nhãn trường + ô giá trị, chấm trạng thái cạnh nhãn cấp, không còn pill tham số
-    assert.match(html, /class="lvl lvl-adset">Ad set<\/span><span class="stt stt-on"><i><\/i>Active<\/span>/);
+    // kiểu Ads Manager: nhãn trường + ô giá trị; thẻ chỉ ghi Status + chấm, không lặp nhãn cấp
+    assert.match(html, /<span class="sl">Status<\/span><span class="stt stt-on"><i><\/i>Active<\/span>/);
     assert.match(html, /<div class="fl">Ad set name<\/div><div class="fv">&lt;b&gt;x&lt;\/b&gt;<\/div>/);
     assert.match(html, /<div class="fl">Daily budget<\/div><div class="fv chg">/);
     assert.doesNotMatch(html, /class="tag"|daily_budget/);
-    assert.match(html, /class="lvl lvl-adset">Ad set</);
-    // ba phần cố định; đổi ngân sách nằm ở Ad set, mục Điều chỉnh; Campaign và Ad không thay đổi
-    const secs = [...html.matchAll(/<section class="panel sec sec-(\w+)">/g)].map((m) => m[1]);
-    assert.deepEqual(secs, ['campaign', 'adset', 'ad']);
+    assert.equal((html.match(/lvl lvl-adset">Ad set</g) || []).length, 1, 'nhãn Ad set chỉ ở tiêu đề tầng');
+    // cây: campaign (có sẵn, không đổi) → ad set (Edited) → ad (không đổi)
+    assert.deepEqual([...html.matchAll(/class="(?:panel tree|lvb lvb-\w+) sec-(\w+)"/g)].map((m) => m[1]), ['campaign', 'adset', 'ad']);
+    const camp = html.split('sec-campaign')[1].split('sec-adset')[0];
+    assert.match(camp, /lvl-campaign">Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*Already exists[\s\S]*Engage\|KIDS\|NAT\|Nutrition/);
     const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
-    assert.match(adset, /Edited \(1\)/);
-    assert.doesNotMatch(adset, /New \(/);
-    assert.match(html.split('sec-campaign')[1].split('sec-adset')[0], /No changes/);
+    assert.match(adset, /<span class="cnt">1 change<\/span><\/div><h3 class="grp">Edited<\/h3>/);
+    assert.match(html.split('sec-ad"')[1], /<span class="cnt">No changes<\/span><\/div><\/div>/);
     assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });

@@ -296,6 +296,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (existing) {
     const keep = ['objective', 'status', 'effective_status', 'buying_type', 'daily_budget', 'lifetime_budget', 'spend_cap', 'special_ad_categories'];
     plan.parent_campaign = { id: String(existing.id), name: existing.name ?? null, ...Object.fromEntries(keep.filter((k) => existing[k] !== undefined).map((k) => [k, existing[k]])) };
+    const adsetOp = ops.find((o) => o.ref === 'adset');
+    adsetOp.display = { ...adsetOp.display, parent_campaign: plan.parent_campaign };
   }
   plan.ops = ops;
   plan.warnings = warnings;

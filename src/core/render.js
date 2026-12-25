@@ -231,7 +231,7 @@ function opCard(op, n, o, isCreate, plan) {
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
   const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h"><span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>${statusDot(status)}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
+<div class="op-h">${status ? `<span class="sl">Status</span>${statusDot(status)}` : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
@@ -299,27 +299,107 @@ export function planSections(plan) {
   return out;
 }
 
-/** HTML ba phần cho trang duyệt; phần không có thao tác ghi "Không thay đổi". */
-export function planHtmlSections(plan) {
-  const g = planSections(plan);
-  const group = (title, items, isCreate) => (items.length ? `<h3 class="grp">${title} (${items.length})</h3>${items.map(({ r, o, op }) => opCard(op, r.n, o, isCreate, plan)).join('')}` : '');
-  const parent = plan.parent_campaign;
-  const sec = (key, title) => {
-    const { create, update } = g[key];
-    const n = create.length + update.length;
-    let empty = '<div class="none">No changes</div>';
-    if (key === 'campaign' && !n && parent) {
-      // Campaign có sẵn: cùng kiểu thẻ như tạo mới, nhãn "Already exists", không gửi gì lên Meta ở cấp này.
-      const fields = createFields('campaign', parent, {}, plan).filter((f) => f.value !== '—');
-      empty = `<h3 class="grp">Already exists (1)</h3><div class="op op-exist">
-<div class="op-h"><span class="lvl lvl-campaign">Campaign</span>${statusDot(parent.status ?? parent.effective_status)}<span class="act">No changes</span></div>
-${fields.map(fieldHtml).join('')}<div class="fid">ID ${escapeHtml(parent.id)} · the new ad set will be added to this campaign</div></div>`;
-    }
-    return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} ${n === 1 ? 'change' : 'changes'}</span>` : ''}</h2>
-${n ? group('New', create, true) + group('Edited', update, false) : empty}</section>`;
+/**
+ * Dựng cây Campaign → Ad set → Ad từ các thao tác của plan, như màn hình setup của Ads Manager.
+ * Nối bằng $ref (đối tượng tạo trong cùng plan) hoặc ID cha (campaign_id / adset_id trong tham số hoặc ảnh chụp đối tượng lúc lập plan).
+ * Cha không nằm trong plan thì thêm nút "Already exists" (không gửi gì lên Meta ở cấp đó).
+ */
+export function planTree(plan) {
+  const existing = new Map();
+  const remember = (c) => c?.id && existing.set(String(c.id), c);
+  remember(plan.parent_campaign);
+  for (const op of plan.ops) remember(op.display?.parent_campaign);
+
+  const camps = new Map();
+  const adsets = new Map();
+  const creatives = new Map();
+  const ads = [];
+  const other = [];
+  const ensureCamp = (key, hint = {}) => {
+    const k = String(key ?? '?');
+    if (!camps.has(k)) camps.set(k, { key: k, item: null, existing: existing.get(k) ?? { id: /^\d+$/.test(k) ? k : null, name: hint.name ?? null }, adsets: [] });
+    return camps.get(k);
   };
-  const other = g.other.create.length + g.other.update.length;
-  return SECTIONS.map((s) => sec(s.key, s.title)).join('') + (other ? sec('other', 'Other') : '');
+  const ensureAdset = (key, campKey, hint = {}) => {
+    const k = String(key ?? '?');
+    if (!adsets.has(k)) {
+      const node = { key: k, item: null, existing: { id: /^\d+$/.test(k) ? k : null, name: hint.name ?? null }, ads: [] };
+      adsets.set(k, node);
+      ensureCamp(campKey, { name: hint.campaignName }).adsets.push(node);
+    }
+    return adsets.get(k);
+  };
+
+  const items = plan.ops.map((op, i) => {
+    const o = splitObject(op.summary?.object);
+    return { op, n: i + 1, o, isCreate: op.summary?.action === 'Tạo' };
+  });
+  // Campaign trước để thứ tự campaign theo đúng thứ tự trong plan.
+  for (const it of items) {
+    if (it.o.cls !== 'campaign') continue;
+    const key = it.isCreate ? `$ref:${it.op.ref}` : String(it.op.target?.id ?? it.o.id);
+    ensureCamp(key).item = it;
+  }
+  for (const it of items) {
+    const { op, o, isCreate } = it;
+    if (o.cls === 'adset') {
+      const key = isCreate ? `$ref:${op.ref}` : String(op.target?.id ?? o.id);
+      const campKey = isCreate ? op.params?.campaign_id : op.target?.campaign_id ?? `?${op.target?.campaign_name ?? ''}`;
+      const node = adsets.get(key) ?? ensureAdset(key, campKey, { campaignName: op.target?.campaign_name });
+      node.item = it;
+    } else if (o.cls === 'creative') {
+      creatives.set(`$ref:${op.ref}`, it);
+    } else if (o.cls === 'ad') {
+      ads.push(it);
+    } else if (o.cls !== 'campaign') {
+      other.push(it);
+    }
+  }
+  const usedCreatives = new Set();
+  for (const it of ads) {
+    const { op, isCreate } = it;
+    const adsetKey = isCreate ? op.params?.adset_id : op.target?.adset_id;
+    const node = ensureAdset(adsetKey, op.target?.campaign_id ?? '?');
+    const cr = isCreate ? creatives.get(op.params?.creative?.creative_id) : null;
+    if (cr) usedCreatives.add(cr);
+    node.ads.push(...(cr ? [cr] : []), it);
+  }
+  for (const cr of creatives.values()) if (!usedCreatives.has(cr)) other.push(cr);
+  return { campaigns: [...camps.values()], other };
+}
+
+const changes = (n) => (n ? `${n} ${n === 1 ? 'change' : 'changes'}` : 'No changes');
+
+function existingCard(cls, ex, note, plan) {
+  const fields = cls === 'campaign' && ex.objective ? createFields('campaign', ex, {}, plan).filter((x) => x.value !== '—') : ex.name ? [{ label: LEVEL_NAME[cls], value: ex.name }] : [];
+  const status = ex.status ?? ex.effective_status;
+  return `<h3 class="grp">Already exists</h3><div class="op op-exist">
+${status ? `<div class="op-h"><span class="sl">Status</span>${statusDot(status)}</div>` : ''}
+${fields.map(fieldHtml).join('')}<div class="fid">${ex.id ? `ID ${escapeHtml(ex.id)}` : 'ID not in this plan'}${note ? ` · ${escapeHtml(note)}` : ''}</div></div>`;
+}
+
+function levelHead(cls, title, n) {
+  return `<div class="lv-h"><span class="lvl lvl-${cls}">${title}</span><span class="cnt">${changes(n)}</span></div>`;
+}
+
+/** HTML các thay đổi: mỗi campaign một khung; ad set thụt vào một bậc, ad thụt thêm một bậc. */
+export function planHtmlSections(plan) {
+  const t = planTree(plan);
+  const card = (it) => opCard(it.op, it.n, it.o, it.isCreate, plan);
+  const one = (it) => `<h3 class="grp">${it.isCreate ? 'New' : 'Edited'}</h3>${card(it)}`;
+  const adBlock = (node) => {
+    const n = node.ads.length;
+    const created = node.ads.filter((x) => x.isCreate);
+    const edited = node.ads.filter((x) => !x.isCreate);
+    const body = (created.length ? `<h3 class="grp">New (${created.length})</h3>${created.map(card).join('')}` : '') + (edited.length ? `<h3 class="grp">Edited (${edited.length})</h3>${edited.map(card).join('')}` : '');
+    return `<div class="lvb lvb-ad sec-ad">${levelHead('ad', 'Ad', n)}${body}</div>`;
+  };
+  const adsetBlock = (node) =>
+    `<div class="lvb lvb-adset sec-adset">${levelHead('adset', 'Ad set', node.item ? 1 : 0)}${node.item ? one(node.item) : existingCard('adset', node.existing, null, plan)}${adBlock(node)}</div>`;
+  const campBlock = (c) =>
+    `<section class="panel tree sec-campaign">${levelHead('campaign', 'Campaign', c.item ? 1 : 0)}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${c.adsets.map(adsetBlock).join('')}</section>`;
+  const other = t.other.length ? `<section class="panel tree sec-other">${levelHead('other', 'Other', t.other.length)}${t.other.map(card).join('')}</section>` : '';
+  return t.campaigns.map(campBlock).join('') + other;
 }
 
 // Trạng thái plan trên trang duyệt (tiếng Anh như Ads Manager).

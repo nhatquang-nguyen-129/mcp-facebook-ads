@@ -205,8 +205,8 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(detail, /class="bar"/);
     // phần đầu chung: Ngân sách → Tài khoản quảng cáo → Page, rồi Campaign / Ad set / Ad
-    const order = [...detail.matchAll(/class="panel (?:info info|sec sec)-(\w+)"/g)].map((m) => m[1]);
-    assert.deepEqual(order, ['summary', 'budget', 'account', 'page', 'campaign', 'adset', 'ad']);
+    const order = [...detail.matchAll(/class="(?:panel info info|panel tree sec|lvb lvb-\w+ sec)-(\w+)"/g)].map((m) => m[1]);
+    assert.deepEqual(order, ['summary', 'budget', 'account', 'page', 'campaign']);
     assert.match(detail, /No budget found in the budget sheet/);
     assert.match(detail, new RegExp(`act_${cfg.accountId}`));
     assert.match(detail, /No new post in this plan/);

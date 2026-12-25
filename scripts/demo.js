@@ -70,8 +70,8 @@ const CAMP_NUTRITION = `Engage|KIDS|NAT|Nutrition|${ym}|PPE|Category|SuaBot|SuaB
 function fakeMeta() {
   const db = {
     120000000000001: { id: '120000000000001', type: 'campaign', name: CAMP_DIAPER, objective: 'OUTCOME_ENGAGEMENT', buying_type: 'AUCTION', special_ad_categories: [], account_id: ACCOUNT_ID, status: 'PAUSED', effective_status: 'PAUSED' },
-    120000000000002: { id: '120000000000002', type: 'adset', name: 'NAT|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '100000', campaign_name: CAMP_DIAPER },
-    120000000000003: { id: '120000000000003', type: 'adset', name: 'NOR|All|2244|Broad|Post|PRM|Announcement|Other|HotDeal', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '400000', campaign_name: CAMP_DIAPER },
+    120000000000002: { id: '120000000000002', type: 'adset', name: 'NAT|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '100000', campaign_id: '120000000000001', campaign_name: CAMP_DIAPER },
+    120000000000003: { id: '120000000000003', type: 'adset', name: 'NOR|All|2244|Broad|Post|PRM|Announcement|Other|HotDeal', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '400000', campaign_id: '120000000000001', campaign_name: CAMP_DIAPER },
   };
   const posts = {
     [POST]: { id: POST, from: { id: PAGE_ID, name: pages.list[0]?.name ?? 'Page' }, is_published: true, created_time: new Date().toISOString(), permalink_url: 'https://example.invalid/post', message: 'Bài viết mẫu cho demo', attachments: { data: [{ media_type: 'photo' }] } },
@@ -116,6 +116,21 @@ const fakeGoogle = {
 };
 
 // ---------- plan mẫu ----------
+/** Demo: gộp nhiều plan thành một (đổi tên $ref để không trùng), xem trang duyệt khi một yêu cầu đụng nhiều campaign. */
+function mergePlans(...plans) {
+  const out = { ...plans[0], description: `Demo: ${plans.length} yêu cầu trong một plan`, ops: [], warnings: [], notes: [] };
+  plans.forEach((p, i) => {
+    const tag = i ? `_${i + 1}` : '';
+    const rename = (v) => (typeof v === 'string' && v.startsWith('$ref:') ? v + tag : v);
+    for (const op of p.ops) {
+      const params = JSON.parse(JSON.stringify(op.params), (_k, v) => rename(v));
+      out.ops.push({ ...op, ...(op.ref ? { ref: op.ref + tag } : {}), params });
+    }
+    out.warnings.push(...(p.warnings ?? []));
+  });
+  return out;
+}
+
 async function seed(store, client) {
   const by = { requestedBy: EMAIL, via: 'demo' };
   const save = (plan) => savePlan(store, cfg, plan, by);
@@ -127,14 +142,20 @@ async function seed(store, client) {
   // 2. Chờ duyệt: camp của tháng đã có => chỉ thêm ad set + ad, có ngày kết thúc
   const end = `${start.y}-${String(start.m).padStart(2, '0')}-${String(new Date(start.y, start.m, 0).getDate()).padStart(2, '0')}`;
   created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, endDate: end })));
-  // 3. Chờ duyệt: tăng ngân sách ngày 20%
+  // 3. Chờ duyệt: nhiều campaign trong một plan (chỉ để xem cách trang duyệt thụt tầng; tool thật hiện lập từng plan một)
+  created.push(await save(mergePlans(
+    await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_NUTRITION, dailyBudget: 400_000 }),
+    await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, adsetName: 'NOR|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby' }),
+    await buildSetBudgetPlan(client, cfg, '120000000000003', 480_000)
+  )));
+  // 4. Chờ duyệt: tăng ngân sách ngày 20%
   created.push(await save(await buildSetBudgetPlan(client, cfg, '120000000000002', 120_000)));
-  // 4. Đã chạy xong: hạ ngân sách
+  // 5. Đã chạy xong: hạ ngân sách
   const done = await save(await buildSetBudgetPlan(client, cfg, '120000000000003', 200_000));
   await approvePlan(store, done.plan_id, { by: EMAIL, sha256: done.sha256 });
   await applyPlan(store, client, cfg, done.plan_id, { by: EMAIL });
   created.push(done);
-  // 5. Bị từ chối
+  // 6. Bị từ chối
   const rej = await save(await buildSetBudgetPlan(client, cfg, '120000000000002', 110_000));
   await rejectPlan(store, rej.plan_id, { by: EMAIL });
   created.push(rej);
