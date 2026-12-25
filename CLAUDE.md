@@ -71,7 +71,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Đọc sheet ngân sách (`read_budget`, tự gắn vào mọi plan, trang duyệt hiện tổng / đã chi / còn lại): cấu hình ở `budget-sheet.json`. Chưa thử với sheet thật: tên tab `mMMYYYY`, tên cột ở hàng 1, cột `platform`, định dạng cột `month`. Nhiều dòng khớp thì coi như không tìm thấy. Thẻ ngân sách nằm đầu khung mỗi campaign, gọn: tổng / đã chi / còn lại, cuối thẻ là Eligible hoặc cảnh báo (gần hết khi còn ≤ `low_remaining_pct`, dự kiến vượt, đã vượt, hết tiền); cộng chi mọi campaign cùng dòng (tìm theo tên trên tài khoản) và dự kiến chi đến cuối tháng theo C14 (ad set mới PAUSED tính riêng "nếu bật"). Dòng cuối là đúng một câu (Eligible / Eligible with only …% left / Not eligible due to …). Ngân sách chỉ hiển thị, không chặn gì, kể cả tổng ≤ 0 (C16, người dùng chốt 2026-12-25). Chưa tính camp đã archive khi cộng chi và khi chia spend_cap.
 - [ ] Chưa có tool: `audit`. Chưa có Cloud Scheduler cảnh báo.
-- [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
+- [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
@@ -131,7 +131,7 @@ gcloud builds submit --config=cloudbuild.yaml --project=mcp-ads-external-agent-p
 
 ### Branch
 
-- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch phát triển hiện tại: `branch_1x` (bản MCP). `main` là branch mặc định trên GitHub, hiện vẫn chứa bản cũ chạy local trên laptop cho đến khi bản MCP ổn định.
+- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch phát triển hiện tại: `branch_1x` (bản MCP). `main` là branch mặc định trên GitHub, chứa bản MCP từ 1.0.0 (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 - `main` = production; chỉ nhận code đã ổn định từ `branch_{X}x`.
 
 ### Push

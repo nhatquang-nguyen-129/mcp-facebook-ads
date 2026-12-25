@@ -206,7 +206,7 @@ plan lập theo rule cũ không chạy được, phải lập lại.
 ## 6. Build tự động
 
 Console → Cloud Build → **Triggers → Connect repository** (GitHub `mcp-facebook-ads`) → Create trigger:
-sự kiện *Push to branch* `^branch_1x$`, cấu hình `cloudbuild.yaml`. Mỗi lần push: chạy test → build → push image.
+sự kiện *Push to branch* `^main$`, cấu hình `cloudbuild.yaml`. Code lên `main` qua PR từ `branch_1x`; mỗi lần `main` nhận code: chạy test → build → push image.
 Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 
 ## 7. Nối với Claude (gói Pro)
