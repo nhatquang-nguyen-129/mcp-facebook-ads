@@ -70,6 +70,16 @@ describe('Livestream (C27)', () => {
     assert.match(plan.description, /Livestream/);
   });
 
+  test('trần META_MAX_LIFETIME_BUDGET: vượt thì chặn lúc lập plan, bằng trần thì qua, không đặt thì không trần', async () => {
+    const s = setup();
+    const capped = { ...s, cfg: { ...s.cfg, maxLifetimeBudget: 5 * M } };
+    await assert.rejects(build({}, capped), (e) => e.code === 'BUDGET_CAP' && /5\.000\.000 ₫ \(META_MAX_LIFETIME_BUDGET\)/.test(e.message));
+    const ok = await build({ live: { lifetimeBudget: 5 * M, endTime: '2026-12-15 12:00' } }, capped);
+    assert.equal(ok.ops[1].params.lifetime_budget, '5000000');
+    const free = await build({ live: { lifetimeBudget: 50 * M, endTime: '2026-12-15 12:00' } });
+    assert.equal(free.ops[1].params.lifetime_budget, '50000000');
+  });
+
   test('sau 20:00 vẫn chạy ngay, không dời sang 00:00 hôm sau', async () => {
     const plan = await build({ now: AT_21, live: { lifetimeBudget: 3 * M, endTime: '2026-12-15 23:00' } });
     assert.equal(plan.ops[1].params.start_time, undefined);

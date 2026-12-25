@@ -105,6 +105,27 @@ describe('Trang duyệt', () => {
       server.close();
     }
   }
+  test('SESSION_TTL_DAYS: phiên quá số ngày kể từ lúc đăng nhập => phải đăng nhập lại, kể cả phiên cấp trước khi hạ số ngày', async () => {
+    const cfg = testConfig({ publicUrl: 'http://localhost', sessionTtlDays: 30 });
+    const real = Date.now;
+    let cookieOld;
+    try {
+      Date.now = () => real() - 10 * 86_400_000; // đăng nhập 10 ngày trước
+      cookieOld = sessionCookie(cfg, 'owner@example.com');
+    } finally {
+      Date.now = real;
+    }
+    const server = createApp({ cfg: { ...cfg, sessionTtlDays: 7 }, store: createMemoryStore(), client: fakeClient(cfg), google: fakeGoogle() }).listen(0);
+    await new Promise((r) => server.once('listening', r));
+    try {
+      const url = `http://localhost:${server.address().port}/approve`;
+      const get = (c) => fetch(url, { redirect: 'manual', headers: { Cookie: `${SESSION_COOKIE}=${encodeURIComponent(c)}` } });
+      assert.equal((await get(cookieOld)).status, 302);
+      assert.equal((await get(sessionCookie(cfg, 'owner@example.com'))).status, 200);
+    } finally {
+      server.close();
+    }
+  });
   test('test: dải cảnh báo [TEST], tiêu đề có [TEST], ghi tài khoản', async () => {
     const html = await approvePage({ environment: 'test', label: 'kids · marketing · test', accountLabel: 'BM dự phòng' });
     assert.match(html, /<title>\[TEST\]/);

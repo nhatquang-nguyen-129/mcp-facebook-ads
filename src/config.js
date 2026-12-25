@@ -123,6 +123,18 @@ export function assertRuleDirs(rules, dep) {
   }
 }
 
+/** Số nguyên dương không bắt buộc: trống => null (không có trần). */
+function optIntEnv(v, name) {
+  return v === undefined || v === '' ? null : intEnv(v, null, name);
+}
+
+const MAX_SESSION_DAYS = 90;
+function sessionDays(v) {
+  const d = intEnv(v, 30, 'SESSION_TTL_DAYS');
+  if (d > MAX_SESSION_DAYS) throw new Error(`SESSION_TTL_DAYS tối đa ${MAX_SESSION_DAYS}.`);
+  return d;
+}
+
 function intEnv(v, def, name) {
   if (v === undefined || v === '') return def;
   const s = String(v).replace(/\./g, '');
@@ -184,11 +196,13 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     apiVersion,
     maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
+    maxLifetimeBudget: optIntEnv(env.META_MAX_LIFETIME_BUDGET, 'META_MAX_LIFETIME_BUDGET'), // trần ngân sách trọn đời (Livestream); trống => không có trần
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,
     allowedEmails,
     planTtlMinutes: intEnv(env.PLAN_TTL_MINUTES, 5, 'PLAN_TTL_MINUTES'), // link duyệt chỉ dùng được trong số phút này kể từ lúc lập plan
     maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
+    sessionTtlDays: sessionDays(env.SESSION_TTL_DAYS), // số ngày đăng nhập trang duyệt còn hiệu lực
     policyVersion: policyVersion(rules.dir),
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
     googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
@@ -202,6 +216,7 @@ export function guardConfig(cfg) {
     accountId: cfg.accountId,
     maxDailyBudget: cfg.maxDailyBudget,
     maxStepPct: cfg.maxStepPct,
+    maxLifetimeBudget: cfg.maxLifetimeBudget ?? null,
     namePrefix: cfg.namePrefix,
     pageIds: configuredPages(cfg.pages).map((p) => p.id),
     pagesByTrack: pagesByTrackForGuard(cfg.pages),

@@ -201,6 +201,8 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
+| `META_MAX_LIFETIME_BUDGET` | | trống (không trần) | Trần ngân sách trọn đời của ad set Livestream (VNĐ). Vượt thì guard chặn cả lúc lập plan lẫn lúc apply |
+| `SESSION_TTL_DAYS` | | `30` | Số ngày đăng nhập trang duyệt còn hiệu lực (tối đa 90). Hạ xuống thì phiên cũ quá số ngày mới hết hạn ngay |
 
 Secret luôn đọc version `latest` (giống ETL). Plan ghi phiên bản bộ rule (`version` + băm thư mục rule): sửa rule rồi deploy lại thì
 plan lập theo rule cũ không chạy được, phải lập lại.
