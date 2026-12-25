@@ -1,19 +1,24 @@
 {
-  "name": "ops-facebook-ads",
-  "version": "0.1.0",
+  "name": "mcp-facebook-ads",
+  "version": "1.0.0",
   "private": true,
-  "description": "Công cụ nội bộ vận hành Meta Ads qua Marketing API (chạy local, có guard).",
+  "description": "MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads, có guard và duyệt phía server.",
   "type": "module",
   "engines": {
     "node": ">=20"
   },
-  "bin": {
-    "ops-facebook-ads": "./cli.js"
-  },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "start": "node src/server.js",
+    "demo": "node scripts/demo.js",
+    "test": "node --test"
   },
   "dependencies": {
-    "dotenv": "^17.4.2"
-  }
+    "@google-cloud/firestore": "^8.7.1",
+    "@google-cloud/secret-manager": "^6.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "express": "^5.3.0",
+    "google-auth-library": "^10.9.1",
+    "zod": "^4.6.7"
+  },
+  "main": "src/server.js"
 }

@@ -1,0 +1,300 @@
+// Tool chỉ đọc: liệt kê campaign, đọc bài viết, đọc quy tắc của ngữ cảnh đang chạy.
+
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { campaignTrack, campaignPillar, formatVnd } from '../guard/index.js';
+import { mdTable, formatTimeVN } from '../format.js';
+import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
+import { postFormat, trackSuggestion } from './postads.js';
+
+// ---------- campaign ----------
+export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContains, track } = {}) {
+  const params = { fields: 'id,name,status,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time' };
+  if (status && status !== 'ALL') params.filtering = [{ field: 'effective_status', operator: 'IN', value: [status] }];
+  let rows = await client.getAll(`/${cfg.actId}/campaigns`, params, 10);
+  if (nameContains) rows = rows.filter((c) => String(c.name).toLowerCase().includes(String(nameContains).toLowerCase()));
+  if (track) rows = rows.filter((c) => campaignTrack(c.name) === track);
+  if (!rows.length) return 'Không có campaign khớp điều kiện.';
+  const table = mdTable(
+    rows.map((c) => ({
+      name: c.name,
+      id: c.id,
+      track: campaignTrack(c.name) ?? '(sai quy ước)',
+      status: c.effective_status || c.status,
+      objective: c.objective,
+      budget: c.daily_budget ? `${formatVnd(c.daily_budget)}/ngày` : c.lifetime_budget ? `${formatVnd(c.lifetime_budget)} trọn đời` : 'ở ad set',
+      start: formatTimeVN(c.start_time),
+    })),
+    [
+      { key: 'name', label: 'Campaign' },
+      { key: 'id', label: 'ID' },
+      { key: 'track', label: 'Track' },
+      { key: 'status', label: 'Trạng thái' },
+      { key: 'objective', label: 'Objective' },
+      { key: 'budget', label: 'Ngân sách', align: 'right' },
+      { key: 'start', label: 'Bắt đầu' },
+    ]
+  );
+  return `${rows.length} campaign:\n\n${table}`;
+}
+
+// ---------- bài viết ----------
+/**
+ * Nhận "pageid_postid", ID bài, hoặc link facebook.com có /posts/<id>, /videos/<id> hoặc story_fbid. Trả object_story_id.
+ * Chỉ có số bài (không rõ Page): dùng được khi pages.json chỉ có đúng một Page đã điền ID.
+ */
+export function parsePostRef(input, pages) {
+  const s = String(input || '').trim();
+  if (/^\d+_\d+$/.test(s)) return s;
+  const onlyPage = () => {
+    const list = configuredPages(pages);
+    if (list.length === 1) return list[0].id;
+    if (!list.length) throw new Error('Chưa có Page nào được điền page_id trong pages.json nên không ghép được ID bài.');
+    throw new Error('Có nhiều Page: gửi link bài có tên Page hoặc ID dạng <page>_<post>.');
+  };
+  if (/^\d+$/.test(s)) return `${onlyPage()}_${s}`;
+  let url;
+  try {
+    url = new URL(s);
+  } catch {
+    throw new Error('Không nhận ra bài viết. Gửi link bài (facebook.com/.../posts/<số>) hoặc ID dạng <page>_<post>.');
+  }
+  if (!/(^|\.)facebook\.com$/.test(url.hostname)) throw new Error('Link không phải facebook.com.');
+  const story = url.searchParams.get('story_fbid');
+  const id = url.searchParams.get('id');
+  // id trong link có thể là ID hồ sơ của Page giao diện mới (profile.php?id=…): tra qua slug trong pages.json để ra đúng Page ID.
+  if (story && /^\d+$/.test(story)) return `${id && /^\d+$/.test(id) ? pageBySlug(pages, id)?.id ?? id : onlyPage()}_${story}`;
+  const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(\d+)/);
+  if (m) {
+    const page = pageBySlug(pages, decodeURIComponent(m[1]));
+    if (page) return `${page.id}_${m[2]}`;
+    if (/^\d+$/.test(m[1])) return `${m[1]}_${m[2]}`;
+    const list = configuredPages(pages);
+    if (list.length === 1) return `${list[0].id}_${m[2]}`;
+    throw new Error(`Không nhận ra Page "${m[1]}" trong link: thêm slug cho Page đó trong pages.json hoặc gửi ID dạng <page>_<post>.`);
+  }
+  if (/\/(posts|videos)\//.test(url.pathname)) {
+    throw new Error('Link dạng này (ví dụ pfbid…) chưa đọc được ID. Mở bài trên máy tính, lấy link có /posts/<số>, hoặc gửi ID bài.');
+  }
+  throw new Error('Link dạng này chưa đọc được ID. Mở bài trên máy tính, lấy link có /posts/<số>, hoặc gửi ID bài.');
+}
+
+/**
+ * Link chia sẻ kiểu mới: /<slug hoặc page_id>/posts/pfbid… hoặc permalink.php?story_fbid=pfbid…&id=<page_id>.
+ * pfbid là ID đã mã hoá, không đổi ra số được; trả { pageId, token } để tra theo danh sách bài của Page. Không phải dạng này => null.
+ */
+export function pfbidRef(input, pages) {
+  let url;
+  try {
+    url = new URL(String(input || '').trim());
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)facebook\.com$/.test(url.hostname)) return null;
+  const pageFrom = (seg) => {
+    const p = pageBySlug(pages, decodeURIComponent(seg));
+    if (p) return p.id;
+    if (/^\d+$/.test(seg)) return seg;
+    const list = configuredPages(pages);
+    return list.length === 1 ? list[0].id : null;
+  };
+  const story = url.searchParams.get('story_fbid');
+  if (story && /^pfbid[0-9A-Za-z]+$/.test(story)) {
+    const id = url.searchParams.get('id');
+    return { pageId: id && /^\d+$/.test(id) ? pageBySlug(pages, id)?.id ?? id : pageFrom(''), token: story };
+  }
+  const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(pfbid[0-9A-Za-z]+)/);
+  return m ? { pageId: pageFrom(m[1]), token: m[2] } : null;
+}
+
+const PFBID_SCAN_PAGES = 3; // 3 trang × 100 bài gần nhất của Page
+
+/**
+ * Đọc dữ liệu của Page: Page có trong pages.json thì dùng Page token (Page giao diện mới bắt buộc, lỗi 190/2069032),
+ * Page ngoài pages.json đọc bằng token system user (thường bị Meta từ chối, và đằng nào cũng không được chạy).
+ */
+async function pageReader(client, cfg, pageId) {
+  if (!client.asPage || !pageId || !pageById(cfg.pages, String(pageId))) return client;
+  return client.asPage(String(pageId));
+}
+
+const PFBID_CANDIDATES = 10; // số bài gần nhất đưa ra cho người dùng chọn khi không khớp
+
+function candidateLine(p) {
+  const text = String(p.message || '').replace(/\s+/g, ' ').trim();
+  return `- \`${p.id}\` · ${formatTimeVN(p.created_time)} · ${text ? '"' + text.slice(0, 80) + (text.length > 80 ? '…' : '') + '"' : '(không có chữ)'}`;
+}
+
+/**
+ * Ra ID bài dạng <page>_<post>. Link pfbid (mã đã mã hoá, cùng một bài có thể mang nhiều chuỗi pfbid khác nhau):
+ * 1. đọc thẳng <page>_<pfbid> (thử với Meta thật 2026-12-24: Graph API nhận, cần Page token); 2. dự phòng: so permalink_url
+ * trong các bài gần nhất của Page (thực tế trượt vì permalink_url mang chuỗi pfbid khác link chia sẻ);
+ * 3. không khớp => báo lỗi kèm danh sách bài gần nhất để người dùng chọn ID, không tự đoán.
+ * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc bài của Page nào.
+ */
+export async function resolvePostRef(client, cfg, input) {
+  const ref = pfbidRef(input, cfg.pages);
+  if (!ref) return parsePostRef(input, cfg.pages);
+  if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
+  const reader = await pageReader(client, cfg, ref.pageId);
+  if (reader.get) {
+    try {
+      const direct = await reader.get(`/${ref.pageId}_${ref.token}`, { fields: 'id' });
+      if (direct?.id && /^\d+_\d+$/.test(String(direct.id))) return String(direct.id);
+    } catch {
+      // Graph API không nhận dạng này: tra tiếp theo danh sách bài
+    }
+  }
+  const list = await reader.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url,created_time,message', limit: 100 }, PFBID_SCAN_PAGES);
+  const hit = list.find((p) => typeof p.permalink_url === 'string' && p.permalink_url.includes(ref.token));
+  if (!hit) {
+    throw new Error(
+      [
+        `Không khớp được link pfbid này với ${list.length} bài gần nhất của Page ${ref.pageId} (mã pfbid trong link chia sẻ có thể khác mã Meta trả về).`,
+        `Hỏi người dùng đó là bài nào trong ${Math.min(PFBID_CANDIDATES, list.length)} bài mới nhất dưới đây rồi gọi lại read_post với ID đó, không tự chọn:`,
+        ...list.slice(0, PFBID_CANDIDATES).map(candidateLine),
+        'Bài cũ hơn thì gửi ID dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).',
+      ].join('\n')
+    );
+  }
+  return hit.id;
+}
+
+const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,status_type,message,attachments{media_type,type}';
+
+/**
+ * Bài này có được chạy cho camp / track này không (ad.md A8, A9). Page lấy từ chính bài trên Meta (from.id), không từ link.
+ * opts: { campaignId?, track? } — có campaignId thì đọc tên camp từ Meta để ra track (ưu tiên hơn track).
+ * Trả { ok, storyId, post, page, track, campaign, reasons, tracks }. ok = null khi không đưa camp / track (chỉ đọc bài).
+ */
+export async function checkPost(client, cfg, input, { campaignId, track, pillar } = {}) {
+  const storyId = await resolvePostRef(client, cfg, input);
+  const reader = await pageReader(client, cfg, String(storyId).split('_')[0]);
+  const post = await reader.get(`/${storyId}`, { fields: POST_FIELDS });
+  const reasons = [];
+  let campaign = null;
+  let t = track || null;
+  if (campaignId) {
+    const c = await client.fetchTarget(campaignId);
+    if (c.type !== 'campaign') throw new Error(`ID ${campaignId} là ${c.type}, không phải campaign.`);
+    if (String(c.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${campaignId} thuộc tài khoản quảng cáo khác.`);
+    campaign = { id: String(c.id), name: c.name };
+    t = campaignTrack(c.name);
+  }
+  const pageId = post.from?.id ? String(post.from.id) : null;
+  const page = pageById(cfg.pages, pageId);
+  const asked = Boolean(campaignId || track);
+  if (asked) {
+    const r = checkPageForTrack(cfg.pages, pageId, t, campaign ? campaignPillar(campaign.name) : pillar ?? null);
+    if (!r.ok) reasons.push(r.reason);
+  } else if (!page) {
+    reasons.push(`Bài thuộc Page ${pageId ?? '?'}, không có trong pages.json.`);
+  }
+  if (post.is_published === false) reasons.push('Bài chưa đăng hoặc đã bị ẩn (ad.md A9).');
+  return {
+    ok: asked ? reasons.length === 0 : null,
+    storyId: String(post.id ?? storyId),
+    post,
+    page,
+    track: t,
+    campaign,
+    reasons,
+    tracks: page ? tracksForPage(cfg.pages, page.alias) : [],
+  };
+}
+
+export async function readPost(client, cfg, input, opts = {}) {
+  const r = await checkPost(client, cfg, input, opts);
+  const p = r.post;
+  const pageLine = r.page
+    ? `✓ Page "${r.page.alias}" trong pages.json · dùng cho track: ${r.tracks.length ? r.tracks.join(', ') : '(chưa track nào)'}`
+    : '✗ KHÔNG có trong pages.json';
+  const igLine = r.page
+    ? r.page.instagram.mode === 'linked'
+      ? `Instagram: @${r.page.instagram.username} (tài khoản gắn với Page)`
+      : 'Instagram: Page chưa có tài khoản, hiển thị bằng chính Page'
+    : null;
+  const att = p.attachments?.data?.[0];
+  const format = att?.media_type || att?.type || p.status_type || '?';
+  const fmtCode = cfg.postAds ? postFormat(p, cfg.postAds.formats) : null;
+  const sug = await trackSuggestion(cfg, opts.budget, p, { now: opts.now });
+  const sugLines = !sug
+    ? []
+    : sug.multiple
+      ? [`- Gợi ý track: bài nhắc nhiều sản phẩm có ngân sách riêng (${sug.multiple.join(', ')}) nên mặc định Category, trừ khi người dùng nói rõ.`]
+      : [`- **Gợi ý track** (chỉ khi người dùng không nói rõ track): bài chỉ nhắc **${sug.words.join(', ')}**, tháng này có dòng ngân sách riêng \`${sug.key}\` (tab ${sug.tab}, dòng ${sug.row}) → camp \`${sug.campaignName}\`. Bài có thêm sản phẩm khác thì chạy Category. MCP chỉ đọc chữ trong bài, không nhận ra sản phẩm trong ảnh / video.`];
+  const defObj = fmtCode ? cfg.postAds.objectiveByFormat?.[fmtCode] ?? null : null;
+  const lines = [];
+  if (r.ok !== null) {
+    const target = r.campaign ? `camp "${r.campaign.name}" (${r.campaign.id}, track ${r.track ?? 'không xác định'})` : `track ${r.track}`;
+    lines.push(
+      r.ok ? `**✓ ĐƯỢC CHẠY** bài này cho ${target}.` : `**✗ KHÔNG ĐƯỢC CHẠY** bài này cho ${target}. Không lập plan.`,
+      ...r.reasons.map((x) => `- ${x}`),
+      ...(!r.ok && r.page && r.track ? [`- Muốn cho phép: thêm "${r.page.alias}" vào pages_by_track.${r.track} trong pages.json.`] : []),
+      ''
+    );
+  }
+  lines.push(
+    `**Bài viết** \`${r.storyId}\` (object_story_id)`,
+    `- Page: ${p.from?.name ?? '?'} (${p.from?.id ?? '?'}) ${pageLine}`,
+    ...(igLine ? [`- ${igLine}`] : []),
+    `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn (ad.md A9)' : '✓'}`,
+    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set, ad.md A10)`,
+    ...(defObj ? [`- Camp mặc định: **${defObj}** (C23, người dùng không nói gì thêm thì soạn tên camp với ${defObj})`] : []),
+    ...sugLines,
+    `- Đăng lúc: ${formatTimeVN(p.created_time)}`,
+    `- Link: ${p.permalink_url ?? '—'}`,
+    '',
+    `Nội dung (300 ký tự đầu): ${String(p.message || '').slice(0, 300)}`
+  );
+  return lines.join('\n');
+}
+
+// ---------- quy tắc ----------
+const ruleFiles = (d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md') || f.endsWith('.json')) : []);
+const topicOf = (f) => (f.endsWith('.json') ? f : f.replace(/\.md$/, ''));
+
+/**
+ * Chủ đề rule của service: file dùng chung trong rules/{COMPANY}/{DEPARTMENT} và file riêng của tài khoản
+ * (accounts/{ACCOUNT}: account.json, pages.json, ad-defaults.json). File riêng của tài khoản được ưu tiên.
+ */
+export function listRuleTopics(rules) {
+  if (!rules?.dir || !existsSync(rules.dir)) throw new Error('Không có bộ quy tắc cho ngữ cảnh này.');
+  return [...new Set([...ruleFiles(rules.dir), ...ruleFiles(rules.accountDir)].map(topicOf))].sort();
+}
+
+export function getRules(rules, topic) {
+  const topics = listRuleTopics(rules);
+  if (!topic) {
+    const readme = readFileSync(join(rules.dir, 'README.md'), 'utf8');
+    return `Các chủ đề: ${topics.join(', ')}. Gọi lại với topic để đọc từng file.\n\n${readme}`;
+  }
+  if (!topics.includes(topic)) throw new Error(`Không có chủ đề "${topic}". Có: ${topics.join(', ')}.`);
+  const file = topic.endsWith('.json') ? topic : `${topic}.md`;
+  const own = join(rules.accountDir, file);
+  return readFileSync(existsSync(own) ? own : join(rules.dir, file), 'utf8');
+}
+
+// ---------- mã địa điểm ----------
+/**
+ * Tra mã tỉnh / thành (regions[].key) của Meta để điền vào post-ads.json. Chỉ đọc (Targeting Search, type adgeolocation).
+ * Kết quả là gợi ý: người dùng xác nhận đúng tỉnh rồi mới ghi vào rule.
+ */
+export async function searchLocations(client, cfg, query, { countryCode } = {}) {
+  const q = String(query || '').trim();
+  if (!q || q.length > 80) throw new Error('Nhập tên tỉnh / thành cần tra (tối đa 80 ký tự).');
+  const country = countryCode || cfg.postAds?.countryCode;
+  if (!country || !/^[A-Z]{2}$/.test(country)) throw new Error('Thiếu mã quốc gia (country_code trong post-ads.json hoặc tham số).');
+  const r = await client.get('/search', { type: 'adgeolocation', location_types: ['region'], country_code: country, q, limit: 10 });
+  const rows = (r.data || []).filter((x) => x.type === 'region' && x.country_code === country);
+  if (!rows.length) return `Không tìm thấy tỉnh / thành nào khớp "${q}" ở ${country}. Thử tên tiếng Anh hoặc không dấu (ví dụ Hanoi, Ho Chi Minh City, Dong Nai).`;
+  const table = mdTable(
+    rows.map((x) => ({ key: String(x.key), name: x.name, country: x.country_name ?? x.country_code })),
+    [
+      { key: 'key', label: 'Mã (key)' },
+      { key: 'name', label: 'Tên trên Meta' },
+      { key: 'country', label: 'Quốc gia' },
+    ]
+  );
+  return `Kết quả tra "${q}" (gợi ý, người dùng xác nhận đúng tỉnh rồi mới ghi vào post-ads.json):\n\n${table}`;
+}

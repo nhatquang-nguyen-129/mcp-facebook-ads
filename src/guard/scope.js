@@ -1,10 +1,11 @@
 // Phạm vi đối tượng agent được phép ghi. Mở dần theo từng giai đoạn; chỉ con người sửa file này.
-// Quy tắc: rules/kidsplaza/campaign.md C11. Không khớp rõ ràng => từ chối.
+// Quy tắc: rules/{COMPANY}/{DEPARTMENT}/campaign.md C11 (KidsPlaza: rules/kids/marketing). Không khớp rõ ràng => từ chối.
 
 import { GuardError } from './errors.js';
 
 /**
  * Giai đoạn 1: chỉ campaign ngành hàng (track = Category), chưa cho tạo mới.
+ * Tài khoản có account.json allow_create: true (hiện chỉ tài khoản test) được tạo mới, vẫn chỉ trong các track dưới đây (config.js scopeFor).
  * Ngân sách luôn là ngân sách NGÀY đặt ở ad set (ABO) => không đổi ngân sách campaign, không dùng lifetime_budget.
  */
 export const AGENT_SCOPE = Object.freeze({
@@ -16,6 +17,12 @@ export const AGENT_SCOPE = Object.freeze({
 const AI_MARKER = 'AI';
 const SEGMENTS = 10; // objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
 const TRACK_INDEX = 7;
+
+/** Tách pillar (thành phần ngay sau track) từ tên campaign. Tên sai cấu trúc => null. */
+export function campaignPillar(name) {
+  if (!campaignTrack(name)) return null;
+  return name.split('|')[TRACK_INDEX + 1];
+}
 
 /** Tách track từ tên campaign (có hoặc không có đuôi |AI). Tên sai cấu trúc => null. */
 export function campaignTrack(name) {
@@ -39,7 +46,7 @@ export function assertCreateInScope(scope, edge) {
   if (!scope.create) throw new GuardError('OUT_OF_SCOPE', `Tạo ${edge}: giai đoạn này agent chưa được tạo mới — làm thủ công trên Ads Manager.`);
 }
 
-function assertTrack(scope, name, where) {
+export function assertTrackInScope(scope, name, where) {
   if (scope.tracks === null) return; // không giới hạn track
   const track = campaignTrack(name);
   if (track === null) throw new GuardError('OUT_OF_SCOPE', `${where}: tên không đúng quy ước nên không xác định được track (${JSON.stringify(name)}).`);
@@ -58,14 +65,22 @@ export function assertUpdateInScope(scope, target, params) {
     }
   }
   if (target.type === 'campaign') {
-    assertTrack(scope, target.name, `Campaign ${target.id}`);
-    if ('name' in params) assertTrack(scope, params.name, 'Tên mới');
+    assertTrackInScope(scope, target.name, `Campaign ${target.id}`);
+    if ('name' in params) assertTrackInScope(scope, params.name, 'Tên mới');
   } else {
-    assertTrack(scope, target.campaign_name, `Campaign chứa ${target.type} ${target.id}`);
+    assertTrackInScope(scope, target.campaign_name, `Campaign chứa ${target.type} ${target.id}`);
   }
 }
 
-/** Lệnh panic: chỉ được bỏ qua phạm vi để TẮT campaign, không gì khác. */
+/**
+ * Dừng khẩn cấp (nút trên trang /halt, chỉ người bấm): chỉ được bỏ qua phạm vi để TẮT ad hoặc campaign, không gì khác.
+ * Quy ước mới tag `[AI] ` nằm ở tên ad (naming mục 7) nên dừng khẩn cấp tắt ad; campaign giữ để tắt camp cũ có tiền tố.
+ */
 export function isEmergencyPause(ctx, target, params) {
-  return ctx.emergency === true && target.type === 'campaign' && Object.keys(params).length === 1 && params.status === 'PAUSED';
+  return (
+    ctx.emergency === true &&
+    (target.type === 'ad' || target.type === 'campaign') &&
+    Object.keys(params).length === 1 &&
+    params.status === 'PAUSED'
+  );
 }

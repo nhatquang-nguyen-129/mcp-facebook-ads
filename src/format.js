@@ -1,28 +1,24 @@
-const useColor = process.stdout.isTTY || !!process.env.FORCE_COLOR;
-const wrap = (code) => (s) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : String(s));
-export const red = wrap('1;31');
-export const yellow = wrap('33');
-export const green = wrap('32');
-export const bold = wrap('1');
-export const dim = wrap('2');
+// Định dạng dùng chung: bảng markdown (trả về cho Claude), HTML an toàn (trang duyệt), số và ngày giờ Việt Nam.
 
-const visibleLen = (s) => String(s).replace(/\x1b\[[0-9;]*m/g, '').length;
+const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 
-/** Bảng văn bản đơn giản. cols: [{ key, label, align? }] */
-export function table(rows, cols) {
-  const cells = rows.map((r) => cols.map((c) => (r[c.key] === undefined || r[c.key] === null ? '' : String(r[c.key]))));
-  const widths = cols.map((c, i) => Math.min(90, Math.max(visibleLen(c.label), ...cells.map((row) => visibleLen(row[i])))));
-  const fmt = (vals) =>
-    vals
-      .map((v, i) => {
-        let s = String(v);
-        if (visibleLen(s) > widths[i]) s = s.slice(0, widths[i] - 1) + '…';
-        const pad = ' '.repeat(Math.max(0, widths[i] - visibleLen(s)));
-        return cols[i].align === 'right' ? pad + s : s + pad;
-      })
-      .join(' │ ');
-  const line = widths.map((w) => '─'.repeat(w)).join('─┼─');
-  return [fmt(cols.map((c) => c.label)), line, ...cells.map(fmt)].join('\n');
+/** Ô bảng markdown: bỏ xuống dòng, thoát ký tự |. */
+function mdCell(v) {
+  if (v === undefined || v === null) return '';
+  return String(v).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
+}
+
+/** Bảng markdown. cols: [{ key, label, align? }] */
+export function mdTable(rows, cols) {
+  const head = `| ${cols.map((c) => mdCell(c.label)).join(' | ')} |`;
+  const sep = `|${cols.map((c) => (c.align === 'right' ? ' ---: ' : ' --- ')).join('|')}|`;
+  const body = rows.map((r) => `| ${cols.map((c) => mdCell(r[c.key])).join(' | ')} |`);
+  return [head, sep, ...body].join('\n');
+}
+
+const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export function escapeHtml(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => HTML_ESC[c]);
 }
 
 export function formatNum(n, digits = 0) {
@@ -32,7 +28,29 @@ export function formatNum(n, digits = 0) {
 }
 
 /** Ngày YYYY-MM-DD theo giờ Việt Nam. */
-export function todayVN(offsetDays = 0) {
-  const d = new Date(Date.now() + offsetDays * 86_400_000);
+export function todayVN(offsetDays = 0, nowMs = Date.now()) {
+  const d = new Date(nowMs + offsetDays * 86_400_000);
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+/** Thời điểm 00:00 hôm nay giờ Việt Nam, dạng ISO UTC. */
+export function startOfDayVN(nowMs = Date.now()) {
+  const vn = nowMs + VN_OFFSET_MS;
+  return new Date(vn - (vn % 86_400_000) - VN_OFFSET_MS).toISOString();
+}
+
+/** ISO → "22/12/2026 16:15" giờ Việt Nam. */
+/** Giờ Việt Nam kiểu Ads Manager tiếng Anh: "Dec 25, 2026, 10:04". Dùng cho trang duyệt. */
+export function formatTimeEN(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+
+export function formatTimeVN(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 }

@@ -16,7 +16,7 @@
       "ref": "campaign",
       "edge": "campaigns",
       "params": {
-        "name": "{{PREFIX}} Tin nhắn - {{chi_nhanh}}",
+        "name": "Tin nhắn - {{chi_nhanh}}",
         "objective": "OUTCOME_ENGAGEMENT",
         "buying_type": "AUCTION",
         "special_ad_categories": [],
@@ -28,7 +28,7 @@
       "ref": "adset",
       "edge": "adsets",
       "params": {
-        "name": "{{PREFIX}} {{chi_nhanh}} - {{ban_kinh_km}}km - {{tuoi_min}}-{{tuoi_max}}",
+        "name": "{{chi_nhanh}} - {{ban_kinh_km}}km - {{tuoi_min}}-{{tuoi_max}}",
         "campaign_id": "$ref:campaign",
         "daily_budget": "{{budget}}",
         "billing_event": "IMPRESSIONS",
@@ -53,17 +53,20 @@
       "ref": "creative",
       "edge": "adcreatives",
       "params": {
-        "name": "{{PREFIX}} {{chi_nhanh}} - creative bài {{post_id}}",
-        "object_story_id": "{{PAGE_ID}}_{{post_id}}"
+        "name": "{{PREFIX}} Ad",
+        "object_story_id": "{{PAGE_ID}}_{{post_id}}",
+        "url_tags": "{{URL_TAGS}}",
+        "contextual_multi_ads": { "enroll_status": "OPT_OUT" }
       }
     },
     {
       "ref": "ad",
       "edge": "ads",
       "params": {
-        "name": "{{PREFIX}} {{chi_nhanh}} - ad bài {{post_id}}",
+        "name": "{{PREFIX}} Ad",
         "adset_id": "$ref:adset",
         "creative": { "creative_id": "$ref:creative" },
+        "tracking_specs": "{{TRACKING_SPECS}}",
         "status": "PAUSED"
       }
     }

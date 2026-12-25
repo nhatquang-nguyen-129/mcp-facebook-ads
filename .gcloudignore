@@ -1,0 +1,13 @@
+# File KHÔNG upload lên Cloud Build (cú pháp gitignore: tên không có "/" đầu khớp ở MỌI cấp thư mục).
+# Giữ test/ để bước npm test trên Cloud Build chạy thật; giữ rules/ (kể cả .md) để image có đủ rule.
+.git
+.claude
+node_modules
+/docs
+/plans
+/logs
+/vars
+.env
+.env.*
+*.md
+!rules/**/*.md

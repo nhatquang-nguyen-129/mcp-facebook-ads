@@ -1,0 +1,13 @@
+.git
+.claude
+node_modules
+/test
+/docs
+/deploy
+/plans
+/logs
+/vars
+.env
+.env.*
+*.md
+!rules/**/*.md

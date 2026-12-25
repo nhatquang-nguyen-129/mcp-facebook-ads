@@ -1,29 +1,43 @@
 // Test template, redact, check, analyze và CLI khi có .halt — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, cpSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { buildCreatePlan } from '../src/plan.js';
+import { buildCreatePlan } from '../src/core/plans.js';
 import { resolveRefs } from '../src/template.js';
 import { redact, registerSecret } from '../src/redact.js';
 import { evaluateCheck } from '../src/check.js';
 import { analyzeRows } from '../src/report.js';
+import { TEST_PAGES, TEST_AD_DEFAULTS, CAT } from './helpers.js';
+import { parsePages } from '../src/pages.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pageId: '999888', apiVersion: 'v24.0', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
 
 describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
   const vars = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
+  // Template gốc đặt tên camp tự do (không ra track) nên guard chặn lệnh tạo ad; các test khác dùng bản đổi tên camp theo quy ước Category.
+  const tplCat = structuredClone(tpl);
+  tplCat.ops.find((o) => o.edge === 'campaigns').params.name = CAT;
 
-  test('vars mẫu sinh plan hàng loạt, tất cả PAUSED + có tiền tố, qua guard', () => {
-    const plan = buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tpl, vars);
+  test('template gốc: tên camp sai quy ước => guard chặn tạo ad (PAGE_TRACK)', () => {
+    assert.throws(() => buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tpl, vars), (e) => e.code === 'PAGE_TRACK');
+  });
+  test('bài của Page không được phép cho track => guard chặn', () => {
+    const t = structuredClone(tplCat);
+    t.ops.find((o) => o.edge === 'adcreatives').params.object_story_id = '777666_{{post_id}}';
+    assert.throws(() => buildCreatePlan(CFG, 't', t, vars), (e) => e.code === 'PAGE_TRACK' && /kidsplaza/.test(e.message));
+  });
+
+  test('vars mẫu sinh plan hàng loạt, PAUSED, tiền tố chỉ ở ad và creative, qua guard', () => {
+    const plan = buildCreatePlan(CFG, 'tin-nhan-chi-nhanh', tplCat, vars);
     assert.equal(plan.ops.length, vars.length * 4);
     for (const op of plan.ops) {
-      assert.ok(op.params.name.startsWith('[AI]'), op.params.name);
+      const edge = op.path.split('/').pop();
+      if (edge === 'ads' || edge === 'adcreatives') assert.equal(op.params.name, '[AI] Ad');
+      else assert.ok(!op.params.name.includes('[AI]'), op.params.name);
       if (!op.path.endsWith('/adcreatives')) assert.equal(op.params.status, 'PAUSED');
     }
     const adset2 = plan.ops[5];
@@ -35,12 +49,12 @@ describe('Template tin-nhan-chi-nhanh', () => {
     assert.match(adset2.summary.note, /250\.000 ₫/);
   });
   test('ngân sách chi nhánh vượt trần => guard chặn khi lập plan', () => {
-    assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ ...vars[0], budget: 2_500_000 }]), /vượt trần/);
+    assert.throws(() => buildCreatePlan(CFG, 't', tplCat, [{ ...vars[0], budget: 2_500_000 }]), /vượt trần/);
   });
   test('thiếu biến / biến lạ / thiếu PAGE_ID => lỗi', () => {
     assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ chi_nhanh: 'X' }]), /thiếu biến/);
     assert.throws(() => buildCreatePlan(CFG, 't', tpl, [{ ...vars[0], la: 1 }]), /biến lạ/);
-    assert.throws(() => buildCreatePlan({ ...CFG, pageId: '' }, 't', tpl, [vars[0]]), /PAGE_ID/);
+    assert.throws(() => buildCreatePlan({ ...CFG, pages: parsePages({ pages: {} }) }, 't', tpl, [vars[0]]), /PAGE_ID/);
   });
   test('resolveRefs thay ID thật, ref chưa tạo thì lỗi', () => {
     assert.deepEqual(resolveRefs({ creative: { creative_id: '$ref:b1.creative' } }, { 'b1.creative': '42' }), { creative: { creative_id: '42' } });
@@ -87,36 +101,5 @@ describe('analyze', () => {
     const r = analyzeRows([row('a', 100000, 10), row('b', 100000, 10), row('c', 400000, 10), row('d', 50000, 0)], [row('s1', 1, 1, 3.0), row('s2', 1, 1, 2.99)], []);
     assert.deepEqual(r.expensive.map((e) => e.id).sort(), ['c', 'd']);
     assert.deepEqual(r.highFreq.map((e) => e.id), ['s1']);
-  });
-});
-
-describe('CLI và .halt (không gọi mạng)', () => {
-  const sandbox = () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cli-'));
-    cpSync(join(ROOT, 'cli.js'), join(dir, 'cli.js'));
-    cpSync(join(ROOT, 'src'), join(dir, 'src'), { recursive: true });
-    cpSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
-    symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'));
-    return dir;
-  };
-  test('có .halt => mọi lệnh thoát mã 3 trước khi nạp cấu hình', () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, '.halt'), 'test');
-    for (const args of [['check'], ['report'], ['plan', 'set-status', 'PAUSED', '1'], ['apply', 'plans/x.json']]) {
-      const r = spawnSync(process.execPath, ['cli.js', ...args], { cwd: dir, encoding: 'utf8' });
-      assert.equal(r.status, 3, `${args.join(' ')} → ${r.stderr}`);
-      assert.match(r.stderr, /\.halt/);
-    }
-  });
-  test('panic không chạy khi không có terminal (agent)', () => {
-    const dir = sandbox();
-    writeFileSync(join(dir, '.halt'), 'test');
-    const r = spawnSync(process.execPath, ['cli.js', 'panic'], { cwd: dir, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-    assert.equal(r.status, 4);
-  });
-  test('apply không nhận --force', () => {
-    const dir = sandbox();
-    const r = spawnSync(process.execPath, ['cli.js', 'apply', 'plans/x.json', '--force'], { cwd: dir, encoding: 'utf8' });
-    assert.notEqual(r.status, 0);
   });
 });

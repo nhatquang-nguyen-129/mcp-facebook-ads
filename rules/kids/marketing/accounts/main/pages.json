@@ -1,0 +1,181 @@
+{
+  "_note": "Danh sách Page dùng để chạy quảng cáo. Page ID và Instagram ID là thông tin công khai nên ghi thẳng ở đây (quyết định 2026-12-23). Page có page_id trống coi là chưa điền, chưa dùng được. Thêm Page vệ tinh: thêm một mục trong pages với tên gọi mới (a-z, 0-9, _), rồi thêm tên gọi vào pages_by_track của track được phép. Track không có trong pages_by_track thì không được dùng Page nào. Không khai báo instagram thì mặc định quảng cáo trên Instagram hiển thị bằng chính Page (hiện chỉ Page chính có Instagram riêng).",
+  "_fields": {
+    "page_id": "ID Page (chỉ chữ số). Lấy ở Page > Giới thiệu > Minh bạch trang, hoặc Business Settings > Pages",
+    "name": "Tên hiển thị của Page, chỉ để đọc",
+    "also_called": "Cách người dùng hay gọi Page trong chat, để Claude nhận ra. Không bắt buộc, code không dùng",
+    "slug": "Phần sau facebook.com/ trong link Page (ví dụ KidsPlaza.vn), để nhận ra Page từ link bài viết. Không bắt buộc",
+    "instagram": "Không bắt buộc. Bỏ trống = mặc định mode page",
+    "instagram.mode": "linked = dùng tài khoản Instagram gắn với Page (phải khớp username); page = Page chưa có Instagram, quảng cáo trên Instagram hiển thị bằng chính Page",
+    "instagram.username": "Chỉ với linked: tên tài khoản Instagram",
+    "instagram.instagram_id": "Chỉ với linked: ID tài khoản Instagram (chỉ chữ số), gửi Meta làm instagram_user_id. Không bắt buộc"
+  },
+  "pages": {
+    "kidsplaza": {
+      "page_id": "159267667447549",
+      "name": "KidsPlaza.vn",
+      "also_called": [
+        "page chính",
+        "page tích xanh"
+      ],
+      "slug": "KidsPlaza.vn",
+      "instagram": {
+        "mode": "linked",
+        "username": "cuahangmevabekidsplaza",
+        "instagram_id": ""
+      }
+    },
+    "ho_chi_minh": {
+      "page_id": "593644964081469",
+      "name": "KidsPlaza Hồ Chí Minh",
+      "also_called": [
+        "page HCM",
+        "page Hồ Chí Minh"
+      ],
+      "slug": "kidsplazahochiminh",
+      "instagram": {
+        "mode": "page"
+      },
+      "refuse": "Page KidsPlaza Hồ Chí Minh không áp dụng quy tắc 1 camp chung cho Page tỉnh (campaign.md C28): agent không set, người dùng tự set trên Ads Manager."
+    },
+    "hai_duong": {
+      "page_id": "110774401424488",
+      "name": "KidsPlaza Hải Dương",
+      "also_called": [
+        "page Hải Dương"
+      ],
+      "slug": "100075947741979",
+      "_slug": "Page giao diện mới, link dạng profile.php?id=100075947741979: slug là ID hồ sơ đó, khác Page ID",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "HaiDuong"
+        ]
+      },
+      "location": "HDG"
+    },
+    "binh_duong": {
+      "page_id": "428258453953353",
+      "name": "KidsPlaza Bình Dương",
+      "also_called": [
+        "page Bình Dương"
+      ],
+      "slug": "kidsplazabinhduong1",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "BinhDuong"
+        ]
+      },
+      "location": "BDG"
+    },
+    "hai_phong": {
+      "page_id": "646148702162770",
+      "name": "KidsPlaza Hải Phòng",
+      "also_called": [
+        "page Hải Phòng"
+      ],
+      "slug": "kidsplazahaiphong1",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "HaiPhong"
+        ]
+      },
+      "location": "HPG"
+    },
+    "bac_ninh": {
+      "page_id": "102123622293032",
+      "name": "KidsPlaza Bắc Ninh",
+      "also_called": [
+        "page Bắc Ninh"
+      ],
+      "slug": "KidsPlazaBacNinh",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "BacNinh"
+        ]
+      },
+      "location": "BNH"
+    },
+    "quang_ninh": {
+      "page_id": "597094080322365",
+      "name": "KidsPlaza Quảng Ninh",
+      "also_called": [
+        "page Quảng Ninh"
+      ],
+      "slug": "kidsplazaquangninh",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "QuangNinh"
+        ]
+      },
+      "location": "QNH"
+    },
+    "nam_dinh": {
+      "page_id": "479018565518755",
+      "name": "KidsPlaza Nam Định",
+      "also_called": [
+        "page Nam Định"
+      ],
+      "slug": "kidsplazanamdinhofficial",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "NamDinh"
+        ]
+      },
+      "location": "NDH"
+    },
+    "dong_nai": {
+      "page_id": "1391493057734552",
+      "name": "KidsPlaza Đồng Nai",
+      "also_called": [
+        "page Đồng Nai"
+      ],
+      "slug": "kidsplazadongnai1",
+      "instagram": {
+        "mode": "page"
+      },
+      "pillars_by_track": {
+        "Local": [
+          "DongNai"
+        ]
+      },
+      "location": "DNI"
+    }
+  },
+  "pages_by_track": {
+    "Category": [
+      "kidsplaza"
+    ],
+    "HeroSKU": [
+      "kidsplaza"
+    ],
+    "Local": [
+      "hai_duong",
+      "binh_duong",
+      "hai_phong",
+      "bac_ninh",
+      "quang_ninh",
+      "nam_dinh",
+      "dong_nai"
+    ]
+  },
+  "default_page": "kidsplaza",
+  "_local": "Page tỉnh (campaign.md C28): mọi Page không phải KidsPlaza.vn tích xanh. Không có Instagram, chỉ chạy camp track Local của đúng tỉnh mình (pillars_by_track), ad set mặc định chạy mã tỉnh ở location. Page KidsPlaza Hồ Chí Minh không gán track nào: agent từ chối (refuse). Thêm Page tỉnh: thêm một mục với pillars_by_track và location rồi thêm tên gọi vào pages_by_track.Local."
+}

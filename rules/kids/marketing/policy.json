@@ -1,0 +1,2935 @@
+{
+  "_status": "draft",
+  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kids/marketing/naming-convention.md.",
+  "defaults_principle": {
+    "applies_to": [
+      "campaign",
+      "adset",
+      "ad"
+    ],
+    "if_user_silent": "dùng mặc định, không hỏi",
+    "if_user_specifies": "làm theo cho lần đó, không trái quy tắc bắt buộc",
+    "show_in_plan": true,
+    "must_ask_if_missing": [
+      "ngành hàng",
+      "định dạng bài viết nếu không xác định được",
+      "bài viết",
+      "angle, content, type trong tên ad set"
+    ],
+    "_note": "README.md, mục Nguyên tắc mặc định"
+  },
+  "version": 57,
+  "company": "kids",
+  "department": "marketing",
+  "budget_source": {
+    "type": "google_sheet",
+    "spreadsheet_title": "kids-gspread-budget-marketing-main",
+    "month_tab_pattern": "m{MM}{YYYY}",
+    "platform_filter": "Facebook",
+    "row_identity": "mọi cột không phải ngân sách (initial_budget, adjusted_budget, additional_budget); khác một ô là khác dòng",
+    "total_formula": "initial_budget + adjusted_budget + additional_budget (ô trống = 0)",
+    "columns": {
+      "initial_budget": "ngân sách ban đầu",
+      "adjusted_budget": "điều chỉnh / điều chuyển giữa các hạng mục, dương hoặc âm; không thay thế initial",
+      "additional_budget": "bổ sung, ngoài ngân sách ban đầu; báo cáo ghi riêng"
+    },
+    "zero_total": "không bật, không tăng ngân sách ngày; báo người dùng"
+  },
+  "naming": {
+    "campaign": {
+      "status": "in_progress",
+      "separator": "|",
+      "allow_spaces_around_separator": false,
+      "segments": [
+        {
+          "name": "objective",
+          "enum_ref": "objective",
+          "status": "final"
+        },
+        {
+          "name": "budget_group",
+          "enum_ref": "shared.budget_group",
+          "status": "final"
+        },
+        {
+          "name": "region",
+          "enum_ref": "shared.region",
+          "status": "final"
+        },
+        {
+          "name": "category_level_1",
+          "enum_ref": "shared.category_level_1",
+          "status": "final"
+        },
+        {
+          "name": "year",
+          "regex": "^20\\d{2}$",
+          "source": "run_start",
+          "status": "final"
+        },
+        {
+          "name": "month",
+          "source": "run_start",
+          "status": "final",
+          "enum": [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr",
+            "May",
+            "Jun",
+            "Jul",
+            "Aug",
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ]
+        },
+        {
+          "name": "optimization",
+          "pairs_ref": "facebook.optimization_by_objective",
+          "status": "final"
+        },
+        {
+          "name": "track",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "final"
+        },
+        {
+          "name": "pillar",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "provisional"
+        },
+        {
+          "name": "group",
+          "regex": "^[A-Za-z0-9]+$",
+          "must_match_budget_row": true,
+          "status": "provisional"
+        }
+      ],
+      "case_sensitive": true,
+      "must_match_budget_row": true,
+      "objective_must_match_api": true,
+      "forbidden_suffixes": [
+        "Copy",
+        "copy",
+        "test",
+        "new"
+      ],
+      "platform": "Facebook",
+      "no_prefix": true,
+      "budget_match": {
+        "at_creation": "khớp mọi thành phần, tab của year/month trong tên",
+        "for_reporting": "tab của tháng phát sinh chi tiêu, bỏ qua year/month",
+        "category_spend_outside_name_month": "bất thường, phải báo"
+      },
+      "track_pillar_group": {
+        "status": "hierarchy_final, values_provisional",
+        "hierarchy": [
+          "track",
+          "pillar",
+          "group"
+        ],
+        "all_required": true,
+        "group_may_equal_pillar": true,
+        "_note": "track lớn nhất (loại hoạt động) > pillar > group",
+        "track": {
+          "list_policy": "limited_not_closed — track mới được phép nếu khớp ngân sách; agent ghi chú",
+          "known": {
+            "Category": "ngành hàng",
+            "Local": "khu vực / Page địa phương",
+            "HeroSKU": "sản phẩm / thương hiệu chủ lực",
+            "Funnel": "phễu mua hàng",
+            "Opening": "khai trương",
+            "Birthday": "sinh nhật cửa hàng / khu vực",
+            "Activation": "hoạt náo",
+            "Promotion": "khuyến mãi / sự kiện",
+            "Awareness": "nhận diện thương hiệu",
+            "<supplier>": "chỉ SUP: tên nhà cung cấp (vd Nestle)"
+          },
+          "select_campaigns_by_track": true,
+          "_example": "\"chiến dịch ngành hàng\" → track = Category"
+        },
+        "supplier_rule": {
+          "when": {
+            "budget_group": "SUP"
+          },
+          "track": "tên NCC theo quy ước nội bộ KidsPlaza (không cần đúng tên pháp nhân); một NCC một tên cố định, vd Nestle, Enfa",
+          "pillar": "chương trình + đợt nghiệm thu T{MM}{YYYY}, vd CTKMNestleNanT112026",
+          "supplier_track_only_for_SUP": true,
+          "reason": "hoàn trả ngân sách báo cáo theo nhà cung cấp"
+        },
+        "pillar_by_track": {
+          "Category": {
+            "status": "final",
+            "policy": "fixed — giá trị mới phải hỏi",
+            "by_category_level_1": {
+              "Prenatal": [
+                "MeBau"
+              ],
+              "Nutrition": [
+                "SuaBot",
+                "SuaNuoc",
+                "AnDam",
+                "Vitamin"
+              ],
+              "Diaper": [
+                "BimTa"
+              ],
+              "Infant": [
+                "DoSoSinh",
+                "GiatXa"
+              ],
+              "Gear": [
+                "DoDung"
+              ],
+              "Fashion": [
+                "ThoiTrang"
+              ]
+            }
+          }
+        },
+        "group_by_track": {
+          "Category": {
+            "status": "final",
+            "default": "same_as_pillar",
+            "exception": "người dùng nêu hoạt động riêng (vd Livestream) → group = tên hoạt động",
+            "on_exception": "suggest_name_and_confirm",
+            "_note": "TG11–TG12"
+          }
+        }
+      },
+      "run_month": {
+        "_note": "year/month = tháng bắt đầu chạy, giờ Asia/Saigon (naming 1.8)",
+        "source": "min(adset.start_time) trong campaign",
+        "fallback": "thời điểm apply nếu không có start_time hoặc start_time đã qua; apply lệch tháng với tên thì lập plan mới",
+        "timezone": "Asia/Saigon",
+        "keep_on_month_rollover": true,
+        "duplicate_uses_own_start": true
+      },
+      "ai_tag": {
+        "campaign": false,
+        "adset": false,
+        "note": "tag AI chỉ ở tên ad (naming N14), đổi 2026-12-22"
+      }
+    },
+    "adset": {
+      "status": "in_progress",
+      "separator": "|",
+      "segment_count": 9,
+      "example": "VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard",
+      "content_duration": {
+        "position": 6,
+        "values": [
+          "AWO",
+          "PRM"
+        ],
+        "meaning": {
+          "AWO": "không khuyến mại, không giới hạn thời gian, chạy lại được cho các tháng sau",
+          "PRM": "có khuyến mại hoặc giới hạn thời gian; loại a: chỉ trong tháng, trùng camp; loại b: kết thúc trước camp"
+        },
+        "scope": "nhãn nội dung toàn cục, không phải bước setup",
+        "status": "final"
+      },
+      "segments": [
+        "location",
+        "gender",
+        "age",
+        "audience",
+        "format",
+        "strategy",
+        "angle",
+        "content",
+        "type"
+      ],
+      "location": {
+        "position": 1,
+        "NAT": "mọi tỉnh thành có cửa hàng (hiện 12), KHÔNG chọn Vietnam (country)",
+        "NOR": "mọi tỉnh miền Bắc có cửa hàng",
+        "SOU": "mọi tỉnh miền Nam có cửa hàng",
+        "provinces_note": "63 tỉnh thành theo tên trước sáp nhập 2025. Có mã không có nghĩa là được chạy: chỉ dùng tỉnh trong targeting_within_region",
+        "provinces": {
+          "north": {
+            "HNI": "Hanoi",
+            "HPG": "Haiphong",
+            "BNH": "Bắc Ninh",
+            "QNH": "Quảng Ninh",
+            "VPC": "Vĩnh Phúc",
+            "HDG": "Hải Dương",
+            "HYN": "Hưng Yên",
+            "NDH": "Nam Định",
+            "TNN": "Thái Nguyên",
+            "BGG": "Bắc Giang",
+            "BKN": "Bắc Kạn",
+            "CBG": "Cao Bằng",
+            "DBN": "Điện Biên",
+            "HGG": "Hà Giang",
+            "HNM": "Hà Nam",
+            "HBH": "Hòa Bình",
+            "LCU": "Lai Châu",
+            "LSN": "Lạng Sơn",
+            "LCI": "Lào Cai",
+            "NBH": "Ninh Bình",
+            "PTO": "Phú Thọ",
+            "SLA": "Sơn La",
+            "TBH": "Thái Bình",
+            "TQG": "Tuyên Quang",
+            "YBI": "Yên Bái"
+          },
+          "central_no_region_yet": {
+            "THA": "Thanh Hóa",
+            "NAN": "Nghệ An",
+            "HTH": "Hà Tĩnh",
+            "QBH": "Quảng Bình",
+            "QTI": "Quảng Trị",
+            "HUE": "Thừa Thiên Huế",
+            "DNG": "Đà Nẵng",
+            "QNM": "Quảng Nam",
+            "QNI": "Quảng Ngãi",
+            "BDH": "Bình Định",
+            "PYN": "Phú Yên",
+            "KHA": "Khánh Hòa",
+            "NTN": "Ninh Thuận",
+            "BTN": "Bình Thuận",
+            "KTM": "Kon Tum",
+            "GLI": "Gia Lai",
+            "DLK": "Đắk Lắk",
+            "DNO": "Đắk Nông",
+            "LDG": "Lâm Đồng"
+          },
+          "south": {
+            "HCM": "Ho Chi Minh City",
+            "DNI": "Đồng Nai",
+            "BDG": "Bình Dương",
+            "VTU": "Bà Rịa - Vũng Tàu",
+            "BPC": "Bình Phước",
+            "TNH": "Tây Ninh",
+            "LAN": "Long An",
+            "TGG": "Tiền Giang",
+            "BTE": "Bến Tre",
+            "TVH": "Trà Vinh",
+            "VLG": "Vĩnh Long",
+            "DTP": "Đồng Tháp",
+            "AGG": "An Giang",
+            "KGG": "Kiên Giang",
+            "CTO": "Cần Thơ",
+            "HUG": "Hậu Giang",
+            "STG": "Sóc Trăng",
+            "BLU": "Bạc Liêu",
+            "CMU": "Cà Mau"
+          }
+        },
+        "default_by_region": {
+          "NAT": "NAT",
+          "NOR": "NOR",
+          "SOU": "SOU"
+        },
+        "must_be_within_campaign_region": true,
+        "multi_province": {
+          "one_province": "mã tỉnh 3 ký tự",
+          "same_region_partial": "NOR hoặc SOU (người dùng xác nhận)",
+          "north_and_south_mixed": "NAT",
+          "plan_must_list_real_provinces_when_name_is_broader": true,
+          "rule": "naming AS3",
+          "frequency_category": "gần như không xảy ra"
+        },
+        "code_length": 3,
+        "international": "dùng tài khoản quảng cáo khác, không thêm mã quốc gia",
+        "legacy_codes": {
+          "VN": "NAT",
+          "MB": "NOR",
+          "MN": "SOU",
+          "rule": "chỉ đọc hiểu, không tự đổi tên ad set cũ"
+        }
+      },
+      "gender": {
+        "position": 2,
+        "values": [
+          "All",
+          "Female",
+          "Male"
+        ]
+      },
+      "age": {
+        "position": 3,
+        "regex": "^[0-9]{4}$",
+        "meaning": "age_min + age_max viết liền"
+      },
+      "format": {
+        "position": 5,
+        "agent_allowed": [
+          "Post",
+          "Video"
+        ],
+        "other_formats": "chỉ đọc báo cáo, không tạo / bật tắt / đổi ngân sách"
+      },
+      "audience": {
+        "position": 4,
+        "agent_default": "Broad"
+      },
+      "_todo": "content, type của Acquisition / Announcement; mã ngành cấp 2 còn lại — naming AS7–AS9",
+      "angle": {
+        "position": 7,
+        "values": {
+          "Catalog": "sản phẩm chung một nhóm sản phẩm cấp 3 (mã thực tế)",
+          "Acquisition": "thu lead, tìm khách hàng",
+          "Announcement": "các bài còn lại"
+        },
+        "depth": "angle > content > type, sâu dần",
+        "status": "final"
+      },
+      "content": {
+        "position": 8,
+        "by_angle": {
+          "Catalog": {
+            "rule": "mã nhóm sản phẩm cấp 3, 3 chữ cái IN HOA",
+            "pattern": "^[A-Z]{3}$",
+            "codes": {
+              "_note": "Phân loại 3 cấp, xem taxonomy-san-pham.md (chép từ tab Taxonomy). Key cấp 1 = category_level_1; Toy_unassigned = ngành Đồ chơi chưa có category_level_1. Cấp 2 không có mã (level2 = pillar tiếng Việt).",
+              "Diaper": {
+                "INS": {
+                  "group": "31111",
+                  "level2": "Bỉm, tã cho bé",
+                  "en": "Insert",
+                  "vi": "Miếng lót",
+                  "ad_code": "INS"
+                },
+                "PDP": {
+                  "group": "31112",
+                  "level2": "Bỉm, tã cho bé",
+                  "en": "Pant Diaper",
+                  "vi": "Tã quần",
+                  "ad_code": "DPR"
+                },
+                "TDP": {
+                  "group": "31113",
+                  "level2": "Bỉm, tã cho bé",
+                  "en": "Tape Diaper",
+                  "vi": "Tã dán",
+                  "ad_code": "DPR"
+                }
+              },
+              "Fashion": {
+                "MTS": {
+                  "group": "61111",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Top Long Spring Summer",
+                  "vi": "Áo thời trang dài tay Xuân - Hè BT",
+                  "ad_code": "APR"
+                },
+                "MTW": {
+                  "group": "61112",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Top Long Autumn Winter",
+                  "vi": "Áo thời trang dài tay Thu - Đông BT",
+                  "ad_code": "APR"
+                },
+                "MTH": {
+                  "group": "61113",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Top Short Sleeve",
+                  "vi": "Áo thời trang cộc tay BT",
+                  "ad_code": "APR"
+                },
+                "MTN": {
+                  "group": "61114",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Top Sleeveless",
+                  "vi": "Áo thời trang 3 lỗ BT",
+                  "ad_code": "APR"
+                },
+                "MPS": {
+                  "group": "61115",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Pants Long Spring Summer",
+                  "vi": "Quần thời trang dài Xuân - Hè BT",
+                  "ad_code": "APR"
+                },
+                "MPW": {
+                  "group": "61116",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Pants Long Autumn Winter",
+                  "vi": "Quần thời trang dài Thu - Đông BT",
+                  "ad_code": "APR"
+                },
+                "MPH": {
+                  "group": "61117",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Pants Short",
+                  "vi": "Quần thời trang cộc BT",
+                  "ad_code": "APR"
+                },
+                "MSS": {
+                  "group": "61118",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Set Long Spring Summer",
+                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BT",
+                  "ad_code": "APR"
+                },
+                "MSW": {
+                  "group": "61119",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Set Long Autumn Winter",
+                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BT",
+                  "ad_code": "APR"
+                },
+                "MSH": {
+                  "group": "61120",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Set Short Sleeve",
+                  "vi": "Bộ quần áo thời trang cộc tay BT",
+                  "ad_code": "APR"
+                },
+                "MSN": {
+                  "group": "61121",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Set Sleeveless",
+                  "vi": "Bộ quần áo thời trang 3 lỗ BT",
+                  "ad_code": "APR"
+                },
+                "MOV": {
+                  "group": "61122",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Overalls",
+                  "vi": "Quần yếm thời trang BT",
+                  "ad_code": "APR"
+                },
+                "MJK": {
+                  "group": "61123",
+                  "level2": "Thời trang bé trai",
+                  "en": "Boy Outerwear",
+                  "vi": "Áo khoác, áo phao, gile, len thời trang BT",
+                  "ad_code": "APR"
+                },
+                "FTS": {
+                  "group": "61211",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Top Long Spring Summer",
+                  "vi": "Áo thời trang dài tay Xuân - Hè BG",
+                  "ad_code": "APR"
+                },
+                "FTW": {
+                  "group": "61212",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Top Long Autumn Winter",
+                  "vi": "Áo thời trang dài tay Thu - Đông BG",
+                  "ad_code": "APR"
+                },
+                "FTH": {
+                  "group": "61213",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Top Short Sleeve",
+                  "vi": "Áo thời trang cộc tay BG",
+                  "ad_code": "APR"
+                },
+                "FTN": {
+                  "group": "61214",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Top Sleeveless",
+                  "vi": "Áo thời trang 3 lỗ BG",
+                  "ad_code": "APR"
+                },
+                "FPS": {
+                  "group": "61215",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Pants Long Spring Summer",
+                  "vi": "Quần thời trang dài Xuân - Hè BG",
+                  "ad_code": "APR"
+                },
+                "FPW": {
+                  "group": "61216",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Pants Long Autumn Winter",
+                  "vi": "Quần thời trang dài Thu - Đông BG",
+                  "ad_code": "APR"
+                },
+                "FPH": {
+                  "group": "61217",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Pants Short",
+                  "vi": "Quần thời trang cộc BG",
+                  "ad_code": "APR"
+                },
+                "FSS": {
+                  "group": "61218",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Set Long Spring Summer",
+                  "vi": "Bộ quần áo thời trang dài tay Xuân - Hè BG",
+                  "ad_code": "APR"
+                },
+                "FSW": {
+                  "group": "61219",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Set Long Autumn Winter",
+                  "vi": "Bộ quần áo thời trang dài tay Thu - Đông BG",
+                  "ad_code": "APR"
+                },
+                "FSH": {
+                  "group": "61220",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Set Short Sleeve",
+                  "vi": "Bộ quần áo thời trang cộc tay BG",
+                  "ad_code": "APR"
+                },
+                "FSN": {
+                  "group": "61221",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Set Sleeveless",
+                  "vi": "Bộ quần áo thời trang 3 lỗ BG",
+                  "ad_code": "APR"
+                },
+                "FDS": {
+                  "group": "61222",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Dress Long Spring Summer",
+                  "vi": "Váy, đầm thời trang dài Xuân - Hè BG",
+                  "ad_code": "APR"
+                },
+                "FDW": {
+                  "group": "61223",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Dress Long Autumn Winter",
+                  "vi": "Váy, đầm thời trang dài Thu - Đông BG",
+                  "ad_code": "APR"
+                },
+                "FDH": {
+                  "group": "61224",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Dress Short",
+                  "vi": "Váy, đầm thời trang cộc BG",
+                  "ad_code": "APR"
+                },
+                "FOV": {
+                  "group": "61225",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Overalls",
+                  "vi": "Quần, đầm yếm thời trang BG",
+                  "ad_code": "APR"
+                },
+                "FJK": {
+                  "group": "61226",
+                  "level2": "Thời trang bé gái",
+                  "en": "Girl Outerwear",
+                  "vi": "Áo khoác, áo phao, gile, len thời trang BG",
+                  "ad_code": "APR"
+                },
+                "MZS": {
+                  "group": "61311",
+                  "level2": "Giày, dép",
+                  "en": "Boy Shoes Spring Summer",
+                  "vi": "Giày xuân hè bé trai",
+                  "ad_code": "FWR"
+                },
+                "FZS": {
+                  "group": "61312",
+                  "level2": "Giày, dép",
+                  "en": "Girl Shoes Spring Summer",
+                  "vi": "Giày xuân hè bé gái",
+                  "ad_code": "FWR"
+                },
+                "MZW": {
+                  "group": "61313",
+                  "level2": "Giày, dép",
+                  "en": "Boy Shoes Autumn Winter",
+                  "vi": "Giày thu đông bé trai",
+                  "ad_code": "FWR"
+                },
+                "FZW": {
+                  "group": "61314",
+                  "level2": "Giày, dép",
+                  "en": "Girl Shoes Autumn Winter",
+                  "vi": "Giày thu đông bé gái",
+                  "ad_code": "FWR"
+                },
+                "MLS": {
+                  "group": "61315",
+                  "level2": "Giày, dép",
+                  "en": "Boy Sandals Spring Summer",
+                  "vi": "Dép, sandal xuân hè bé trai",
+                  "ad_code": "FWR"
+                },
+                "FLS": {
+                  "group": "61316",
+                  "level2": "Giày, dép",
+                  "en": "Girl Sandals Spring Summer",
+                  "vi": "Dép, sandal xuân hè bé gái",
+                  "ad_code": "FWR"
+                },
+                "MHT": {
+                  "group": "61411",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Boy Hat",
+                  "vi": "Nón, mũ bé trai",
+                  "ad_code": "HAT"
+                },
+                "FHT": {
+                  "group": "61412",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Girl Hat",
+                  "vi": "Nón, mũ bé gái",
+                  "ad_code": "HAT"
+                },
+                "SGL": {
+                  "group": "61413",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Sunglasses",
+                  "vi": "Kính thời trang",
+                  "ad_code": "ACS"
+                },
+                "WAC": {
+                  "group": "61414",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Winter Accessories",
+                  "vi": "Khăn, tất, găng tay, mũ len",
+                  "ad_code": "ACS"
+                },
+                "HAC": {
+                  "group": "61415",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Hair Accessories",
+                  "vi": "Băng đô, nơ, kẹp, vòng",
+                  "ad_code": "ACS"
+                },
+                "BPK": {
+                  "group": "61416",
+                  "level2": "Phụ kiện thời trang",
+                  "en": "Backpack",
+                  "vi": "Balo, túi xách cho bé",
+                  "ad_code": "BPK"
+                }
+              },
+              "Gear": {
+                "TCP": {
+                  "group": "51111",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Training Cup",
+                  "vi": "Bình, ly uống nước",
+                  "ad_code": "TCP"
+                },
+                "HCH": {
+                  "group": "51112",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "High Chair",
+                  "vi": "Ghế ăn",
+                  "ad_code": "FED"
+                },
+                "FDB": {
+                  "group": "51113",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Feeding Bottle",
+                  "vi": "Bình tập ăn",
+                  "ad_code": "FED"
+                },
+                "BIB": {
+                  "group": "51114",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Bib",
+                  "vi": "Yếm ăn",
+                  "ad_code": "FED"
+                },
+                "FPT": {
+                  "group": "51115",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Food Prep Tool",
+                  "vi": "Dụng cụ chế biến thức ăn",
+                  "ad_code": "FED"
+                },
+                "TBW": {
+                  "group": "51116",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Tableware",
+                  "vi": "Tô, dĩa, chén, muỗng, đũa",
+                  "ad_code": "FED"
+                },
+                "FPR": {
+                  "group": "51117",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Food Processor",
+                  "vi": "Đồ dùng xay, nấu thức ăn",
+                  "ad_code": "FED"
+                },
+                "FST": {
+                  "group": "51118",
+                  "level2": "Đồ dùng bé ăn",
+                  "en": "Food Storage",
+                  "vi": "Chia, trữ thức ăn",
+                  "ad_code": "FED"
+                },
+                "SFL": {
+                  "group": "51211",
+                  "level2": "Sức khỏe, an toàn",
+                  "en": "Safety Lock",
+                  "vi": "Bịt góc, khóa an toàn",
+                  "ad_code": "SFL"
+                },
+                "HRG": {
+                  "group": "51212",
+                  "level2": "Sức khỏe, an toàn",
+                  "en": "Helmet and Raingear",
+                  "vi": "Nón, mũ bảo hiểm, áo mưa, ô",
+                  "ad_code": "HRG"
+                },
+                "SFG": {
+                  "group": "51213",
+                  "level2": "Sức khỏe, an toàn",
+                  "en": "Safety Gate",
+                  "vi": "Chặn cửa, giường, cầu thang",
+                  "ad_code": "SFG"
+                },
+                "HYG": {
+                  "group": "51214",
+                  "level2": "Sức khỏe, an toàn",
+                  "en": "Hygiene",
+                  "vi": "Khẩu trang, nước rửa tay",
+                  "ad_code": "HYG"
+                },
+                "BMN": {
+                  "group": "51215",
+                  "level2": "Sức khỏe, an toàn",
+                  "en": "Baby Monitor",
+                  "vi": "Thiết bị theo dõi, chăm sóc bé",
+                  "ad_code": "BMN"
+                },
+                "PTY": {
+                  "group": "51311",
+                  "level2": "Đồ dùng vệ sinh",
+                  "en": "Potty",
+                  "vi": "Bô, giấy vệ sinh",
+                  "ad_code": "PTY"
+                },
+                "ORC": {
+                  "group": "51312",
+                  "level2": "Đồ dùng vệ sinh",
+                  "en": "Oral Care",
+                  "vi": "Chăm sóc răng miệng cho bé",
+                  "ad_code": "ORC"
+                },
+                "WLK": {
+                  "group": "51411",
+                  "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
+                  "en": "Baby Walker",
+                  "vi": "Xe tập đi",
+                  "ad_code": "WLK"
+                },
+                "BST": {
+                  "group": "51412",
+                  "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
+                  "en": "Baby Seat",
+                  "vi": "Ghế ngồi ô tô",
+                  "ad_code": "BST"
+                },
+                "MBS": {
+                  "group": "51413",
+                  "level2": "Xe tập đi, ghế ngồi ô tô, xe máy",
+                  "en": "Motorbike Seat",
+                  "vi": "Ghế, đai xe máy",
+                  "ad_code": "MBS"
+                }
+              },
+              "Infant": {
+                "NTS": {
+                  "group": "41111",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Top Long Sleeve Spring Summer",
+                  "vi": "Áo sơ sinh dài tay Xuân - Hè",
+                  "ad_code": "NWB"
+                },
+                "NTW": {
+                  "group": "41112",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Top Long Sleeve Autumn Winter",
+                  "vi": "Áo sơ sinh dài tay Thu - Đông",
+                  "ad_code": "NWB"
+                },
+                "NTN": {
+                  "group": "41113",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Top Sleeveless",
+                  "vi": "Áo sơ sinh 3 lỗ",
+                  "ad_code": "NWB"
+                },
+                "NTH": {
+                  "group": "41114",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Top Short Sleeve",
+                  "vi": "Áo sơ sinh cộc tay",
+                  "ad_code": "NWB"
+                },
+                "NPS": {
+                  "group": "41115",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Pants Long Spring Summer",
+                  "vi": "Quần sơ sinh dài Xuân - Hè",
+                  "ad_code": "NWB"
+                },
+                "NPW": {
+                  "group": "41116",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Pants Long Autumn Winter",
+                  "vi": "Quần sơ sinh dài Thu - Đông",
+                  "ad_code": "NWB"
+                },
+                "NPH": {
+                  "group": "41117",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Pants Short",
+                  "vi": "Quần sơ sinh cộc",
+                  "ad_code": "NWB"
+                },
+                "NSN": {
+                  "group": "41118",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Set Sleeveless",
+                  "vi": "Bộ quần áo sơ sinh 3 lỗ",
+                  "ad_code": "NWB"
+                },
+                "NSS": {
+                  "group": "41119",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Set Long Sleeve Spring Summer",
+                  "vi": "Bộ quần áo sơ sinh dài tay Xuân - Hè",
+                  "ad_code": "NWB"
+                },
+                "NSW": {
+                  "group": "41120",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Set Long Sleeve Autumn Winter",
+                  "vi": "Bộ quần áo sơ sinh dài tay Thu - Đông",
+                  "ad_code": "NWB"
+                },
+                "NSH": {
+                  "group": "41121",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Set Short Sleeve",
+                  "vi": "Bộ quần áo sơ sinh cộc tay",
+                  "ad_code": "NWB"
+                },
+                "NBS": {
+                  "group": "41122",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Bodysuit Long Spring Summer",
+                  "vi": "Body sơ sinh dài Xuân - Hè",
+                  "ad_code": "NWB"
+                },
+                "NBW": {
+                  "group": "41123",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Bodysuit Long Autumn Winter",
+                  "vi": "Body sơ sinh dài Thu - Đông",
+                  "ad_code": "NWB"
+                },
+                "NBH": {
+                  "group": "41124",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Bodysuit Short",
+                  "vi": "Body sơ sinh cộc",
+                  "ad_code": "NWB"
+                },
+                "NGS": {
+                  "group": "41125",
+                  "level2": "Quần áo sơ sinh - basic",
+                  "en": "Newborn Gift Set",
+                  "vi": "Set quà tặng sơ sinh, combo đồ đi sinh",
+                  "ad_code": "NGS"
+                },
+                "BTS": {
+                  "group": "41211",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Top Long Spring Summer",
+                  "vi": "Áo sơ sinh tt dài tay Xuân - Hè BT",
+                  "ad_code": "NWB"
+                },
+                "BTW": {
+                  "group": "41212",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Top Long Autumn Winter",
+                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BT",
+                  "ad_code": "NWB"
+                },
+                "BPS": {
+                  "group": "41215",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Pants Long Spring Summer",
+                  "vi": "Quần sơ sinh tt dài Xuân - Hè BT",
+                  "ad_code": "NWB"
+                },
+                "BPH": {
+                  "group": "41217",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Pants Short",
+                  "vi": "Quần sơ sinh tt cộc BT",
+                  "ad_code": "NWB"
+                },
+                "BSS": {
+                  "group": "41218",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Set Long Spring Summer",
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BT",
+                  "ad_code": "NWB"
+                },
+                "BSW": {
+                  "group": "41219",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Set Long Autumn Winter",
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BT",
+                  "ad_code": "NWB"
+                },
+                "BSH": {
+                  "group": "41220",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Set Short Sleeve",
+                  "vi": "Bộ quần áo sơ sinh tt cộc tay BT",
+                  "ad_code": "NWB"
+                },
+                "BSN": {
+                  "group": "41221",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Set Sleeveless",
+                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BT",
+                  "ad_code": "NWB"
+                },
+                "BBS": {
+                  "group": "41222",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Bodysuit Long Spring Summer",
+                  "vi": "Body sơ sinh tt dài Xuân - Hè BT",
+                  "ad_code": "NWB"
+                },
+                "BBW": {
+                  "group": "41223",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Bodysuit Long Autumn Winter",
+                  "vi": "Body sơ sinh tt dài Thu - Đông BT",
+                  "ad_code": "NWB"
+                },
+                "BBH": {
+                  "group": "41224",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Bodysuit Short",
+                  "vi": "Body sơ sinh tt cộc BT",
+                  "ad_code": "NWB"
+                },
+                "BOV": {
+                  "group": "41225",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Overalls",
+                  "vi": "Quần yếm sơ sinh tt BT",
+                  "ad_code": "NWB"
+                },
+                "BJK": {
+                  "group": "41226",
+                  "level2": "Quần áo sơ sinh - thời trang bé trai",
+                  "en": "Boy Newborn Outerwear",
+                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BT",
+                  "ad_code": "NWB"
+                },
+                "GTW": {
+                  "group": "41312",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Top Long Autumn Winter",
+                  "vi": "Áo sơ sinh tt dài tay Thu - Đông BG",
+                  "ad_code": "NWB"
+                },
+                "GTH": {
+                  "group": "41313",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Top Short Sleeve",
+                  "vi": "Áo sơ sinh tt cộc tay BG",
+                  "ad_code": "NWB"
+                },
+                "GPH": {
+                  "group": "41317",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Pants and Dress Short",
+                  "vi": "Quần, đầm sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
+                },
+                "GSS": {
+                  "group": "41318",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Set Long Spring Summer",
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Xuân - Hè BG",
+                  "ad_code": "NWB"
+                },
+                "GSW": {
+                  "group": "41319",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Set Long Autumn Winter",
+                  "vi": "Bộ quần áo sơ sinh tt dài tay Thu - Đông BG",
+                  "ad_code": "NWB"
+                },
+                "GSH": {
+                  "group": "41320",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Set Short Sleeve",
+                  "vi": "Bộ quần áo sơ sinh tt cộc tay BG",
+                  "ad_code": "NWB"
+                },
+                "GSN": {
+                  "group": "41321",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Set Sleeveless",
+                  "vi": "Bộ quần áo sơ sinh tt 3 lỗ BG",
+                  "ad_code": "NWB"
+                },
+                "GBS": {
+                  "group": "41322",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Bodysuit Long Spring Summer",
+                  "vi": "Body sơ sinh tt dài Xuân - Hè BG",
+                  "ad_code": "NWB"
+                },
+                "GBW": {
+                  "group": "41323",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Bodysuit Long Autumn Winter",
+                  "vi": "Body sơ sinh tt dài Thu - Đông BG",
+                  "ad_code": "NWB"
+                },
+                "GBH": {
+                  "group": "41324",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Bodysuit Short",
+                  "vi": "Body sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
+                },
+                "GDS": {
+                  "group": "41325",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Dress Long Spring Summer",
+                  "vi": "Váy, đầm sơ sinh tt dài Xuân - Hè BG",
+                  "ad_code": "NWB"
+                },
+                "GDH": {
+                  "group": "41327",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Dress Short",
+                  "vi": "Váy, đầm sơ sinh tt cộc BG",
+                  "ad_code": "NWB"
+                },
+                "GOV": {
+                  "group": "41328",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Overalls",
+                  "vi": "Quần, đầm yếm sơ sinh tt BG",
+                  "ad_code": "NWB"
+                },
+                "GJK": {
+                  "group": "41329",
+                  "level2": "Quần áo sơ sinh - thời trang bé gái",
+                  "en": "Girl Newborn Outerwear",
+                  "vi": "Áo khoác, áo phao, gile, len sơ sinh tt BG",
+                  "ad_code": "NWB"
+                },
+                "TWL": {
+                  "group": "41411",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Baby Towel",
+                  "vi": "Khăn tắm, khăn sữa, khăn mặt",
+                  "ad_code": "TWL"
+                },
+                "NAC": {
+                  "group": "41412",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Newborn Accessories",
+                  "vi": "Bao tay, bao chân, mũ, yếm, tã",
+                  "ad_code": "NAC"
+                },
+                "PWS": {
+                  "group": "41413",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Prewalker Shoes",
+                  "vi": "Giầy tập đi",
+                  "ad_code": "FWR"
+                },
+                "PSD": {
+                  "group": "41414",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Prewalker Sandals",
+                  "vi": "Sandal, dép tập đi",
+                  "ad_code": "FWR"
+                },
+                "SCK": {
+                  "group": "41415",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Newborn Socks",
+                  "vi": "Tất sơ sinh",
+                  "ad_code": "SCK"
+                },
+                "SWD": {
+                  "group": "41416",
+                  "level2": "Phụ kiện sơ sinh",
+                  "en": "Swaddle",
+                  "vi": "Khăn quấn, khăn ủ, chăn ủ",
+                  "ad_code": "SWD"
+                },
+                "BTL": {
+                  "group": "41511",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Bottle",
+                  "vi": "Bình sữa",
+                  "ad_code": "BTL"
+                },
+                "NIP": {
+                  "group": "41512",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Nipple",
+                  "vi": "Núm ty, phụ kiện",
+                  "ad_code": "NIP"
+                },
+                "PCF": {
+                  "group": "41513",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Pacifier",
+                  "vi": "Ty ngậm",
+                  "ad_code": "PCF"
+                },
+                "BGR": {
+                  "group": "41514",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Bath Gear",
+                  "vi": "Thau, ghế, nón tắm, đồ dùng tắm",
+                  "ad_code": "BGR"
+                },
+                "FMD": {
+                  "group": "41515",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Formula Dispenser",
+                  "vi": "Chia sữa bột",
+                  "ad_code": "FMD"
+                },
+                "BBR": {
+                  "group": "41516",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Bottle Brush and Rack",
+                  "vi": "Cọ, giá úp bình sữa",
+                  "ad_code": "BBR"
+                },
+                "STH": {
+                  "group": "41517",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Storage and Hangers",
+                  "vi": "Tủ, giỏ, móc phơi",
+                  "ad_code": "STH"
+                },
+                "WRM": {
+                  "group": "41518",
+                  "level2": "Đồ dùng sơ sinh",
+                  "en": "Warmer and Sterilizer",
+                  "vi": "Máy đun nước, hâm sữa, tiệt trùng",
+                  "ad_code": "WRM"
+                },
+                "WIP": {
+                  "group": "41611",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Wipes",
+                  "vi": "Khăn ướt, khăn khô",
+                  "ad_code": "WIP"
+                },
+                "BCL": {
+                  "group": "41612",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Bottle Cleanser",
+                  "vi": "Nước rửa bình sữa, đồ dùng",
+                  "ad_code": "BCL"
+                },
+                "LND": {
+                  "group": "41613",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Laundry",
+                  "vi": "Nước giặt quần áo",
+                  "ad_code": "LND"
+                },
+                "UOC": {
+                  "group": "41614",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Umbilical and Oral Care",
+                  "vi": "Băng rốn, nước muối, rơ lưỡi",
+                  "ad_code": "UOC"
+                },
+                "EAR": {
+                  "group": "41615",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Ear Care",
+                  "vi": "Vệ sinh tai cho bé",
+                  "ad_code": "EAR"
+                },
+                "CLP": {
+                  "group": "41616",
+                  "level2": "Vệ sinh sơ sinh",
+                  "en": "Clipper",
+                  "vi": "Cắt tóc, bấm móng",
+                  "ad_code": "CLP"
+                },
+                "BTH": {
+                  "group": "41711",
+                  "level2": "Mỹ phẩm cho bé",
+                  "en": "Bath",
+                  "vi": "Tắm, gội cho bé",
+                  "ad_code": "BTH"
+                },
+                "RAS": {
+                  "group": "41712",
+                  "level2": "Mỹ phẩm cho bé",
+                  "en": "Rash",
+                  "vi": "Kem hăm, phấn rôm",
+                  "ad_code": "RAS"
+                },
+                "MSG": {
+                  "group": "41713",
+                  "level2": "Mỹ phẩm cho bé",
+                  "en": "Massage Oil",
+                  "vi": "Dầu, kem mát xa",
+                  "ad_code": "MSG"
+                },
+                "DER": {
+                  "group": "41714",
+                  "level2": "Mỹ phẩm cho bé",
+                  "en": "Skin Care",
+                  "vi": "Dưỡng da, son môi, chống nắng, nước hoa",
+                  "ad_code": "DER"
+                },
+                "TTH": {
+                  "group": "41811",
+                  "level2": "Đồ chơi sơ sinh",
+                  "en": "Teether",
+                  "vi": "Ngậm nướu, cắn răng",
+                  "ad_code": "TTH"
+                },
+                "PGY": {
+                  "group": "41812",
+                  "level2": "Đồ chơi sơ sinh",
+                  "en": "Play Gym",
+                  "vi": "Kệ chữ A",
+                  "ad_code": "PGY"
+                },
+                "RTL": {
+                  "group": "41813",
+                  "level2": "Đồ chơi sơ sinh",
+                  "en": "Rattle",
+                  "vi": "Xúc xắc, bóp chíp",
+                  "ad_code": "RTL"
+                },
+                "PMT": {
+                  "group": "41814",
+                  "level2": "Đồ chơi sơ sinh",
+                  "en": "Play Mat",
+                  "vi": "Thảm chơi",
+                  "ad_code": "PMT"
+                },
+                "MOB": {
+                  "group": "41815",
+                  "level2": "Đồ chơi sơ sinh",
+                  "en": "Crib Mobile",
+                  "vi": "Đồ chơi treo nôi",
+                  "ad_code": "MOB"
+                },
+                "HMN": {
+                  "group": "41911",
+                  "level2": "Chăm sóc sức khỏe sơ sinh",
+                  "en": "Health Monitor",
+                  "vi": "Nhiệt kế, huyết áp, cân sức khỏe",
+                  "ad_code": "HMN"
+                },
+                "NAS": {
+                  "group": "41912",
+                  "level2": "Chăm sóc sức khỏe sơ sinh",
+                  "en": "Nasal Care",
+                  "vi": "Hút mũi, xông mũi, dụng cụ uống thuốc",
+                  "ad_code": "NAS"
+                },
+                "REP": {
+                  "group": "41913",
+                  "level2": "Chăm sóc sức khỏe sơ sinh",
+                  "en": "Repellent",
+                  "vi": "Trị/đuổi muỗi, côn trùng",
+                  "ad_code": "REP"
+                },
+                "MDC": {
+                  "group": "41914",
+                  "level2": "Chăm sóc sức khỏe sơ sinh",
+                  "en": "Medicine Cabinet",
+                  "vi": "Tủ thuốc cho bé",
+                  "ad_code": "MDC"
+                },
+                "STR": {
+                  "group": "42011",
+                  "level2": "Xe đẩy, địu",
+                  "en": "Stroller",
+                  "vi": "Xe đẩy",
+                  "ad_code": "STR"
+                },
+                "CRR": {
+                  "group": "42012",
+                  "level2": "Xe đẩy, địu",
+                  "en": "Baby Carrier",
+                  "vi": "Địu",
+                  "ad_code": "CRR"
+                },
+                "BNC": {
+                  "group": "42111",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Bouncer",
+                  "vi": "Ghế rung, xích đu",
+                  "ad_code": "BNC"
+                },
+                "CRB": {
+                  "group": "42112",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Crib",
+                  "vi": "Giường, nôi, cũi",
+                  "ad_code": "CRB"
+                },
+                "BDS": {
+                  "group": "42113",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Bedding Set",
+                  "vi": "Bộ quây, ga, nệm",
+                  "ad_code": "BDS"
+                },
+                "BLP": {
+                  "group": "42114",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Blanket and Pillow",
+                  "vi": "Chăn, gối, màn chụp",
+                  "ad_code": "BLP"
+                },
+                "SMT": {
+                  "group": "42115",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Sleeping Mat",
+                  "vi": "Chiếu, tấm lót cho bé",
+                  "ad_code": "SMT"
+                },
+                "NLT": {
+                  "group": "42116",
+                  "level2": "Đồ dùng bé ngủ",
+                  "en": "Night Light",
+                  "vi": "Đèn ngủ",
+                  "ad_code": "NLT"
+                }
+              },
+              "Nutrition": {
+                "PWD": {
+                  "group": "21111",
+                  "level2": "Sữa cho bé",
+                  "en": "Powdered Milk",
+                  "vi": "Sữa bột công thức",
+                  "ad_code": "PWD"
+                },
+                "RTD": {
+                  "group": "21112",
+                  "level2": "Sữa cho bé",
+                  "en": "Ready-to-Drink",
+                  "vi": "Sữa nước cho bé",
+                  "ad_code": "RTD"
+                },
+                "FER": {
+                  "group": "21211",
+                  "level2": "Váng sữa, sữa chua, phô mai",
+                  "en": "Fermented Food",
+                  "vi": "Váng sữa, sữa chua, phô mai",
+                  "ad_code": "FER"
+                },
+                "CER": {
+                  "group": "21311",
+                  "level2": "Ăn dặm",
+                  "en": "Cereal",
+                  "vi": "Bột ăn dặm, gạo",
+                  "ad_code": "CER"
+                },
+                "SNK": {
+                  "group": "21312",
+                  "level2": "Ăn dặm",
+                  "en": "Snack",
+                  "vi": "Bánh ăn dặm, thực phẩm 4-12m",
+                  "ad_code": "SNK"
+                },
+                "BEV": {
+                  "group": "21314",
+                  "level2": "Ăn dặm",
+                  "en": "Beverage",
+                  "vi": "Nước ép, trà, nước dinh dưỡng",
+                  "ad_code": "BEV"
+                },
+                "IML": {
+                  "group": "21313",
+                  "level2": "Ăn dặm",
+                  "en": "Instant Meal",
+                  "vi": "Cháo, cơm, mì, thực phẩm chế biến - ăn liền",
+                  "ad_code": "IML"
+                },
+                "PUR": {
+                  "group": "21315",
+                  "level2": "Ăn dặm",
+                  "en": "Puree",
+                  "vi": "Trái cây nghiền, dinh dưỡng đóng lọ",
+                  "ad_code": "PUR"
+                },
+                "TSN": {
+                  "group": "21316",
+                  "level2": "Ăn dặm",
+                  "en": "Toddler Snack",
+                  "vi": "Bánh, kẹo dinh dưỡng, thực phẩm + 1 year",
+                  "ad_code": "TSN"
+                },
+                "SEA": {
+                  "group": "21317",
+                  "level2": "Ăn dặm",
+                  "en": "Seasoning",
+                  "vi": "Gia vị, thực phẩm chế biến",
+                  "ad_code": "SEA"
+                },
+                "VTM": {
+                  "group": "21411",
+                  "level2": "Thực phẩm chức năng cho bé",
+                  "en": "Vitamin and Supplement",
+                  "vi": "Thực phẩm chức năng cho bé",
+                  "ad_code": "VTM"
+                }
+              },
+              "Prenatal": {
+                "MPM": {
+                  "group": "11111",
+                  "level2": "Sữa cho mẹ",
+                  "en": "Maternity Powdered Milk",
+                  "vi": "Sữa bột cho mẹ",
+                  "ad_code": "MML"
+                },
+                "MRD": {
+                  "group": "11112",
+                  "level2": "Sữa cho mẹ",
+                  "en": "Maternity Ready-to-Drink",
+                  "vi": "Sữa nước cho mẹ",
+                  "ad_code": "MML"
+                },
+                "MSU": {
+                  "group": "11211",
+                  "level2": "Thực phẩm cho mẹ",
+                  "en": "Maternity Supplement",
+                  "vi": "Thực phẩm chức năng cho mẹ",
+                  "ad_code": "MSU"
+                },
+                "PGR": {
+                  "group": "11212",
+                  "level2": "Thực phẩm cho mẹ",
+                  "en": "Maternity Nutrition Food",
+                  "vi": "Thực phẩm dinh dưỡng cho mẹ",
+                  "ad_code": "PGR"
+                },
+                "MOC": {
+                  "group": "11311",
+                  "level2": "Vệ sinh cho mẹ",
+                  "en": "Maternity Oral Care",
+                  "vi": "Răng, tai, miệng cho mẹ",
+                  "ad_code": "MOC"
+                },
+                "FWS": {
+                  "group": "11312",
+                  "level2": "Vệ sinh cho mẹ",
+                  "en": "Feminine Wash",
+                  "vi": "Dung dịch vệ sinh cho mẹ",
+                  "ad_code": "FWS"
+                },
+                "MPD": {
+                  "group": "11313",
+                  "level2": "Vệ sinh cho mẹ",
+                  "en": "Maternity Pad",
+                  "vi": "Bỉm, BVS cho mẹ",
+                  "ad_code": "MPD"
+                },
+                "MCS": {
+                  "group": "11411",
+                  "level2": "Mỹ phẩm cho mẹ",
+                  "en": "Maternity Cosmetics",
+                  "vi": "Mỹ phẩm cho mẹ",
+                  "ad_code": "MCS"
+                },
+                "MBT": {
+                  "group": "11412",
+                  "level2": "Mỹ phẩm cho mẹ",
+                  "en": "Maternity Bath",
+                  "vi": "Tắm, gội cho mẹ",
+                  "ad_code": "MBT"
+                },
+                "MUW": {
+                  "group": "11512",
+                  "level2": "Thời trang cho mẹ",
+                  "en": "Maternity Underwear",
+                  "vi": "Đồ lót và phụ kiện cho mẹ",
+                  "ad_code": "MUW"
+                },
+                "PPA": {
+                  "group": "11513",
+                  "level2": "Thời trang cho mẹ",
+                  "en": "Postpartum Apparel",
+                  "vi": "Quần áo sau sinh",
+                  "ad_code": "PPA"
+                },
+                "HBG": {
+                  "group": "11514",
+                  "level2": "Thời trang cho mẹ",
+                  "en": "Hospital Bag",
+                  "vi": "Túi đi sinh",
+                  "ad_code": "HBG"
+                },
+                "BPM": {
+                  "group": "11611",
+                  "level2": "Đồ dùng chăm bé",
+                  "en": "Breast Pump",
+                  "vi": "Máy hút sữa và phụ kiện",
+                  "ad_code": "BPM"
+                },
+                "BFA": {
+                  "group": "11612",
+                  "level2": "Đồ dùng chăm bé",
+                  "en": "Breastfeeding Accessories",
+                  "vi": "Thấm sữa, trữ sữa, trợ ty",
+                  "ad_code": "BFA"
+                },
+                "MCL": {
+                  "group": "11613",
+                  "level2": "Đồ dùng chăm bé",
+                  "en": "Milk Cooler",
+                  "vi": "Giữ nhiệt, bình ủ sữa, đá khô",
+                  "ad_code": "MCL"
+                },
+                "MBM": {
+                  "group": "11711",
+                  "level2": "Sách nhạc cho mẹ",
+                  "en": "Maternity Books and Music",
+                  "vi": "Sách nhạc cho mẹ",
+                  "ad_code": "MBM"
+                },
+                "CDM": {
+                  "group": "11811",
+                  "level2": "Sức khỏe, an toàn cho mẹ",
+                  "en": "Condom",
+                  "vi": "Bao cao su",
+                  "ad_code": "CDM"
+                },
+                "FMF": {
+                  "group": "11911",
+                  "level2": "Thực phẩm gia đình",
+                  "en": "Family Food",
+                  "vi": "Thực phẩm gia đình",
+                  "ad_code": "FMF"
+                },
+                "FRZ": {
+                  "group": "11912",
+                  "level2": "Thực phẩm gia đình",
+                  "en": "Frozen Food",
+                  "vi": "Thực phẩm đông lạnh",
+                  "ad_code": "FRZ"
+                },
+                "FRT": {
+                  "group": "11913",
+                  "level2": "Thực phẩm gia đình",
+                  "en": "Fruit",
+                  "vi": "Hoa quả",
+                  "ad_code": "FRT"
+                },
+                "VEG": {
+                  "group": "11914",
+                  "level2": "Thực phẩm gia đình",
+                  "en": "Vegetable",
+                  "vi": "Rau củ",
+                  "ad_code": "VEG"
+                },
+                "FSE": {
+                  "group": "11915",
+                  "level2": "Thực phẩm gia đình",
+                  "en": "Family Seasoning",
+                  "vi": "Gia vị gia đình",
+                  "ad_code": "FSE"
+                },
+                "DSW": {
+                  "group": "12011",
+                  "level2": "Vệ sinh nhà cửa",
+                  "en": "Dishwashing Liquid",
+                  "vi": "Nước rửa chén đĩa",
+                  "ad_code": "DSW"
+                },
+                "FLC": {
+                  "group": "12012",
+                  "level2": "Vệ sinh nhà cửa",
+                  "en": "Floor Cleaner",
+                  "vi": "Nước lau bếp, lau sàn",
+                  "ad_code": "FLC"
+                }
+              },
+              "Toy_unassigned": {
+                "BLK": {
+                  "group": "71111",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Building Blocks",
+                  "vi": "Đồ chơi lắp ráp, xếp hình",
+                  "ad_code": "BLK"
+                },
+                "ART": {
+                  "group": "71112",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Arts and Crafts",
+                  "vi": "Đồ tô màu, cắt dán, đất nặn",
+                  "ad_code": "ART"
+                },
+                "MUS": {
+                  "group": "71113",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Musical Toy",
+                  "vi": "Đồ chơi đàn nhạc, đồ vật phát nhạc",
+                  "ad_code": "MUS"
+                },
+                "BOK": {
+                  "group": "71114",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Books",
+                  "vi": "Sách, truyện",
+                  "ad_code": "BOK"
+                },
+                "VHR": {
+                  "group": "71115",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Vehicle and Robot",
+                  "vi": "Đồ chơi giao thông, robot",
+                  "ad_code": "VHR"
+                },
+                "WOD": {
+                  "group": "71116",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Wooden Toy",
+                  "vi": "Đồ chơi gỗ",
+                  "ad_code": "WOD"
+                },
+                "FRC": {
+                  "group": "71117",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Friction Toy",
+                  "vi": "Đồ chơi bánh đà",
+                  "ad_code": "FRC"
+                },
+                "ANM": {
+                  "group": "71118",
+                  "level2": "Đồ chơi thông minh",
+                  "en": "Animal Toy",
+                  "vi": "Đồ chơi các con vật",
+                  "ad_code": "ANM"
+                },
+                "RPL": {
+                  "group": "71211",
+                  "level2": "Đồ chơi hướng nghiệp",
+                  "en": "Role Play",
+                  "vi": "Đồ chơi nghề nghiệp",
+                  "ad_code": "RPL"
+                },
+                "PLS": {
+                  "group": "71311",
+                  "level2": "Thú nhồi bông, búp bê",
+                  "en": "Plush",
+                  "vi": "Thú nhồi bông",
+                  "ad_code": "PLS"
+                },
+                "DOL": {
+                  "group": "71312",
+                  "level2": "Thú nhồi bông, búp bê",
+                  "en": "Doll",
+                  "vi": "Búp bê",
+                  "ad_code": "DOL"
+                },
+                "RDO": {
+                  "group": "71411",
+                  "level2": "Đồ chơi vận động",
+                  "en": "Ride-on",
+                  "vi": "Xe lắc, xe chòi, xe đạp, xe trượt, bập bênh, nhà bóng",
+                  "ad_code": "RDO"
+                },
+                "SWM": {
+                  "group": "71412",
+                  "level2": "Đồ chơi vận động",
+                  "en": "Swim Gear",
+                  "vi": "Phao bơi, bể bơi, đồ bơi",
+                  "ad_code": "SWM"
+                },
+                "BAT": {
+                  "group": "71511",
+                  "level2": "Pin các loại",
+                  "en": "Battery",
+                  "vi": "Pin các loại",
+                  "ad_code": "BAT"
+                },
+                "SMR": {
+                  "group": "71611",
+                  "level2": "Đồ chơi mùa vụ",
+                  "en": "Summer Toy",
+                  "vi": "Đồ chơi Hè",
+                  "ad_code": "SMR"
+                },
+                "HLD": {
+                  "group": "71612",
+                  "level2": "Đồ chơi mùa vụ",
+                  "en": "Holiday Toy",
+                  "vi": "Đồ chơi dịp lễ",
+                  "ad_code": "HLD"
+                }
+              }
+            },
+            "if_unknown": "hỏi người dùng",
+            "match_campaign_category_level_1": {
+              "required": true,
+              "on_mismatch": "dừng, không lập plan, báo người dùng",
+              "exceptions": {
+                "FWR": ["Infant", "Fashion"]
+              },
+              "exceptions_status": "người dùng chốt: FWR dùng chung cho giày tập đi và giày thời trang"
+            },
+            "classification": "cấp 1 category_level_1 (chính thức) → cấp 2 không mã (= pillar tiếng Việt) → cấp 3 mã",
+            "use": "ad_code (mã thực tế) mặc định; mã chi tiết (key) chỉ khi người dùng nói rõ muốn tách",
+            "rarely_run": {
+              "Toy_unassigned": {
+                "rule": "taxonomy TX1",
+                "reason": "Ngành Đồ chơi mặc định không chạy ads (người dùng chốt 2026-12-22), không cần category_level_1",
+                "on_use": "warn_and_confirm",
+                "message": "Ngành Đồ chơi mặc định không chạy ads, xác nhận đúng ý?",
+                "not_applies_to": "nhóm 418 Đồ chơi sơ sinh thuộc Infant"
+              }
+            }
+          },
+          "Acquisition": {
+            "value": "Other",
+            "rule": "naming AS12",
+            "match_campaign_category_level_1": false
+          },
+          "Announcement": {
+            "value": "Other",
+            "rule": "naming AS10",
+            "match_campaign_category_level_1": false
+          }
+        }
+      },
+      "type": {
+        "position": 9,
+        "by_angle": {
+          "Catalog": {
+            "one_product_line": "tên dòng (BellamyOrganic)",
+            "many_lines_one_brand": "tên nhãn (Bellamy)",
+            "many_brands": "Mixed",
+            "format": "PascalCase, không dấu, không khoảng trắng"
+          },
+          "Acquisition": {
+            "values": {
+              "Participants": "thu lead, tìm người tham gia (case chính, vd. camp Category có thu lead)",
+              "Employee": "tuyển dụng, chỉ camp budget_group HR"
+            },
+            "agent_handles": {
+              "Participants": true,
+              "Employee": false
+            },
+            "on_employee": "chỉ đọc báo cáo, không thay đổi, báo người dùng tự làm",
+            "if_unknown": "hỏi người dùng, không tự đặt giá trị mới",
+            "rule": "naming AS13"
+          },
+          "Announcement": {
+            "values": {
+              "HotDeal": "bài bán hàng, sản phẩm không gộp được vào một mã Catalog (vd. bỉm và sữa lẫn lộn)",
+              "Gift": "bài chủ yếu là tặng quà",
+              "Minigame": "bài minigame"
+            },
+            "if_unknown": "hỏi người dùng, không tự đặt giá trị mới",
+            "rule": "naming AS11",
+            "share": {
+              "HotDeal": "khoảng 90% bài Announcement",
+              "Gift": "ít",
+              "Minigame": "ít",
+              "note": "xét toàn cục Catalog phổ biến nhất"
+            }
+          }
+        }
+      }
+    },
+    "ad": {
+      "status": "final",
+      "name": {
+        "prefix": "[AI] ",
+        "fixed": "[AI] Ad",
+        "agent_suggests_name": false,
+        "duplicates_allowed": true,
+        "creative_name": "same_as_ad",
+        "manual_ads_have_no_prefix": true
+      },
+      "pre_create_checks": {
+        "post_page_must_be_in_pages_json": {
+          "scope": "Page phải có trong pages.json và được phép cho track (pages_by_track)",
+          "object_story_id_prefix": "<page_id>_",
+          "on_mismatch": "dừng và báo"
+        },
+        "post_must_be_public": true,
+        "post_format_must_match_adset_format": true,
+        "status": "rule_final, code_todo"
+      },
+      "defaults": {
+        "call_to_action": "không gửi (A4)",
+        "content": "không áp dụng, dùng nguyên bài (A6)",
+        "degrees_of_freedom_spec": "mọi tối ưu creative tự động đặt OPT_OUT (A11)",
+        "contextual_multi_ads": "OPT_OUT (A12)",
+        "url_tags": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}",
+        "url_tags_rule": "A5: gửi đúng chuỗi này, không đổi",
+        "identity": {
+          "facebook_page": "Page của bài viết, theo pages.json",
+          "instagram": "theo instagram.mode trong pages.json: linked (chỉ Page chính kidsplaza: cuahangmevabekidsplaza) hoặc page (dùng chính Page); không khai báo instagram = page",
+          "on_missing_or_other_instagram": "dừng và báo",
+          "rule": "A13"
+        },
+        "status": "rule_final, code_todo"
+      },
+      "pending_defaults": [
+        "tracking_specs (A5, đã chốt 2026-12-23: Pixel + app KidsPlaza, giá trị trong ad-defaults.json)"
+      ]
+    },
+    "adcreative": {
+      "status": "final",
+      "name": {
+        "same_as_ad": true
+      }
+    },
+    "enums": {
+      "objective": {
+        "Reach": {
+          "meta_ui": "Awareness",
+          "api": "OUTCOME_AWARENESS"
+        },
+        "Engage": {
+          "meta_ui": "Engagement",
+          "api": "OUTCOME_ENGAGEMENT"
+        },
+        "Lead": {
+          "meta_ui": "Leads",
+          "api": "OUTCOME_LEADS"
+        },
+        "Traffic": {
+          "meta_ui": "Traffic",
+          "api": "OUTCOME_TRAFFIC"
+        },
+        "App": {
+          "meta_ui": "App promotion",
+          "api": "OUTCOME_APP_PROMOTION"
+        },
+        "Sales": {
+          "meta_ui": "Sales",
+          "api": "OUTCOME_SALES"
+        },
+        "_status": "final"
+      },
+      "budget_group": {
+        "$ref": "naming.shared.budget_group.values"
+      },
+      "region": {
+        "$ref": "naming.shared.region.values"
+      },
+      "category_level_1": {
+        "$ref": "naming.shared.category_level_1.values"
+      },
+      "optimization": [
+        "CPR",
+        "CPM",
+        "AdLift",
+        "ThruPlay",
+        "2sView",
+        "LDP",
+        "CPC",
+        "PPE",
+        "CPA",
+        "Mess",
+        "Lead",
+        "Purchase",
+        "Event",
+        "Remind",
+        "ProfileVisit",
+        "ProfileLike",
+        "Install",
+        "ROAS",
+        "StoreVisit",
+        "6sView",
+        "TrueView",
+        "Follow",
+        "ViewerRetention",
+        "Call"
+      ],
+      "_optimization_note": "Call đã được người dùng thêm vào tab Taxonomy (2026-12-15)"
+    },
+    "shared": {
+      "_note": "Thành phần dùng chung mọi nền tảng. Quy tắc từng nền tảng chỉ được thu hẹp, không thêm giá trị.",
+      "budget_group": {
+        "status": "final",
+        "values": {
+          "KIDS": {
+            "label": "Ngân sách hệ thống"
+          },
+          "SUP": {
+            "label": "Ngân sách Supplier / nhà cung cấp"
+          },
+          "STORE": {
+            "label": "Ngân sách hoạt náo, khai trương",
+            "scope": "chỉ cửa hàng"
+          },
+          "ECOM": {
+            "label": "Ngân sách Ecommerce",
+            "scope": "chỉ chương trình dành riêng cho Online"
+          },
+          "HR": {
+            "label": "Ngân sách tuyển dụng"
+          },
+          "CS": {
+            "label": "Ngân sách chăm sóc khách hàng",
+            "scope": "lớp học tiền sản"
+          },
+          "FES": {
+            "label": "Ngân sách sự kiện Festival",
+            "allowed_months": [
+              "Aug",
+              "Sep",
+              "Oct",
+              "Nov"
+            ]
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true
+      },
+      "region": {
+        "status": "final",
+        "level": "vùng (phạm vi phủ của chiến dịch)",
+        "values": {
+          "NAT": {
+            "label": "Nationwide — toàn quốc"
+          },
+          "NOR": {
+            "label": "North — miền Bắc",
+            "seen_in_budget_2026_12": [
+              "Hải Dương",
+              "Bắc Ninh",
+              "Nam Định",
+              "Hải Phòng",
+              "Quảng Ninh",
+              "Hà Nội",
+              "Hưng Yên"
+            ]
+          },
+          "SOU": {
+            "label": "South — miền Nam",
+            "seen_in_budget_2026_12": [
+              "TP. Hồ Chí Minh",
+              "Đồng Nai",
+              "Bình Dương"
+            ]
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true,
+        "require_confirmation": [
+          {
+            "when": {
+              "budget_group": "STORE",
+              "region": "NAT"
+            },
+            "reason": "Hoạt náo/khai trương cực kỳ hiếm khi chạy toàn quốc — luôn hỏi lại người dùng"
+          }
+        ],
+        "new_values_policy": "forbidden_without_rule_update — Claude phải dừng, đề xuất và hỏi; thay đổi quy mô vùng ảnh hưởng rất lớn",
+        "targeting_within_region": {
+          "status": "final",
+          "level": "province",
+          "NOR": [
+            "Hanoi",
+            "Haiphong",
+            "Bắc Ninh",
+            "Quảng Ninh",
+            "Vĩnh Phúc",
+            "Hải Dương",
+            "Hưng Yên",
+            "Nam Định",
+            "Thái Nguyên"
+          ],
+          "SOU": [
+            "Ho Chi Minh City",
+            "Đồng Nai",
+            "Bình Dương"
+          ],
+          "NAT": "NOR + SOU, không phải cả nước",
+          "_note": "adset.md S11. Tên theo Ads Manager; mã region của Meta cần tra qua API, chưa có"
+        }
+      },
+      "category_level_1": {
+        "status": "final",
+        "constraint_level": "light",
+        "_note": "Phân ngành mang tính chủ quan, không có ràng buộc đáng kể; chọn sai không gây ảnh hưởng nghiêm trọng. Chỉ kiểm tra giá trị hợp lệ và khớp dòng ngân sách.",
+        "values": {
+          "Prenatal": {
+            "label": "Mẹ bầu, sau sinh"
+          },
+          "Nutrition": {
+            "label": "Sữa, thực phẩm chung"
+          },
+          "Diaper": {
+            "label": "Bỉm tã"
+          },
+          "Infant": {
+            "label": "Đồ sơ sinh"
+          },
+          "Gear": {
+            "label": "Đồ dùng"
+          },
+          "Fashion": {
+            "label": "Thời trang"
+          },
+          "Other": {
+            "label": "Ngoài phạm vi ngành hàng"
+          },
+          "All": {
+            "label": "Tất cả sản phẩm"
+          }
+        },
+        "case_sensitive": true,
+        "must_match_budget_row": true,
+        "copy_from_budget_row": true
+      }
+    },
+    "facebook": {
+      "optimization_by_objective": {
+        "_note": "optimization KHÔNG dùng chung — đi theo cặp platform + objective. Facebook: ứng với Conversion → Performance goal của ad set (optimization_goal).",
+        "Reach": {
+          "status": "final",
+          "meta_objective": "OUTCOME_AWARENESS",
+          "values": {
+            "CPR": {
+              "performance_goal": "Maximize reach of ads",
+              "optimization_goal": "REACH"
+            },
+            "CPM": {
+              "performance_goal": "Maximize number of impressions",
+              "optimization_goal": "IMPRESSIONS"
+            },
+            "AdLift": {
+              "performance_goal": "Maximize ad recall lift",
+              "optimization_goal": "AD_RECALL_LIFT"
+            },
+            "ThruPlay": {
+              "performance_goal": "Maximize ThruPlay views",
+              "optimization_goal": "THRUPLAY",
+              "requires": "video creative"
+            },
+            "2sView": {
+              "performance_goal": "Maximize 2-second continuous video plays",
+              "optimization_goal": "TWO_SECOND_CONTINUOUS_VIDEO_VIEWS",
+              "requires": "video creative"
+            }
+          }
+        },
+        "Engage": {
+          "status": "final",
+          "meta_objective": "OUTCOME_ENGAGEMENT",
+          "_note": "Tên chỉ ghi performance goal. Conversion location / engagement type tra theo bảng này (1-1); ad set setup lệch bảng thì bị chặn.",
+          "values": {
+            "PPE": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Post engagement",
+              "performance_goal": "Maximize engagement with a post",
+              "optimization_goal": "POST_ENGAGEMENT"
+            },
+            "ThruPlay": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Video plays",
+              "performance_goal": "Maximize ThruPlay views",
+              "optimization_goal": "THRUPLAY",
+              "requires": "video creative"
+            },
+            "2sView": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Video plays",
+              "performance_goal": "Maximize 2-second continuous video plays",
+              "optimization_goal": "TWO_SECOND_CONTINUOUS_VIDEO_VIEWS",
+              "requires": "video creative"
+            },
+            "Event": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Event responses",
+              "performance_goal": "Maximize event responses",
+              "optimization_goal": "EVENT_RESPONSES",
+              "requires": "sự kiện trên Facebook Page",
+              "_note": "CHỈ là phản hồi/nhắc sự kiện trên Page. KHÔNG phải conversion event — conversion trong Engage dùng CPA (Website)."
+            },
+            "Remind": {
+              "conversion_location": "On your ad",
+              "engagement_type": "Reminders set",
+              "performance_goal": "Maximize reminders set",
+              "optimization_goal": "REMINDERS_SET"
+            },
+            "Mess": {
+              "conversion_location": "Messaging apps",
+              "performance_goal": "Maximize number of conversations",
+              "optimization_goal": "CONVERSATIONS"
+            },
+            "ProfileLike": {
+              "conversion_location": "Facebook Page",
+              "performance_goal": "Maximize Page likes",
+              "optimization_goal": "PAGE_LIKES",
+              "_note": "Lượt thích/theo dõi Facebook Page"
+            },
+            "ProfileVisit": {
+              "conversion_location": "Instagram or Facebook profile",
+              "performance_goal": "Maximize profile visits",
+              "optimization_goal": "PROFILE_AND_PAGE_ENGAGEMENT",
+              "destination_type_allowed": [
+                "INSTAGRAM_PROFILE",
+                "FACEBOOK_PAGE",
+                "INSTAGRAM_PROFILE_AND_FACEBOOK_PAGE"
+              ],
+              "_note": "Cùng một goal cho FB/IG; chỉ khác destination_type. PROFILE_VISIT là goal của Traffic, không dùng ở Engage."
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "performance_goal": "Maximize number of calls",
+              "optimization_goal": "QUALITY_CALL",
+              "_note": "Hiếm dùng. Mã mới, cần thêm vào tab Taxonomy."
+            },
+            "LDP": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of landing page views",
+              "optimization_goal": "LANDING_PAGE_VIEWS",
+              "requires": "pixel",
+              "_label_status": "cần soát nhãn Ads Manager"
+            },
+            "CPC": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of link clicks",
+              "optimization_goal": "LINK_CLICKS",
+              "_label_status": "cần soát nhãn Ads Manager"
+            },
+            "CPA": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of conversions",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "_label_status": "cần soát nhãn Ads Manager",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "Purchase": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of conversions",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "status": "provisional",
+              "_note": "chờ xác nhận Meta cho chọn sự kiện Purchase trong Engagement"
+            }
+          },
+          "not_allowed": {
+            "CPR": "Meta: Maximize reach and impression no longer available for Engagement",
+            "CPM": "Meta: Maximize reach and impression no longer available for Engagement",
+            "Follow": "Meta không có performance goal riêng cho follow (FB lẫn IG). FB Page → ProfileLike; IG → ProfileVisit. Follow để dành cho nền tảng khác (vd TikTok)",
+            "Install": "Thuộc objective App",
+            "ROAS": "Engagement không có tối ưu giá trị"
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá (O1): Link clicks / App events trùng mã CPC/CPA với Website — tên không phân biệt được location"
+          }
+        },
+        "Traffic": {
+          "status": "final",
+          "meta_objective": "OUTCOME_TRAFFIC",
+          "values": {
+            "LDP": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of landing page views",
+              "optimization_goal": "LANDING_PAGE_VIEWS",
+              "requires": "pixel"
+            },
+            "CPC": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of link clicks",
+              "optimization_goal": "LINK_CLICKS"
+            },
+            "CPR": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize daily unique reach",
+              "optimization_goal": "REACH",
+              "_note": "Meta cho set, hiếm dùng"
+            },
+            "CPM": {
+              "conversion_location": "Website",
+              "performance_goal": "Maximize number of impressions",
+              "optimization_goal": "IMPRESSIONS",
+              "_note": "Meta cho set, hiếm dùng"
+            },
+            "ProfileVisit": {
+              "conversion_location": "Instagram or Facebook profile",
+              "performance_goal": "Maximize profile visits",
+              "optimization_goal": "PROFILE_VISIT"
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "performance_goal": "Maximize number of calls",
+              "optimization_goal": "QUALITY_CALL"
+            }
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá: CPC/CPR/CPM cũng có ở Website — tên không phân biệt được location",
+            "Messaging apps": "trùng khoá: CPC/CPR/CPM cũng có ở Website — tên không phân biệt được location"
+          },
+          "agent_creates": false
+        },
+        "Lead": {
+          "status": "final_except",
+          "pending": [
+            "Purchase"
+          ],
+          "meta_objective": "OUTCOME_LEADS",
+          "values": {
+            "Lead": {
+              "conversion_location": "Instant forms",
+              "optimization_goal_any_of": [
+                "LEAD_GENERATION",
+                "QUALITY_LEAD"
+              ],
+              "ask_if_unspecified": true,
+              "_note": "QUALITY_LEAD cần dữ liệu CRM gửi về Meta qua Conversions API"
+            },
+            "CPA": {
+              "conversion_location": "Website",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              },
+              "_note": "gồm sự kiện LEAD, COMPLETE_REGISTRATION trên website"
+            },
+            "Purchase": {
+              "conversion_location": "Website",
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "status": "provisional"
+            },
+            "Call": {
+              "conversion_location": "Calls",
+              "optimization_goal": "QUALITY_CALL"
+            },
+            "Mess": {
+              "conversion_location": "Messenger | Instagram | WhatsApp",
+              "optimization_goal": "LEAD_GENERATION",
+              "_note": "Lead qua hội thoại. Engage|Mess = CONVERSATIONS; khác objective nên không trùng khoá; báo cáo không cộng lẫn"
+            }
+          },
+          "excluded_conversion_locations": {
+            "App": "trùng khoá với CPA website",
+            "Website and instant forms": "location gộp — trùng khoá",
+            "Website and calls": "location gộp — trùng khoá",
+            "Instant forms and Messenger": "location gộp — trùng khoá",
+            "Instagram live video": "hiếm dùng, chưa có mã"
+          },
+          "not_allowed": [
+            "CPR",
+            "CPM",
+            "PPE",
+            "ThruPlay",
+            "2sView",
+            "LDP",
+            "CPC",
+            "ROAS",
+            "Event",
+            "Remind",
+            "ProfileLike",
+            "ProfileVisit",
+            "Install",
+            "AdLift",
+            "Follow"
+          ],
+          "agent_creates": false,
+          "locations_verified": "2026-12-15 (ảnh chụp Ads Manager); performance goal từng location chưa đối chiếu"
+        },
+        "Sales": {
+          "status": "final",
+          "agent_creates": false,
+          "meta_objective": "OUTCOME_SALES",
+          "_label_status": "nhãn Ads Manager chưa đối chiếu ảnh chụp",
+          "summary": "VALUE → ROAS; mọi tối ưu mua hàng khác → Purchase; chuyển đổi không phải mua hàng → CPA; location không vào tên",
+          "values": {
+            "ROAS": {
+              "optimization_goal": "VALUE",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app",
+                "Website and in-store"
+              ]
+            },
+            "Purchase": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app",
+                "Website and in-store",
+                "Messaging apps (purchases through messaging — mã API chưa xác minh)"
+              ]
+            },
+            "CPA": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              },
+              "locations": [
+                "Website",
+                "App",
+                "Website and app"
+              ]
+            },
+            "LDP": {
+              "optimization_goal": "LANDING_PAGE_VIEWS"
+            },
+            "CPC": {
+              "optimization_goal": "LINK_CLICKS"
+            },
+            "CPM": {
+              "optimization_goal": "IMPRESSIONS"
+            },
+            "CPR": {
+              "optimization_goal": "REACH"
+            },
+            "Mess": {
+              "optimization_goal": "CONVERSATIONS"
+            },
+            "Call": {
+              "optimization_goal": "QUALITY_CALL"
+            }
+          },
+          "not_in_name": [
+            "catalog / Advantage+ catalog ads",
+            "Advantage+ sales campaign vs manual",
+            "bid strategy",
+            "attribution"
+          ],
+          "not_allowed": [
+            "Install",
+            "Lead",
+            "PPE",
+            "ThruPlay",
+            "2sView",
+            "AdLift",
+            "Event",
+            "Remind",
+            "ProfileLike",
+            "ProfileVisit",
+            "Follow"
+          ]
+        },
+        "App": {
+          "status": "final",
+          "agent_creates": false,
+          "meta_objective": "OUTCOME_APP_PROMOTION",
+          "conversion_location": "App",
+          "_label_status": "nhãn Ads Manager chưa đối chiếu ảnh chụp",
+          "values": {
+            "Install": {
+              "optimization_goal_any_of": [
+                "APP_INSTALLS",
+                "APP_INSTALLS_AND_OFFSITE_CONVERSIONS"
+              ]
+            },
+            "CPA": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "not_in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "Purchase": {
+              "optimization_goal": "OFFSITE_CONVERSIONS",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "ROAS": {
+              "optimization_goal": "VALUE",
+              "custom_event_type": {
+                "in": [
+                  "PURCHASE"
+                ]
+              }
+            },
+            "CPC": {
+              "optimization_goal": "LINK_CLICKS",
+              "_note": "Meta cho set, hiếm dùng"
+            }
+          },
+          "install_only_in_app": true,
+          "not_allowed": [
+            "CPR",
+            "CPM",
+            "AdLift",
+            "ThruPlay",
+            "2sView",
+            "LDP",
+            "PPE",
+            "Mess",
+            "Lead",
+            "Event",
+            "Remind",
+            "ProfileVisit",
+            "ProfileLike",
+            "Call",
+            "Follow"
+          ]
+        },
+        "_principle": "O1: cho phép mọi performance goal Meta cho set; chỉ hạn chế khi trùng khoá (một tên ứng với hai cách setup). Khuyến nghị tối ưu là lớp quy tắc riêng, không chặn lúc đặt tên.",
+        "_principle_O2": "Mã ghi bản chất kết quả; goal cùng bản chất dùng chung mã. Mã ứng với nhiều goal mà yêu cầu chưa rõ → agent hỏi lại goal cụ thể, plan phải hiện goal đã chọn.",
+        "_principle_O3": "Bid / no bid và chiến lược giá thầu (Highest volume, Cost per result goal, Bid cap, ROAS goal) không ảnh hưởng tên; đổi bid không đổi tên. Mã ROAS = optimization_goal VALUE, không phải bid strategy ROAS goal."
+      },
+      "conversion_codes": {
+        "status": "final",
+        "_note": "Mọi chuyển đổi dùng goal OFFSITE_CONVERSIONS; phân biệt bằng promoted_object.custom_event_type.",
+        "definitions": {
+          "CPA": {
+            "optimization_goal": "OFFSITE_CONVERSIONS",
+            "custom_event_type": {
+              "not_in": [
+                "PURCHASE"
+              ]
+            },
+            "one_event_per_campaign": true,
+            "show_event_in_plan": true,
+            "report_by_event": true
+          },
+          "Purchase": {
+            "optimization_goal": "OFFSITE_CONVERSIONS",
+            "custom_event_type": {
+              "in": [
+                "PURCHASE"
+              ]
+            }
+          },
+          "ROAS": {
+            "optimization_goal": "VALUE",
+            "custom_event_type": {
+              "in": [
+                "PURCHASE"
+              ]
+            }
+          }
+        },
+        "default_conversion_location": "Website",
+        "appearance": {
+          "Reach": {
+            "CPA": "not_allowed",
+            "Purchase": "not_allowed",
+            "ROAS": "not_allowed"
+          },
+          "Traffic": {
+            "CPA": "not_allowed",
+            "Purchase": "not_allowed",
+            "ROAS": "not_allowed"
+          },
+          "Engage": {
+            "CPA": "final",
+            "Purchase": "provisional — chờ xác nhận Meta cho chọn sự kiện Purchase",
+            "ROAS": "not_allowed"
+          },
+          "Lead": {
+            "CPA": "final",
+            "Purchase": "provisional",
+            "ROAS": "not_allowed"
+          },
+          "Sales": {
+            "CPA": "final",
+            "Purchase": "final",
+            "ROAS": "final",
+            "_note": "mọi location (O2)"
+          },
+          "App": {
+            "CPA": "final",
+            "Purchase": "final",
+            "ROAS": "final",
+            "_note": "location App"
+          }
+        },
+        "location_exceptions": {
+          "App": "App",
+          "Sales": "mọi location"
+        }
+      }
+    }
+  },
+  "tool_prefix": {
+    "_status": "decided — thay tiền tố [AI] bằng đuôi |AI (thành phần cuối, cố định). Ký tự [ ] sai quy tắc bộ lọc camp.",
+    "marker": "|AI",
+    "position": "suffix",
+    "code_change_required": [
+      "src/guard/rules.js (startsWith -> endsWith |AI)",
+      "src/panic.js",
+      "templates/",
+      "test/",
+      ".env META_NAME_PREFIX"
+    ]
+  },
+  "campaign": {
+    "special_ad_categories": [],
+    "buying_type": [
+      "AUCTION"
+    ],
+    "manual_only_objectives": {
+      "OUTCOME_LEADS": "cần tạo form, nhiều tuỳ chọn",
+      "OUTCOME_TRAFFIC": "cần link / pixel, nhiều tuỳ chọn",
+      "OUTCOME_SALES": "cần pixel / sự kiện / catalog, nhiều tuỳ chọn",
+      "OUTCOME_APP_PROMOTION": "cần app, nhiều tuỳ chọn"
+    },
+    "agent_create_scope": {
+      "objectives": [
+        "OUTCOME_AWARENESS",
+        "OUTCOME_ENGAGEMENT"
+      ],
+      "creative_source": "object_story_id only",
+      "applies_to": [
+        "create"
+      ],
+      "_note": "campaign.md C7–C8. Guard chưa thực thi.",
+      "engage_allowed_optimization": [
+        "PPE",
+        "ThruPlay",
+        "2sView",
+        "Mess",
+        "Event",
+        "Remind",
+        "ProfileLike",
+        "ProfileVisit"
+      ],
+      "always_manual": "Create ad (creative mới), catalog / Product Sales, Reach tối ưu store location (carousel)"
+    },
+    "agent_ops_on_existing": {
+      "all_objectives": [
+        "read_report",
+        "set_status",
+        "set_budget"
+      ],
+      "_note": "campaign.md C9 — qua plan → duyệt → apply"
+    },
+    "agent_phase": {
+      "phase": 1,
+      "write_tracks": [
+        "Category"
+      ],
+      "create": false,
+      "read": "mọi camp",
+      "_note": "C11, thu hẹp C7/C9. Guard: docs/patches/01-guard-chi-camp-category.patch, chờ người dùng áp dụng",
+      "write_fields": {
+        "campaign": [
+          "status",
+          "name"
+        ],
+        "adset": [
+          "daily_budget"
+        ]
+      }
+    },
+    "budget_level": "adset",
+    "budget_type": "daily_budget",
+    "forbidden_budget": [
+      "campaign budget (CBO)",
+      "lifetime_budget"
+    ],
+    "structure": {
+      "pattern": "1-N-N",
+      "ads_per_adset": 1,
+      "examples": [
+        "1-3-3",
+        "1-5-5"
+      ]
+    },
+    "budget_concepts": {
+      "daily": "daily_budget của từng ad set trên Meta",
+      "total": "ngân sách của dòng trong file ngân sách, ứng với một campaign",
+      "projection": "đã chi + tổng daily_budget các ad set đang bật × số ngày còn lại",
+      "on_exceed": "warn",
+      "days_left": "đến ngày cuối tháng của camp, gồm hôm nay; không dùng start_date / end_date",
+      "budget_row": {
+        "required": false,
+        "match_by": "các thành phần tên campaign (naming mục 1), không dùng start_date / end_date",
+        "if_found": "lấy ngân sách tổng cho spend_cap và phép so",
+        "if_not_found": "cảnh báo và hỏi: Campaign … không có trong bảng ngân sách, có chắc chắn tạo không? Người dùng đồng ý rõ ràng mới lập plan; plan ghi cảnh báo, không đặt spend_cap, bỏ qua phép so",
+        "_note": "C25"
+      }
+    },
+    "category_lifecycle": {
+      "one_campaign_per_budget_row_per_month": "default — được nhiều hơn 1 khi set lại hoặc người dùng chủ ý",
+      "same_name_allowed_for_same_row": true,
+      "cross_month": false,
+      "month_from": "year/month trong tên campaign",
+      "_note": "C17–C18"
+    },
+    "spend_cap": {
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "when": [
+        "create",
+        "budget_total_changed"
+      ],
+      "max": "initial_budget + adjusted_budget + additional_budget",
+      "on_exceed_max": "block",
+      "default_if_single_campaign": "= max",
+      "if_multiple_campaigns": "người dùng chọn số cho từng camp, mỗi camp <= max",
+      "sum_across_campaigns_exceeds_max": "warn",
+      "sum_formula": "spend_cap các camp còn chạy + đã chi của các camp đã tắt",
+      "below_meta_minimum": "không đặt spend_cap, cảnh báo",
+      "meta_minimum_vnd": 2000000,
+      "new_cap_below_spent": "dừng và báo",
+      "unit": "VND, 1 đơn vị API = 1 VNĐ",
+      "if_no_row": "theo C25: cảnh báo, người dùng xác nhận mới tạo, không đặt spend_cap",
+      "if_total_not_positive": "không tạo",
+      "other_cases": "không đặt, không sửa",
+      "_note": "C6, C19, C21, C22. Guard hiện chặn mọi spend_cap, cần sửa src/guard/rules.js"
+    },
+    "is_adset_budget_sharing_enabled": false,
+    "default_objective_by_format": {
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "Video": {
+        "includes": [
+          "video",
+          "reel"
+        ],
+        "objective": "Reach",
+        "optimization": "CPR"
+      },
+      "Post": {
+        "includes": [
+          "ảnh",
+          "album",
+          "chỉ có chữ"
+        ],
+        "objective": "Engage",
+        "optimization": "PPE"
+      },
+      "user_can_override": true,
+      "if_no_budget_row": "dừng và báo",
+      "_note": "C23, C24"
+    }
+  },
+  "adset": {
+    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kids/marketing/adset.md",
+    "defaults": {
+      "_note": "S7, S9–S15. Áp dụng khi người dùng không nói khác",
+      "schedule": {
+        "timezone": "Asia/Saigon",
+        "evaluated_at": "apply",
+        "from_budget_sheet": false,
+        "start": "ngay, không gửi start_time",
+        "start_exceptions": "không có — kể cả PRM, không đặt start_time theo ngày bắt đầu khuyến mại",
+        "late_cutoff": "20:00",
+        "start_if_at_or_after_cutoff": "00:00 hôm sau",
+        "if_start_in_next_month": "dừng và hỏi",
+        "end_time": {
+          "default": "không gửi",
+          "AWO": null,
+          "PRM": {
+            "a_within_month_same_as_campaign": null,
+            "b_ends_before_campaign": "23:59 ngày kết thúc của bài (vd. chỉ cuối tuần → Chủ nhật)",
+            "unspecified": "mặc định loại a: không gửi end_time, không hỏi; chỉ đặt end_time khi người dùng nêu ngày kết thúc (2026-12-24)",
+            "weekly_recurring": "mỗi tuần một ad set riêng, end_time theo tuần đó; không dùng lại bài tuần trước, chỉ bật lại ad set cũ khi người dùng chỉ thị riêng",
+            "max": "ngày cuối tháng của campaign"
+          },
+          "without_end_time": "cảnh báo chi tiêu + thời gian; cuối tháng tắt qua plan (campaign C17, C18)"
+        },
+        "activate_after_cutoff": "warn",
+        "_note": "S10, S16, S17",
+        "promo_until_weekend": "chạy từ lúc set (S10) đến 23:59 Chủ nhật; ngân sách S18 (c) chia theo số ngày đó"
+      },
+      "advantage_audience": 0,
+      "placements": "advantage_plus (không gửi danh sách placement)",
+      "bid_strategy": "LOWEST_COST_WITHOUT_CAP",
+      "locations": "theo region, xem targeting_within_region",
+      "detailed_targeting": "none",
+      "custom_audiences": "none",
+      "excluded_audiences": "none",
+      "frequency_control": {
+        "applies_to": "Reach + CPR",
+        "event": "IMPRESSIONS",
+        "max_frequency": 5,
+        "interval_days": 7
+      },
+      "billing_event": "IMPRESSIONS",
+      "destination_type": {
+        "Engage_PPE": "ON_POST",
+        "Reach": null,
+        "note": "Ads Manager: Conversion location = On your ad; kiểm lại ở lần tạo thật đầu tiên"
+      }
+    },
+    "category_post_budget": {
+      "base_daily_vnd": 100000,
+      "target_spend_per_post_vnd": 3000000,
+      "max_daily_vnd": 400000,
+      "facebook_warning_daily_vnd": 500000,
+      "round_to_vnd": 10000,
+      "catch_up": {
+        "gap": "số đã chi trung bình của các post đang chạy (trừ post có ngày dừng); chưa có post thì base × số ngày đã qua của tháng",
+        "milestones_daily_vnd": [400000, 200000, 100000],
+        "start_at_200k_if_gap_at_most_vnd": 700000,
+        "days_at_200k_only": "max(2, gap / 100000)",
+        "days_at_400k": "a >= 2",
+        "days_at_200k_after_400k": [2, 3],
+        "choose": "300000 × a + 100000 × b gần gap nhất, bằng nhau thì chi ít hơn",
+        "if_short_by_more_than_vnd": 100000,
+        "if_cannot_catch_up": "giữ 400000 đến hết tháng"
+      },
+      "adjustment": {
+        "decrease": "tự do, hạ lần lượt từng mốc",
+        "increase_max_pct": 20,
+        "min_days_between_changes": 2,
+        "preferred_days_between_changes": [2, 3],
+        "if_user_asks_sooner": "cảnh báo rồi làm theo"
+      },
+      "with_end_date": {
+        "applies_to": "ad set có end_time (thường là PRM), không xét số ngày",
+        "min_total_vnd": 1000000,
+        "daily": "min_total / số ngày, trong khoảng base..max_daily"
+      },
+      "if_over_campaign_total": "đưa 2 phương án cho người dùng chọn",
+      "user_can_override": true,
+      "_note": "S18–S20. Áp dụng camp branding (Reach, Engage) của Category"
+    },
+    "category_audience": {
+      "MeBau": {
+        "age_min": 18,
+        "age_max": 35,
+        "gender": "female",
+        "languages": "all"
+      },
+      "default": {
+        "age_min": 22,
+        "age_max": 44,
+        "gender": "all",
+        "languages": "all"
+      }
+    },
+    "new_post": {
+      "_note": "adset.md S21–S24 và quy trình Thêm bài mới. CLI chưa có lệnh",
+      "applies_to_tracks": [
+        "Category"
+      ],
+      "method": "luôn tạo ad set mới, không nhân bản (/copies bị guard chặn)",
+      "template_adset": {
+        "optional": true,
+        "keep": [
+          "location",
+          "age",
+          "gender",
+          "language",
+          "placement",
+          "bid_strategy",
+          "frequency_control",
+          "audience"
+        ],
+        "always_recompute": [
+          "name",
+          "daily_budget",
+          "start_time",
+          "end_time",
+          "ad_creative"
+        ],
+        "if_none": "mặc định S7–S18",
+        "deviation_from_rules": "đánh dấu trong plan, người dùng quyết"
+      },
+      "campaign_search": {
+        "match": "mọi thành phần tên gồm year/month, bỏ qua |AI, tính cả camp đang tắt",
+        "scope": "cùng tháng với dòng ngân sách",
+        "if_one": "tạo ad set mới trong campaign đó",
+        "if_none_or_only_other_month": "tạo campaign mới theo naming mục 1, 1 ad set, 1 ad, PAUSED",
+        "if_multiple": "dừng và hỏi"
+      },
+      "name_forbidden": [
+        "Copy",
+        "- Copy",
+        "v{N}"
+      ]
+    }
+  },
+  "ad": {
+    "_todo": "xem rules/kids/marketing/ad.md",
+    "ads_per_adset": 1
+  },
+  "rollout": {
+    "_note": "Quy tắc được chốt tuần tự theo từng nền tảng, mỗi nền tảng lần lượt từng thành phần. Thành phần chưa chốt: tạm theo Taxonomy.",
+    "platforms": {
+      "Facebook": {
+        "status": "in_progress",
+        "final": [
+          "campaign.structure",
+          "campaign.separator",
+          "ad.ai_prefix",
+          "campaign.objective",
+          "campaign.budget_group (shared)",
+          "campaign.region (shared)",
+          "campaign.category_level_1 (shared)",
+          "campaign.year",
+          "campaign.month",
+          "campaign.optimization[Reach]",
+          "campaign.optimization[Engage]",
+          "campaign.optimization[Traffic]",
+          "campaign.optimization.conversion_codes[CPA,Purchase,ROAS]",
+          "campaign.optimization[Lead] (trừ Purchase)",
+          "campaign.optimization[App]",
+          "campaign.optimization[Sales]",
+          "ad.name",
+          "adcreative.name"
+        ]
+      },
+      "Google": {
+        "status": "not_started"
+      },
+      "TikTok": {
+        "status": "not_started"
+      },
+      "Zalo": {
+        "status": "not_started"
+      },
+      "Shared": {
+        "status": "in_progress",
+        "final": [
+          "budget_group",
+          "region",
+          "category_level_1"
+        ]
+      }
+    }
+  },
+  "planned_commands": {
+    "audit": "chỉ đọc: rà tên, dòng ngân sách, optimization vs optimization_goal/sự kiện thật, |AI đúng loại camp — chưa có code"
+  }
+}

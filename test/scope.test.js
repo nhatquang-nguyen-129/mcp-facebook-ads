@@ -3,10 +3,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../src/guard/index.js';
 import { guardConfig } from '../src/config.js';
-import { panic } from '../src/panic.js';
 import { createClient } from '../src/meta.js';
 
-const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
+const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true });
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
 const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
 const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });
@@ -63,12 +62,45 @@ describe('Phạm vi agent', () => {
     }
   });
   test('thiếu scope => từ chối', () => rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, { config: { ...CFG, scope: undefined }, target: camp(CAT) }), 'CONFIG'));
-  test('emergency chỉ mở cho việc TẮT campaign', () => {
+  test('emergency chỉ mở cho việc TẮT ad hoặc campaign', () => {
     const e = { emergency: true };
     assert.doesNotThrow(() => update(camp('[AI] cũ'), { status: 'PAUSED' }, e));
+    assert.doesNotThrow(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'PAUSED' }, e));
     rejects(() => update(camp(LOCAL), { status: 'ACTIVE' }, e));
+    rejects(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'ACTIVE' }, e));
     rejects(() => update(camp(LOCAL), { status: 'PAUSED', daily_budget: 1_000_000 }, e));
     rejects(() => update(camp(LOCAL, { type: 'adset' }), { status: 'PAUSED' }, e));
   });
-  test('panic.js truyền cờ emergency', () => assert.match(panic.toString(), /emergency: true/));
+  test('không có cờ emergency thì tắt ad ngoài phạm vi vẫn bị chặn', () => {
+    rejects(() => update(camp('[AI] ad', { type: 'ad', campaign_name: LOCAL }), { status: 'PAUSED' }));
+  });
+});
+
+describe('Meta client asPage', () => {
+  test('lấy Page token một lần, chỉ dùng để đọc, che token trong lỗi (fetch giả)', async (t) => {
+    const calls = [];
+    t.mock.method(globalThis, 'fetch', async (url, opts) => {
+      const auth = opts.headers.Authorization;
+      calls.push([String(url).replace(/\?.*/, ''), auth]);
+      const json = String(url).includes('fields=access_token')
+        ? { id: '123', access_token: 'PAGE_TOKEN_SECRET_123' }
+        : String(url).includes('/123_2')
+          ? { error: { message: 'loi token PAGE_TOKEN_SECRET_123', code: 100 } }
+          : { id: '123_1' };
+      return { ok: !json.error, status: json.error ? 400 : 200, text: async () => JSON.stringify(json) };
+    });
+    const client = createClient({ apiVersion: 'v24.0', token: 'SYSTEM_TOKEN_GIA' });
+    const page = await client.asPage('123');
+    assert.deepEqual(Object.keys(page).sort(), ['get', 'getAll']);
+    await page.get('/123_1', { fields: 'id' });
+    await (await client.asPage('123')).get('/123_1');
+    assert.deepEqual(calls.map((c) => c[1]), ['Bearer SYSTEM_TOKEN_GIA', 'Bearer PAGE_TOKEN_SECRET_123', 'Bearer PAGE_TOKEN_SECRET_123']);
+    await assert.rejects(page.get('/123_2'), (e) => !e.message.includes('PAGE_TOKEN_SECRET_123'));
+    await assert.rejects(client.asPage('abc'), /không hợp lệ/);
+  });
+
+  test('Page không trả access_token: báo gán Page cho system user', async (t) => {
+    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ id: '124' }) }));
+    await assert.rejects(createClient({ apiVersion: 'v24.0', token: 'x' }).asPage('124'), /gán Page này cho system user/);
+  });
 });
