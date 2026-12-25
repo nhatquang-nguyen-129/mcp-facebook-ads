@@ -262,8 +262,8 @@ function checkSpendCap(value, cfg, where) {
 
 /**
  * Ngân sách trọn đời khi tạo ad set: chỉ cho camp Livestream (campaign.md C27) của business có khai báo live trong post-ads.json.
- * Điều kiện: optimization_goal đúng của live, có end_time trong tương lai, không kèm daily_budget, không vượt trần tuyệt đối maxLifetimeBudget.
- * Mức nhắc (warn_lifetime_budget) chỉ là cảnh báo ở plan, không ở đây.
+ * Điều kiện: optimization_goal đúng của live, có end_time trong tương lai, không kèm daily_budget.
+ * Không có trần số tiền (người dùng chốt 2026-12-25): số lớn chỉ cảnh báo ở plan (warn_lifetime_budget), người duyệt quyết định.
  */
 function checkLiveLifetime(params, cfg, now) {
   if (!cfg.liveOptimizationGoal || params.optimization_goal !== cfg.liveOptimizationGoal) {
@@ -273,11 +273,7 @@ function checkLiveLifetime(params, cfg, now) {
   const end = parseTime(params.end_time, 'end_time');
   if (end === null) fail('LIFETIME_NO_END', 'Tạo ad set live: lifetime_budget bắt buộc kèm end_time.');
   if (end <= now) fail('INVALID_TIME', 'Tạo ad set live: end_time phải là thời điểm trong tương lai.');
-  const amount = parseVnd(params.lifetime_budget, 'lifetime_budget');
-  if (!Number.isSafeInteger(cfg.maxLifetimeBudget) || cfg.maxLifetimeBudget <= 0) fail('CONFIG', 'maxLifetimeBudget không hợp lệ.');
-  if (amount > cfg.maxLifetimeBudget) {
-    fail('BUDGET_CAP', `lifetime_budget ${formatVnd(amount)} vượt trần META_MAX_LIFETIME_BUDGET ${formatVnd(cfg.maxLifetimeBudget)}.`);
-  }
+  parseVnd(params.lifetime_budget, 'lifetime_budget'); // chỉ kiểm là số nguyên VNĐ dương
 }
 
 /**
