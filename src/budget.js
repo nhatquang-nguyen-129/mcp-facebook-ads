@@ -347,6 +347,7 @@ export function budgetIssues(b) {
  *   - Camp đang bật (và camp plan định chạy: targetId, camp mới): tính theo spend_cap.
  *   - Camp đang bật chưa có spend_cap (thường là camp tạo tay): bắt buộc đặt bằng phần còn lại nếu ≥ mức tối thiểu, không thì để trống.
  *   - Sửa spend_cap của camp có sẵn: Meta chỉ cho khi mức mới ≥ số đã chi + mức tối thiểu; không đủ thì giữ nguyên và cảnh báo.
+ *   Số đã chi = số đã chi trong tháng của camp (người dùng chốt 2026-12-25; camp Category chỉ chạy một tháng).
  *   - Camp mới nhất (camp tạo trong plan, hoặc camp bật tạo gần nhất) nhận phần còn lại: Total − phần của các camp khác.
  *     Total trong sheet đổi giữa tháng thì phần chênh vào camp này (C21).
  * b: kết quả lookup (found, total, campaigns[{ id, name, status, spend_cap, created_time, spent }]).
