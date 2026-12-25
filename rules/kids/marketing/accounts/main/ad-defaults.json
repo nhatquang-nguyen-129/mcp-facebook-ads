@@ -1,13 +1,33 @@
 {
-  "_note": "Giá trị cố định gửi kèm mỗi creative / ad tạo từ bài có sẵn (Use existing post). Guard bắt đúng các giá trị này; sửa ở đây là đổi quy tắc, không sửa code. Các bật/tắt cố định (multi-advertiser ads, Advantage+ creative đều tắt) và danh sách field được gửi nằm trong guard, không nới được từ file này.",
+  "_note": "Giá trị mặc định gửi kèm mỗi creative / ad tạo từ bài có sẵn (Use existing post). Mỗi giá trị ghi { required, default }: có default thì agent luôn áp khi người dùng không nói gì, plan chỉ thông báo; required = true mà thiếu default thì server từ chối khởi động; required = false và default = null thì bỏ qua, không gửi (ad.md A5). Guard bắt đúng các giá trị này; các bật/tắt cố định (multi-advertiser ads, Advantage+ creative đều tắt) và danh sách field được gửi nằm trong guard.",
   "creative": {
-    "url_tags": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}"
+    "url_tags": {
+      "required": false,
+      "default": "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}"
+    }
   },
   "ad": {
     "_tracking_specs": "Mục Tracking của ad trên Ads Manager, giống ad tạo tay: Website events = Pixel (dataset chung của Business Manager), App events = app KidsPlaza (SDK), không Offline events. null = không gửi và guard chặn nếu có gửi.",
-    "tracking_specs": [
-      { "action.type": ["offsite_conversion"], "fb_pixel": ["717758208292927"] },
-      { "action.type": ["app_custom_event"], "application": ["389408764508634"] }
-    ]
+    "tracking_specs": {
+      "required": false,
+      "default": [
+        {
+          "action.type": [
+            "offsite_conversion"
+          ],
+          "fb_pixel": [
+            "717758208292927"
+          ]
+        },
+        {
+          "action.type": [
+            "app_custom_event"
+          ],
+          "application": [
+            "389408764508634"
+          ]
+        }
+      ]
+    }
   }
 }

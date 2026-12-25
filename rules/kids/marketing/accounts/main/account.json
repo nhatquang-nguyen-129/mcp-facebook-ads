@@ -2,5 +2,12 @@
   "_note": "Thông tin của tài khoản ACCOUNT=main (COMPANY=kids, DEPARTMENT=marketing). Không bí mật. Token, ID tài khoản quảng cáo, ID sheet ngân sách nằm ở Secret Manager.",
   "environment": "prod",
   "label": "KidsPlaza",
-  "allow_activate": true
+  "allow_activate": true,
+  "allow_create": true,
+  "tracks": [
+    "Category",
+    "HeroSKU",
+    "Local"
+  ],
+  "_tracks": "Mở y hệt tài khoản test khi lên prod (người dùng chốt 2026-12-25): agent tạo campaign / ad set / ad từ bài có sẵn (mọi thứ PAUSED) trong Category, HeroSKU, Local; bật qua plan → duyệt (allow_activate)."
 }

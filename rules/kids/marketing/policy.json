@@ -14,7 +14,6 @@
       "ngành hàng",
       "định dạng bài viết nếu không xác định được",
       "bài viết",
-      "thời hạn của bài PRM",
       "angle, content, type trong tên ad set"
     ],
     "_note": "README.md, mục Nguyên tắc mặc định"
@@ -2762,7 +2761,7 @@
           "PRM": {
             "a_within_month_same_as_campaign": null,
             "b_ends_before_campaign": "23:59 ngày kết thúc của bài (vd. chỉ cuối tuần → Chủ nhật)",
-            "unspecified": "hỏi người dùng là loại a hay b",
+            "unspecified": "mặc định loại a: không gửi end_time, không hỏi; chỉ đặt end_time khi người dùng nêu ngày kết thúc (2026-12-24)",
             "weekly_recurring": "mỗi tuần một ad set riêng, end_time theo tuần đó; không dùng lại bài tuần trước, chỉ bật lại ad set cũ khi người dùng chỉ thị riêng",
             "max": "ngày cuối tháng của campaign"
           },

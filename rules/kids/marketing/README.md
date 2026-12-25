@@ -54,7 +54,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
 | Mọi tầng | Trạng thái khi tạo | `PAUSED` (bắt buộc, chưa được đổi) | campaign C1 |
 
-**Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được); thời hạn của bài `PRM`;
+**Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được);
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
 
 ## Đánh dấu phần do công cụ tạo
@@ -72,7 +72,7 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, tối ưu, lịch chạy, placement, ngân sách; **quy trình thêm bài mới** |
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
 | [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
-| [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường prod/test, tên hiển thị, `allow_activate`: agent có được bật đối tượng không; `test` = false), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. Tài khoản thử (BM dự phòng) nằm ở bản copy riêng `rules-test/kids/marketing/`, không ở đây. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
+| [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường, tên hiển thị, `allow_activate`: agent có được bật đối tượng không, `allow_create`: có được tạo mới không, `tracks`: track agent được làm), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
 | [pages.json](accounts/main/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
 | [ad-defaults.json](accounts/main/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
