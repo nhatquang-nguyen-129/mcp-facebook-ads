@@ -45,7 +45,7 @@ describe('Ngữ cảnh triển khai', () => {
     assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, K_SERVICE: 'meta-ads-agent' }), /Từ chối khởi động/);
   });
   test('ACCOUNT chưa có thư mục rule => từ chối khởi động', () => {
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'khongco' }), /account\.json/);
+    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'khongco' }), /accounts\/khongco/);
   });
 });
 
@@ -66,7 +66,7 @@ describe('Tài khoản main', () => {
     assert.ok(c.budgetSheet, 'có budget-sheet.json');
   });
   test('không còn tài khoản test trong rule', () => {
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /account\.json/);
+    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /accounts\/test/);
   });
   test('account.json sai => từ chối', () => {
     assert.throws(() => parseAccount({ environment: 'staging', label: 'x' }), /environment/);

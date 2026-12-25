@@ -8,7 +8,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
@@ -91,18 +91,36 @@ export function loadLogo(rulesDir) {
   return buf;
 }
 
-export function policyVersion(rulesDir) {
+/**
+ * Phiên bản bộ rule: version code + băm toàn bộ file trong thư mục rule của service. Đường dẫn băm tính từ gốc rules/
+ * (gồm cả {COMPANY}/{DEPARTMENT}), nên hai business có nội dung rule giống hệt nhau vẫn ra phiên bản khác nhau.
+ */
+export function policyVersion(rulesDir, rulesRoot = PATHS.rules) {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const h = createHash('sha256');
   const walk = (d) => {
     for (const name of readdirSync(d).sort()) {
       const p = join(d, name);
       if (statSync(p).isDirectory()) walk(p);
-      else h.update(relative(rulesDir, p)).update('\0').update(readFileSync(p)).update('\0');
+      else h.update(relative(rulesRoot, p).split(sep).join('/')).update('\0').update(readFileSync(p)).update('\0');
     }
   };
   walk(rulesDir);
   return `${pkg.version}+${h.digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Rule chỉ lấy từ đúng rules/{COMPANY}/{DEPARTMENT} (và accounts/{ACCOUNT}) theo biến môi trường của service.
+ * Không có thư mục thì từ chối khởi động: không có rule mặc định, không mượn rule của business hay phòng ban khác.
+ */
+export function assertRuleDirs(rules, dep) {
+  const label = deploymentLabel(dep);
+  if (!existsSync(rules.dir) || !statSync(rules.dir).isDirectory()) {
+    throw new Error(`Không có thư mục rule rules/${dep.company}/${dep.department} cho ${label}. Từ chối khởi động (không dùng rule của business khác).`);
+  }
+  if (!existsSync(rules.accountDir) || !statSync(rules.accountDir).isDirectory()) {
+    throw new Error(`Không có thư mục rule rules/${dep.company}/${dep.department}/accounts/${dep.account} cho ${label}. Từ chối khởi động.`);
+  }
 }
 
 function intEnv(v, def, name) {
@@ -119,6 +137,7 @@ function intEnv(v, def, name) {
 export function buildConfig(secrets, env = process.env, { pages, adDefaults, account } = {}) {
   const deployment = checkEnvironment(env);
   const rules = rulePaths(PATHS.rules, deployment);
+  assertRuleDirs(rules, deployment);
   const acct = account ?? loadAccount(rules.accountDir);
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
   if (!token) throw new Error('Secret token Meta trống (con người tự thêm trên Secret Manager).');
