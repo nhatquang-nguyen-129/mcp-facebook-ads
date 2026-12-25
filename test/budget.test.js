@@ -94,7 +94,7 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     assert.doesNotMatch(planHtmlInfo(plan, { id: '1', name: 'x' }), /Total/);
     // ngân sách nằm trong khung campaign (đã có), đứng đầu khung campaign, trước thẻ campaign có sẵn
     const html = planHtmlSections(plan);
-    assert.match(html, /sec-campaign"[\s\S]*<\/summary><div class="op op-budget">[\s\S]*m122026 · row 2[\s\S]*Already exists[\s\S]*sec-adset"/);
+    assert.match(html, /sec-campaign"[\s\S]*<\/summary><h3 class="grp">Budget found<\/h3><div class="op op-budget">[\s\S]*m122026 · row 2[\s\S]*Already exists[\s\S]*sec-adset"/);
     assert.doesNotMatch(html, /info-budget/);
     assert.match(html, /<span>Total<\/span><b>11\.500\.000 ₫<\/b>/);
     assert.match(html, /<span>Spent this month<\/span><b>4\.000\.000 ₫<\/b>[\s\S]*<span>Remaining<\/span><b class="">7\.500\.000 ₫<\/b>/);

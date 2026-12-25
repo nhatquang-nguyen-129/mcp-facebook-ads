@@ -296,10 +296,10 @@ function budgetHtml(b, withName = false) {
   const vnd = (v) => escapeHtml(formatVnd(v));
   const head = `<div class="op-h"><span class="sl">Budget sheet</span>${b.found ? `<span class="bsrc">${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</span>` : ''}</div>`;
   const name = withName ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
-  if (!b.found) return `<div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div></div>`;
+  if (!b.found) return `<h3 class="grp">No budget found</h3><div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div></div>`;
   const signed = (v) => (v > 0 ? `+${formatVnd(v)}` : formatVnd(v));
   const na = (v, f) => (v === null || v === undefined ? 'Unavailable' : f(v));
-  return `<div class="op op-budget">${head}${name}<div class="kv">
+  return `<h3 class="grp">Budget found</h3><div class="op op-budget">${head}${name}<div class="kv">
 <span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${escapeHtml(signed(b.adjusted))}</b><span>Additional</span><b>${vnd(b.additional)}</b>
 <span>Total</span><b>${vnd(b.total)}</b>
 <span>Spent this month</span><b>${na(b.spent, vnd)}</b>
