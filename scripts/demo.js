@@ -69,7 +69,7 @@ const CAMP_NUTRITION = `Engage|KIDS|NAT|Nutrition|${ym}|PPE|Category|SuaBot|SuaB
 
 function fakeMeta() {
   const db = {
-    120000000000001: { id: '120000000000001', type: 'campaign', name: CAMP_DIAPER, objective: 'OUTCOME_ENGAGEMENT', account_id: ACCOUNT_ID, status: 'PAUSED', effective_status: 'PAUSED' },
+    120000000000001: { id: '120000000000001', type: 'campaign', name: CAMP_DIAPER, objective: 'OUTCOME_ENGAGEMENT', buying_type: 'AUCTION', special_ad_categories: [], account_id: ACCOUNT_ID, status: 'PAUSED', effective_status: 'PAUSED' },
     120000000000002: { id: '120000000000002', type: 'adset', name: 'NAT|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '100000', campaign_name: CAMP_DIAPER },
     120000000000003: { id: '120000000000003', type: 'adset', name: 'NOR|All|2244|Broad|Post|PRM|Announcement|Other|HotDeal', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '400000', campaign_name: CAMP_DIAPER },
   };

@@ -159,9 +159,12 @@ describe('plan_post_ads', () => {
     assert.deepEqual(plan.ops.map((o) => o.path.split('/').pop()), ['adsets', 'adcreatives', 'ads']);
     assert.equal(plan.ops[0].params.campaign_id, '777');
     assert.match(plan.description, /campaign có sẵn/);
-    assert.deepEqual(plan.parent_campaign, { id: '777', name: CAT });
+    assert.equal(plan.parent_campaign.id, '777');
+    assert.equal(plan.parent_campaign.name, CAT);
+    assert.equal(plan.parent_campaign.objective, 'OUTCOME_ENGAGEMENT');
     const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
-    assert.match(camp, /No changes · new ad set goes into existing campaign[\s\S]*ID 777/);
+    assert.match(camp, /Already exists \(1\)[\s\S]*lvl-campaign">Campaign<\/span><span class="stt[^"]*">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
+    assert.doesNotMatch(camp, /New \(/);
   });
 
   test('camp cũ có đuôi |AI vẫn coi là trùng tên', async () => {

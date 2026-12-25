@@ -66,7 +66,7 @@ function postFormat(post, formats) {
 
 /** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
 async function findCampaigns(client, cfg, name) {
-  const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,effective_status,daily_budget,lifetime_budget' }, 10);
+  const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories' }, 10);
   return rows.filter((c) => c.name === name || c.name === name + AI_SUFFIX);
 }
 
@@ -292,7 +292,11 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
   );
   plan.page = { id: String(pr.page?.id || storyId.split('_')[0]), name: pr.page?.name ?? pr.post?.from?.name ?? null }; // trang duyệt: phần Page
-  if (existing) plan.parent_campaign = { id: String(existing.id), name: existing.name ?? null }; // trang duyệt ghi rõ camp có sẵn ở phần Campaign
+  // Trang duyệt hiện campaign có sẵn ở phần Campaign (nhãn "Already exists"), cùng các trường như khi tạo mới.
+  if (existing) {
+    const keep = ['objective', 'status', 'effective_status', 'buying_type', 'daily_budget', 'lifetime_budget', 'spend_cap', 'special_ad_categories'];
+    plan.parent_campaign = { id: String(existing.id), name: existing.name ?? null, ...Object.fromEntries(keep.filter((k) => existing[k] !== undefined).map((k) => [k, existing[k]])) };
+  }
   plan.ops = ops;
   plan.warnings = warnings;
   plan.notes = notes;

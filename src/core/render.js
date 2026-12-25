@@ -161,7 +161,7 @@ function createFields(cls, p, op, plan) {
     out.push(['Campaign objective', label(OBJECTIVE, p.objective)]);
     if (p.buying_type) out.push(['Buying type', label(BUYING, p.buying_type)]);
     out.push(['Budget', p.daily_budget ? `Advantage+ campaign budget · ${formatVnd(Number(p.daily_budget))} daily` : 'Ad set budget (Advantage+ campaign budget off)']);
-    out.push(['Campaign spending limit', p.spend_cap ? formatVnd(Number(p.spend_cap)) : 'None']);
+    out.push(['Campaign spending limit', Number(p.spend_cap) > 0 ? formatVnd(Number(p.spend_cap)) : 'None']);
     if (Array.isArray(p.special_ad_categories)) out.push(['Special ad categories', p.special_ad_categories.length ? p.special_ad_categories.join(', ') : 'None']);
   } else if (cls === 'adset') {
     const t = p.targeting ?? {};
@@ -309,7 +309,11 @@ export function planHtmlSections(plan) {
     const n = create.length + update.length;
     let empty = '<div class="none">No changes</div>';
     if (key === 'campaign' && !n && parent) {
-      empty = `<div class="none">No changes · new ad set goes into existing campaign <b>${escapeHtml(parent.name ?? '')}</b> <span class="id">ID ${escapeHtml(parent.id)}</span></div>`;
+      // Campaign có sẵn: cùng kiểu thẻ như tạo mới, nhãn "Already exists", không gửi gì lên Meta ở cấp này.
+      const fields = createFields('campaign', parent, {}, plan).filter((f) => f.value !== '—');
+      empty = `<h3 class="grp">Already exists (1)</h3><div class="op op-exist">
+<div class="op-h"><span class="lvl lvl-campaign">Campaign</span>${statusDot(parent.status ?? parent.effective_status)}<span class="act">No changes</span></div>
+${fields.map(fieldHtml).join('')}<div class="fid">ID ${escapeHtml(parent.id)} · the new ad set will be added to this campaign</div></div>`;
     }
     return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} ${n === 1 ? 'change' : 'changes'}</span>` : ''}</h2>
 ${n ? group('New', create, true) + group('Edited', update, false) : empty}</section>`;
