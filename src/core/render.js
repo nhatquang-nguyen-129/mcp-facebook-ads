@@ -40,9 +40,15 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   const lines = [
     `**PLAN ${plan.plan_id}**: ${plan.description}`,
     `Trạng thái: **${STATUS_VI[st] ?? st}** · hết hạn ${formatTimeVN(plan.expires_at)} · ${plan.ops.length} thao tác · tiền VND (1 đơn vị API = 1 ₫)`,
-    '',
-    mdTable(rows(plan), COLS),
   ];
+  const g = planSections(plan);
+  for (const sec of [...SECTIONS, { key: 'other', title: 'Khác' }]) {
+    const items = [...g[sec.key].create, ...g[sec.key].update].map(({ r }) => ({ ...r, action: r.action === 'Tạo' ? 'Tạo mới' : `Điều chỉnh: ${r.action}` }));
+    if (sec.key === 'other' && !items.length) continue;
+    lines.push('', `**${sec.title}**`);
+    if (items.length) lines.push(mdTable(items, COLS));
+    else lines.push(sec.key === 'campaign' && plan.parent_campaign ? `Không thay đổi · thêm vào campaign có sẵn "${plan.parent_campaign.name ?? ''}" (${plan.parent_campaign.id})` : 'Không thay đổi');
+  }
   if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
@@ -104,28 +110,60 @@ export function splitObject(object) {
   return { level: null, cls: 'other', name: s, id: null };
 }
 
-/** Mỗi thao tác một thẻ: nhãn cấp (Campaign / Ad set / Creative / Ad), tên, thay đổi, ghi chú tách thành thẻ nhỏ. */
-export function planHtmlCards(plan) {
-  return rows(plan)
-    .map((r) => {
-      const o = splitObject(r.object);
-      const hasOld = !(r.old === '—' || r.old === undefined || r.old === null || r.old === '');
-      const field = r.field && r.field !== '—' ? `<span class="field">${escapeHtml(r.field)}</span>` : '';
-      const value = r.new && r.new !== '—' ? (hasOld ? `<span class="old">${escapeHtml(r.old)}</span><span class="arrow">→</span><b>${escapeHtml(r.new)}</b>` : `<b>${escapeHtml(r.new)}</b>`) : '';
-      const tags = r.note
-        ? String(r.note)
-            .split(' · ')
-            .filter(Boolean)
-            .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
-            .join('')
-        : '';
-      return `<div class="op">
+/** Một thẻ cho một thao tác: tên, thay đổi (cũ → mới), ghi chú tách thành thẻ nhỏ. */
+function opCard(r, o) {
+  const hasOld = !(r.old === '—' || r.old === undefined || r.old === null || r.old === '');
+  const field = r.field && r.field !== '—' ? `<span class="field">${escapeHtml(r.field)}</span>` : '';
+  const value = r.new && r.new !== '—' ? (hasOld ? `<span class="old">${escapeHtml(r.old)}</span><span class="arrow">→</span><b>${escapeHtml(r.new)}</b>` : `<b>${escapeHtml(r.new)}</b>`) : '';
+  const tags = r.note
+    ? String(r.note)
+        .split(' · ')
+        .filter(Boolean)
+        .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
+        .join('')
+    : '';
+  return `<div class="op">
 <div class="op-h"><span class="lvl lvl-${o.cls}">${escapeHtml(o.level ?? 'Đối tượng')}</span><span class="act">${escapeHtml(r.action ?? '')}</span><span class="n">#${r.n}</span></div>
 <div class="op-name">${escapeHtml(o.name)}${o.id ? ` <span class="id">ID ${escapeHtml(o.id)}</span>` : ''}</div>
 ${field || value ? `<div class="op-c">${field}${value}</div>` : ''}
 ${tags ? `<div class="tags">${tags}</div>` : ''}</div>`;
-    })
-    .join('');
+}
+
+/** Ba phần cố định của trang duyệt. Creative đi cùng phần Ad vì nó chỉ là bài gắn vào ad. */
+export const SECTIONS = [
+  { key: 'campaign', title: 'Campaign', levels: ['campaign'] },
+  { key: 'adset', title: 'Ad set', levels: ['adset'] },
+  { key: 'ad', title: 'Ad', levels: ['creative', 'ad'] },
+];
+
+/** Gom thao tác theo phần (Campaign / Ad set / Ad), trong mỗi phần tách Tạo mới và Điều chỉnh. Thao tác không rõ cấp nằm ở "other". */
+export function planSections(plan) {
+  const out = Object.fromEntries([...SECTIONS.map((s) => [s.key, { create: [], update: [] }]), ['other', { create: [], update: [] }]]);
+  for (const r of rows(plan)) {
+    const o = splitObject(r.object);
+    const sec = SECTIONS.find((s) => s.levels.includes(o.cls))?.key ?? 'other';
+    out[sec][r.action === 'Tạo' ? 'create' : 'update'].push({ r, o });
+  }
+  return out;
+}
+
+/** HTML ba phần cho trang duyệt; phần không có thao tác ghi "Không thay đổi". */
+export function planHtmlSections(plan) {
+  const g = planSections(plan);
+  const group = (label, items) => (items.length ? `<h3 class="grp">${label} (${items.length})</h3>${items.map(({ r, o }) => opCard(r, o)).join('')}` : '');
+  const parent = plan.parent_campaign;
+  const sec = (key, title) => {
+    const { create, update } = g[key];
+    const n = create.length + update.length;
+    let empty = '<div class="none">Không thay đổi</div>';
+    if (key === 'campaign' && !n && parent) {
+      empty = `<div class="none">Không thay đổi · ad set mới thêm vào campaign có sẵn: <b>${escapeHtml(parent.name ?? '')}</b> <span class="id">ID ${escapeHtml(parent.id)}</span></div>`;
+    }
+    return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} thay đổi</span>` : ''}</h2>
+${n ? group('Tạo mới', create) + group('Điều chỉnh', update) : empty}</section>`;
+  };
+  const other = g.other.create.length + g.other.update.length;
+  return SECTIONS.map((s) => sec(s.key, s.title)).join('') + (other ? sec('other', 'Khác') : '');
 }
 
 export { STATUS_VI };

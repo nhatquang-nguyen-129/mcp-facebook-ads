@@ -169,7 +169,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,
     allowedEmails,
-    planTtlHours: intEnv(env.PLAN_TTL_HOURS, 4, 'PLAN_TTL_HOURS'),
+    planTtlMinutes: intEnv(env.PLAN_TTL_MINUTES, 5, 'PLAN_TTL_MINUTES'), // link duyệt chỉ dùng được trong số phút này kể từ lúc lập plan
     maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
     policyVersion: policyVersion(rules.dir),
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',

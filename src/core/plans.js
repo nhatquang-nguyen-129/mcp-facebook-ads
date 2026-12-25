@@ -219,7 +219,7 @@ export async function savePlan(store, cfg, plan, { requestedBy, via = 'mcp', now
     created_at: new Date(now).toISOString(),
     created_via: via,
     requested_by: requestedBy || null,
-    expires_at: new Date(now + cfg.planTtlHours * 3_600_000).toISOString(),
+    expires_at: new Date(now + cfg.planTtlMinutes * 60_000).toISOString(),
     approval: null,
     apply_started_at: null,
     result: null,

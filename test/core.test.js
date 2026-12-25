@@ -5,7 +5,7 @@ import { createMemoryStore } from '../src/store/memory.js';
 import { buildSetBudgetPlan, buildSetStatusPlan, savePlan, approvePlan, rejectPlan, planHash, STATUS } from '../src/core/plans.js';
 import { applyPlan } from '../src/core/apply.js';
 import { setHalt, pauseAiObjects } from '../src/core/emergency.js';
-import { planMarkdown, planSummary, planHtmlCards } from '../src/core/render.js';
+import { planMarkdown, planSummary, planHtmlSections } from '../src/core/render.js';
 import { GuardError, HaltError } from '../src/guard/index.js';
 import { startOfDayVN } from '../src/format.js';
 import { testConfig, fakeClient, CAT, LOCAL } from './helpers.js';
@@ -27,7 +27,7 @@ describe('Lập plan', () => {
     const { rec, client, cfg } = await setup();
     assert.equal(rec.status, STATUS.PENDING);
     assert.equal(rec.sha256, planHash(rec));
-    assert.equal(Date.parse(rec.expires_at) - Date.parse(rec.created_at), 4 * 3_600_000);
+    assert.equal(Date.parse(rec.expires_at) - Date.parse(rec.created_at), 5 * 60_000); // link duyệt hết hạn sau 5 phút
     assert.equal(client.posts.length, 0);
     assert.match(rec.plan_id, /^pl_\d{8}T\d{6}_[0-9a-f]{12}$/);
     assert.equal(rec.ops[0].params.daily_budget, '1100000'); // VND: không nhân 100
@@ -202,10 +202,18 @@ describe('Trình bày cho điện thoại', () => {
     assert.equal(planSummary(plan), 'Đổi ngân sách ngày ×2 · ngân sách ngày 0 ₫');
     assert.equal(planSummary(a), 'Đổi ngân sách ngày · ngân sách ngày +100.000 ₫');
     assert.equal(planSummary(b), 'Đổi ngân sách ngày · ngân sách ngày -100.000 ₫');
-    const html = planHtmlCards(b);
+    const html = planHtmlSections(b);
     assert.ok(!html.includes('<b>x</b>'));
     assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫<\/b>/);
     assert.match(html, /class="lvl lvl-adset">Ad set</);
+    // ba phần cố định; đổi ngân sách nằm ở Ad set, mục Điều chỉnh; Campaign và Ad không thay đổi
+    const secs = [...html.matchAll(/<section class="panel sec sec-(\w+)">/g)].map((m) => m[1]);
+    assert.deepEqual(secs, ['campaign', 'adset', 'ad']);
+    const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
+    assert.match(adset, /Điều chỉnh \(1\)/);
+    assert.doesNotMatch(adset, /Tạo mới/);
+    assert.match(html.split('sec-campaign')[1].split('sec-adset')[0], /Không thay đổi/);
+    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });
 

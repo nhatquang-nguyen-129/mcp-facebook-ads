@@ -46,7 +46,7 @@ export function testConfig(over = {}) {
     namePrefix: '[AI]',
     publicUrl: 'http://localhost:8080',
     allowedEmails: ['owner@example.com'],
-    planTtlHours: 4,
+    planTtlMinutes: 5,
     maxAppliesPerDay: 20,
     policyVersion: 'test',
     googleClientId: 'gid',

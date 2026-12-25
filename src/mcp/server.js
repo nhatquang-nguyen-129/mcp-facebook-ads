@@ -30,7 +30,8 @@ export function instructions(cfg) {
 Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trình bày bảng từ kết quả: đối tượng, trường, cũ → mới, tiền có dấu chấm ngàn, nêu rõ FORCE và cảnh báo.
-3. Đưa link duyệt cho người dùng. Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
+3. Đưa link duyệt cho người dùng (mỗi plan một link riêng, hết hạn sau ${cfg?.planTtlMinutes ?? 5} phút kể từ lúc lập plan; quá hạn thì lập plan mới).
+   Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
    Người duyệt bấm "Duyệt và chạy" thì server gửi lên Meta ngay; bạn KHÔNG cần gọi apply_plan.
 4. Khi người dùng quay lại, gọi get_plan để đọc kết quả thật rồi báo lại. Chỉ gọi apply_plan khi người dùng yêu cầu chạy lại
    một plan đã duyệt mà chưa chạy được (ví dụ do dừng khẩn cấp hoặc giới hạn/ngày).
@@ -99,7 +100,7 @@ export function createMcpServer({ store, client, cfg }) {
       return [
         `Dừng khẩn cấp: ${h?.on ? `**ĐANG BẬT** (bởi ${h.by ?? '?'} lúc ${formatTimeVN(h.at)}${h.reason ? `, lý do: ${h.reason}` : ''})` : 'tắt'}`,
         `Plan đã apply hôm nay: ${n}/${cfg.maxAppliesPerDay}`,
-        `Ngữ cảnh: ${cfg.label} (${cfg.environment}) · bộ rule: ${cfg.policyVersion} · plan hết hạn sau ${cfg.planTtlHours} giờ`,
+        `Ngữ cảnh: ${cfg.label} (${cfg.environment}) · bộ rule: ${cfg.policyVersion} · link duyệt hết hạn sau ${cfg.planTtlMinutes} phút`,
       ].join('\n');
     })
   );

@@ -84,7 +84,7 @@ Trên Cloud Run ([src/core/plans.js](../src/core/plans.js)):
    plan_id: pl_20261222T091500_ab12cd
    ops:     POST /555  { daily_budget: "1100000" }
    status:  pending_approval
-   expires: sau 4 giờ
+   expires: sau 5 phút
    sha256:  mã băm của nội dung ops
    ```
 5. Trả cho Claude bảng markdown và link `<PUBLIC_URL>/approve/pl_20261222T091500_ab12cd`.
@@ -170,7 +170,7 @@ Firestore là nơi lưu trạng thái chung:
 
 | Lưu gì | Vai trò |
 |---|---|
-| **Plan** | Nội dung chính xác sẽ gửi, mã băm, hạn 4 giờ. Lúc bấm duyệt, server lấy plan từ đây ra chạy; Claude không gửi lại nội dung, nên không thể đổi nội dung sau khi người đã xem |
+| **Plan** | Nội dung chính xác sẽ gửi, mã băm, hạn 5 phút. Lúc bấm duyệt, server lấy plan từ đây ra chạy; Claude không gửi lại nội dung, nên không thể đổi nội dung sau khi người đã xem |
 | **Trạng thái duyệt** | `chờ duyệt → đã duyệt → đang chạy → xong / dừng / từ chối / hết hạn`, ai duyệt, lúc nào. Chuyển trạng thái trong transaction, nên bấm hai lần hay chạy song song cũng chỉ chạy một lần |
 | **Audit log** | Mọi sự kiện: tạo plan, duyệt, từng lệnh POST kèm payload và phản hồi của Meta, đăng nhập. Chỉ thêm, không sửa: bằng chứng khi cần tra lại ai đã đổi gì |
 | **Kill switch** | Cờ dừng khẩn cấp. Mọi instance đọc chung một cờ; bật trên `/halt` là cả hệ thống dừng |

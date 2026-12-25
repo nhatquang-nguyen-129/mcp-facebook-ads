@@ -82,7 +82,7 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
 
 1. `get_rules` trước khi lập plan tạo, đổi tên hay đổi ngân sách. Rồi gọi `plan_*`: không ghi gì lên Meta.
 2. Trình bày **bảng** từ kết quả plan: đối tượng, trường, cũ → mới, tiền VNĐ có dấu chấm ngàn, `plan_id`, nêu rõ `FORCE` và cảnh báo.
-3. Đưa **link duyệt**. Chỉ người duyệt được, trên trang `/approve` (đăng nhập Google). Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
+3. Đưa **link duyệt** của đúng plan đó (`/approve/{plan_id}`; mỗi plan một link, hết hạn sau 5 phút kể từ lúc lập, quá hạn thì lập plan mới; không có trang danh sách). Chỉ người duyệt được (đăng nhập Google). Trang duyệt chia 3 phần Campaign / Ad set / Ad, mỗi phần tách Tạo mới và Điều chỉnh. Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
    Người duyệt bấm **"Duyệt và chạy"** thì server gửi lên Meta ngay; Claude không cần gọi `apply_plan`.
 4. Khi người dùng quay lại: `get_plan` để đọc kết quả thật. `apply_plan` chỉ dùng khi người dùng yêu cầu chạy lại plan đã duyệt mà chưa chạy được.
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.

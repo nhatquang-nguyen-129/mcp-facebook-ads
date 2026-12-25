@@ -169,7 +169,7 @@ hoặc khi Claude gọi `apply_plan(plan_id)` theo yêu cầu chạy lại. Cả
 | Chống sửa plan | Hash file khớp index | Hash khớp lúc duyệt; client không ghi được Firestore |
 | Duyệt | Người gõ "duyệt" trong chat, Claude tự giữ quy tắc | Người bấm trên `/approve`, server ghi nhận |
 | Chống chạy lại | Tìm hash trong `logs/actions.jsonl` | Transaction đổi trạng thái |
-| Hạn dùng | Không có | `expires_at`, mặc định 4 giờ |
+| Hạn dùng | Không có | `expires_at`, mặc định 5 phút |
 
 Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy thật, bộ nhớ trong khi chạy test.
 
@@ -264,7 +264,7 @@ Lượt dùng Claude tính vào gói Pro: mỗi lệnh set ads tốn nhiều lư
 ## 12. Cần chốt trước khi bắt đầu
 
 - [x] Tên project: `mcp-ads-external-agent-prod` (chung test và prod), vùng `asia-southeast1`.
-- [ ] Hạn dùng mặc định của plan (đề xuất 4 giờ).
+- [x] Hạn dùng mặc định của plan: 5 phút (người dùng chốt 2026-12-25).
 - [ ] Giới hạn số plan apply mỗi ngày.
 - [ ] Kênh nhận cảnh báo ở giai đoạn 4 (email, Google Chat, Zalo…).
 - [x] Ai viết code v2: người dùng cho Claude toàn quyền với repo (2026-12-22), trừ bí mật phải qua Secret Manager. Sửa `src/guard/`

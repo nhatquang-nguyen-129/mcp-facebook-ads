@@ -50,7 +50,7 @@ const cfg = Object.freeze({
   namePrefix: '[AI]',
   publicUrl: `http://localhost:${PORT}`,
   allowedEmails: [EMAIL],
-  planTtlHours: 4,
+  planTtlMinutes: 5,
   maxAppliesPerDay: 20,
   policyVersion: policyVersion(rules.dir),
   googleClientId: '',

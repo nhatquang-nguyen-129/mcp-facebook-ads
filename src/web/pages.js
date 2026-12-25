@@ -6,7 +6,7 @@
 import express from 'express';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeVN, startOfDayVN } from '../format.js';
-import { planHtmlCards, planSummary, STATUS_VI } from '../core/render.js';
+import { planHtmlSections, planSummary, STATUS_VI } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -15,7 +15,7 @@ import { redact } from '../redact.js';
 export const SESSION_COOKIE = 'mfa_session';
 // Phiên dài để mở link duyệt trên điện thoại không phải đăng nhập lại. Mỗi lần duyệt vẫn cần CSRF + hash của plan.
 export const SESSION_TTL_SEC = 30 * 24 * 3600;
-// Đủ dài để mở trang rồi bấm duyệt trong thời hạn của plan (mặc định 4 giờ).
+// Đủ dài để mở trang rồi bấm duyệt trong thời hạn của plan (mặc định 5 phút).
 const CSRF_TTL_SEC = 6 * 3600;
 
 export function sessionCookie(cfg, email) {
@@ -125,6 +125,9 @@ input[type=text]{font:inherit;font-size:15px;padding:10px 12px;width:100%;border
 input[type=text]:focus{outline:2px solid var(--blue);border-color:transparent}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .empty{text-align:center;padding:28px 16px;color:var(--muted)}
+.sec h2{display:flex;align-items:center;gap:8px}.sec h2 .lvl{font-size:14px;padding:3px 10px}.cnt{font-size:13px;font-weight:400;color:var(--muted)}
+.grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px}.sec h2+.grp{margin-top:4px}
+.none{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 /* Điện thoại: phần lớn thao tác duyệt diễn ra ở đây */
 @media (max-width:600px){
 body{font-size:16px}
@@ -180,7 +183,7 @@ function sendPage(res, status, title, body) {
 function topBar(on) {
   const link = (href, label, key) => `<a href="${href}"${on === key ? ' class="on"' : ''}>${label}</a>`;
   return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="/icon.svg" alt=""><span>Duyệt quảng cáo</span></a>
-<nav class="nav">${link('/approve', 'Plan chờ duyệt', 'approve')}${link('/halt', 'Dừng khẩn cấp', 'halt')}</nav></div></header>`;
+<nav class="nav">${link('/halt', 'Dừng khẩn cấp', 'halt')}</nav></div></header>`;
 }
 
 /** Chip trạng thái plan, màu theo trạng thái. */
@@ -218,22 +221,14 @@ export function createWebRouter({ cfg, store, client }) {
   r.get('/icon.svg', (_req, res) => res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(ICON_SVG));
   r.get('/', (_req, res) => res.redirect(302, '/approve'));
 
-  // ---------- danh sách plan chờ duyệt ----------
-  r.get('/approve', requireUser, async (req, res) => {
-    const now = Date.now();
-    const pending = (await store.listPlans(STATUS.PENDING, 50)).filter((p) => effectiveStatus(p, now) === STATUS.PENDING);
-    const approved = (await store.listPlans(STATUS.APPROVED, 20)).filter((p) => effectiveStatus(p, now) === STATUS.APPROVED);
-    const item = (p) => `<a class="row op" href="/approve/${encodeURIComponent(p.plan_id)}">
-<div class="op-h">${statusChip(effectiveStatus(p, now))}<span class="chip">${escapeHtml(planSummary(p))}</span></div>
-<div class="op-name">${escapeHtml(p.description)}</div>
-<div class="meta">Tạo ${escapeHtml(formatTimeVN(p.created_at))} · hết hạn ${escapeHtml(formatTimeVN(p.expires_at))}${p.warnings?.length ? ` · ⚠️ ${p.warnings.length} cảnh báo` : ''}</div></a>`;
+  // ---------- không có trang danh sách: mỗi plan một link riêng, hết hạn sau cfg.planTtlMinutes phút ----------
+  r.get('/approve', requireUser, (req, res) => {
     send(
       res,
       200,
-      'Plan chờ duyệt',
-      `<section class="panel"><h2>Plan chờ duyệt (${pending.length})</h2>
-${pending.length ? pending.map(item).join('') : '<div class="empty">Không có plan nào đang chờ.<br>Nhờ Claude lập plan rồi quay lại đây.</div>'}</section>
-${approved.length ? `<section class="panel"><h2>Đã duyệt, chưa chạy được (${approved.length})</h2>${approved.map(item).join('')}</section>` : ''}
+      'Duyệt plan',
+      `<section class="panel"><h1>Mỗi plan có một link duyệt riêng</h1>
+<p>Claude gửi link duyệt ngay khi lập plan. Mở đúng link đó để xem và duyệt. Link chỉ dùng được trong <b>${cfg.planTtlMinutes} phút</b> kể từ lúc tạo; quá hạn thì nhờ Claude lập plan mới.</p></section>
 <p class="muted">Đăng nhập: ${escapeHtml(req.userEmail)}</p>`,
       { on: 'approve' }
     );
@@ -242,7 +237,7 @@ ${approved.length ? `<section class="panel"><h2>Đã duyệt, chưa chạy đư�
   // ---------- xem và duyệt một plan ----------
   r.get('/approve/:id', requireUser, async (req, res) => {
     const plan = await store.getPlan(req.params.id);
-    if (!plan) return send(res, 404, 'Không có plan', '<section class="panel"><h1>Không có plan này</h1><p><a href="/approve">Về danh sách plan</a></p></section>', { on: 'approve' });
+    if (!plan) return send(res, 404, 'Không có plan', '<section class="panel"><h1>Không có plan này</h1><p>Kiểm tra lại link Claude đã gửi.</p></section>', { on: 'approve' });
     const st = effectiveStatus(plan);
     const warnings = [
       ...(plan.ops.some((o) => o.force) ? ['Plan có thao tác FORCE (vượt bước tăng ngân sách).'] : []),
@@ -281,7 +276,7 @@ ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).j
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
 ${resultBox}
 ${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}
-<section class="panel"><h2>Thay đổi sẽ gửi lên Meta</h2>${planHtmlCards(plan)}</section>
+${planHtmlSections(plan)}
 ${plan.notes?.length ? `<details class="panel"><summary>Mặc định đã áp theo rule (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
 <details class="panel"><summary>Thông tin kỹ thuật</summary><div class="kv" style="margin-top:10px">
 <span>Plan</span><code>${escapeHtml(plan.plan_id)}</code>

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPostAdsPlan, startOf, endTimeOf } from '../src/core/postads.js';
+import { planHtmlSections } from '../src/core/render.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
 import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
@@ -135,6 +136,11 @@ describe('plan_post_ads', () => {
     assert.ok(ad.tracking_specs);
     assert.ok(plan.warnings.some((w) => /bảng ngân sách/.test(w)));
     assert.equal(plan.action, 'post-ads');
+    assert.equal(plan.parent_campaign, undefined);
+    // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
+    const html = planHtmlSections(plan);
+    for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?Tạo mới \(1\)/);
+    assert.match(html.split('sec-ad"')[1], /Tạo mới \(2\)[\s\S]*lvl-creative[\s\S]*lvl-ad"/);
   });
 
   test('đã có đúng 1 campaign trùng tên (kể cả đang tắt): chỉ thêm ad set + ad vào camp đó', async () => {
@@ -142,6 +148,9 @@ describe('plan_post_ads', () => {
     assert.deepEqual(plan.ops.map((o) => o.path.split('/').pop()), ['adsets', 'adcreatives', 'ads']);
     assert.equal(plan.ops[0].params.campaign_id, '777');
     assert.match(plan.description, /campaign có sẵn/);
+    assert.deepEqual(plan.parent_campaign, { id: '777', name: CAT });
+    const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
+    assert.match(camp, /Không thay đổi · ad set mới thêm vào campaign có sẵn[\s\S]*ID 777/);
   });
 
   test('camp cũ có đuôi |AI vẫn coi là trùng tên', async () => {

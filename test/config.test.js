@@ -69,7 +69,7 @@ describe('buildConfig', () => {
     assert.equal(c.publicUrl, 'https://x.run.app');
     assert.deepEqual(c.allowedEmails, ['owner@example.com', 'b@example.com']);
     assert.equal(c.maxDailyBudget, 2_000_000);
-    assert.equal(c.planTtlHours, 4);
+    assert.equal(c.planTtlMinutes, 5);
     assert.equal(c.label, 'kids · marketing · main');
     assert.match(c.policyVersion, /^\d+\.\d+\.\d+\+[0-9a-f]{12}$/);
   });

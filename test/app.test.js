@@ -179,7 +179,6 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     const p2 = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(p2, /Đang DỪNG KHẨN CẤP/);
     assert.match(p2, /value="apply">Chạy</);
-    assert.match(await (await get('/approve', { Cookie: cookie })).text(), /Đã duyệt, chưa chạy được \(1\)/);
 
     await store.setHalt({ on: false, by: OWNER });
     const run = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'apply' }, { Cookie: cookie });
@@ -198,8 +197,10 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
 
     const planned = await callTool(t.access_token, 'plan_set_status', { status: 'ACTIVE', ids: ['777'] });
     const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
+    // không có trang danh sách: /approve không lộ plan nào, chỉ hướng dẫn mở link riêng
     const list = await (await get('/approve', { Cookie: cookie })).text();
-    assert.match(list, new RegExp(`/approve/${planId}`));
+    assert.doesNotMatch(list, new RegExp(planId));
+    assert.match(list, /link duyệt riêng[\s\S]*5 phút/);
     assert.match(list, /rel="manifest"/);
     const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(detail, /class="bar"/);
