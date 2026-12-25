@@ -212,7 +212,7 @@ function createFields(cls, p, op, plan, creative = null) {
   return out.filter(([, v]) => v !== null && v !== undefined).map(([l, v]) => ({ label: l, value: v }));
 }
 
-const UPDATE_LABEL = { status: 'Status', daily_budget: 'Daily budget', lifetime_budget: 'Lifetime budget', name: 'Name', end_time: 'End date', start_time: 'Start date' };
+const UPDATE_LABEL = { spend_cap: 'Campaign spending limit', status: 'Status', daily_budget: 'Daily budget', lifetime_budget: 'Lifetime budget', name: 'Name', end_time: 'End date', start_time: 'Start date' };
 
 /** Các trường của đối tượng ĐIỀU CHỈNH: tên (không đổi) rồi từng trường cũ → mới. */
 function updateFields(cls, op) {
@@ -227,7 +227,8 @@ function updateFields(cls, op) {
       const n = Number(nw);
       const pct = o ? ` (${n >= o ? '+' : ''}${(((n - o) / o) * 100).toFixed(1)}%)` : '';
       [old, nw] = [o ? formatVnd(o) : '—', formatVnd(n) + pct];
-    } else if (k === 'end_time' || k === 'start_time') [old, nw] = [timeOr(old, '—'), timeOr(nw, '—')];
+    } else if (k === 'spend_cap') [old, nw] = [Number(old) > 0 ? formatVnd(Number(old)) : 'None', formatVnd(Number(nw))];
+    else if (k === 'end_time' || k === 'start_time') [old, nw] = [timeOr(old, '—'), timeOr(nw, '—')];
     out.push({ label: UPDATE_LABEL[k] ?? k, old: old ?? '—', value: nw });
   }
   return out;
@@ -253,7 +254,7 @@ ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
 const COUNT_NOUN = { campaign: ['campaign', 'campaigns'], adset: ['ad set', 'ad sets'], ad: ['ad', 'ads'] };
-const FIELD_EN = { status: 'status', daily_budget: 'daily budget', lifetime_budget: 'lifetime budget', name: 'name', end_time: 'end date', start_time: 'start date' };
+const FIELD_EN = { spend_cap: 'campaign spending limit', status: 'status', daily_budget: 'daily budget', lifetime_budget: 'lifetime budget', name: 'name', end_time: 'end date', start_time: 'start date' };
 
 /**
  * Một dòng tóm tắt bằng tiếng Anh cho phần Summary, dựng từ các thao tác (không dùng plan.description vì đó là tiếng Việt cho Claude).

@@ -39,6 +39,8 @@ export function parseBudgetSheet(json) {
   const bc = json.budget_columns ?? bad('thiếu budget_columns.');
   const lowPct = json.low_remaining_pct ?? 10;
   if (typeof lowPct !== 'number' || lowPct < 0 || lowPct > 100) bad('low_remaining_pct phải là số từ 0 đến 100.');
+  const minCap = json.min_spend_cap ?? null;
+  if (minCap !== null && (!Number.isSafeInteger(minCap) || minCap <= 0)) bad('min_spend_cap phải là số nguyên VNĐ dương.');
   return Object.freeze({
     tab,
     headerRow,
@@ -49,6 +51,7 @@ export function parseBudgetSheet(json) {
     match: Object.freeze(match),
     monthColumn: str(json.month_column, 'month_column'),
     lowRemainingPct: lowPct,
+    minSpendCap: minCap,
     filters: Object.freeze(filters),
     budgetColumns: Object.freeze({ initial: str(bc.initial, 'budget_columns.initial'), adjusted: str(bc.adjusted, 'budget_columns.adjusted'), additional: str(bc.additional, 'budget_columns.additional') }),
   });
@@ -147,7 +150,7 @@ export function createBudgetLookup({ config, fetchTab, client, actId = null, cac
   /** Mọi campaign trên tài khoản ứng với cùng dòng ngân sách: cùng năm, tháng và các thành phần khớp cột (C17, C19: một dòng có thể có nhiều camp). */
   async function rowCampaigns(parts, year, month) {
     if (!actId || typeof client.getAll !== 'function') return [];
-    const all = await client.getAll(`/${actId}/campaigns`, { fields: 'id,name,status,effective_status' }, 10);
+    const all = await client.getAll(`/${actId}/campaigns`, { fields: 'id,name,status,effective_status,spend_cap,created_time' }, 10);
     return all.filter((c) => {
       const p = String(c.name ?? '').split('|');
       return p.length === config.segments && Number(p[config.yearIndex]) === year && config.months.indexOf(p[config.monthIndex]) + 1 === month && config.match.every((x) => p[x.index] === parts[x.index]);
@@ -205,7 +208,9 @@ export function createBudgetLookup({ config, fetchTab, client, actId = null, cac
     // Các campaign cùng dòng: tìm trên tài khoản theo tên, cộng thêm ID plan biết sẵn. Lỗi thì chỉ dùng ID plan biết.
     const camps = new Map(campaignIds.map((id) => [String(id), { id: String(id), name: null, status: null }]));
     try {
-      for (const c of await rowCampaigns(parts, year, month)) camps.set(String(c.id), { id: String(c.id), name: c.name, status: c.status ?? null });
+      for (const c of await rowCampaigns(parts, year, month)) {
+        camps.set(String(c.id), { id: String(c.id), name: c.name, status: c.status ?? null, spend_cap: Number(c.spend_cap) || 0, created_time: c.created_time ?? null });
+      }
     } catch {
       /* vẫn tính với các ID đã biết */
     }
@@ -332,5 +337,78 @@ export function budgetIssues(b) {
     if (p && Math.max(p.projected, p.projectedIfOn ?? 0) > b.total) out.push({ code: 'projected_over', level: 'warn', projected: Math.max(p.projected, p.projectedIfOn ?? 0), ifOn: p.projected <= b.total });
     if (known && b.remaining <= b.total * ((b.lowPct ?? 10) / 100)) out.push({ code: 'low', level: 'warn', pct: Math.round((b.remaining / b.total) * 100) });
   }
+  return out;
+}
+
+/**
+ * Chia Campaign spending limit cho các campaign cùng một dòng ngân sách (campaign.md C19, C21, C22; người dùng chốt 2026-12-25).
+ * Không bao giờ chặn: không đặt được thì để trống và cảnh báo.
+ *   - Camp đang tắt (status khác ACTIVE): tính theo số đã chi trong tháng, không theo spend_cap.
+ *   - Camp đang bật (và camp plan định chạy: targetId, camp mới): tính theo spend_cap.
+ *   - Camp đang bật chưa có spend_cap (thường là camp tạo tay): bắt buộc đặt bằng phần còn lại nếu ≥ mức tối thiểu, không thì để trống.
+ *   - Camp mới nhất (camp tạo trong plan, hoặc camp bật tạo gần nhất) nhận phần còn lại: Total − phần của các camp khác.
+ *     Total trong sheet đổi giữa tháng thì phần chênh vào camp này (C21).
+ * b: kết quả lookup (found, total, campaigns[{ id, name, status, spend_cap, created_time, spent }]).
+ * opts: { targetId?: camp plan thêm ad set vào (coi như đang chạy), newCampaign?: { ref, name } camp tạo trong plan, minCap? }
+ * Trả { caps: [{ id | ref, name, old, new }], rows, warnings, notes }. Hàm thuần.
+ */
+export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minCap = null } = {}) {
+  const out = { caps: [], rows: [], warnings: [], notes: [] };
+  if (!b?.found) {
+    out.notes.push('Không có dòng ngân sách: không đặt spend_cap (C25).');
+    return out;
+  }
+  if (b.spent === null || b.spent === undefined) {
+    out.warnings.push('Chưa đọc được số đã chi trên Meta: chưa chia được spend_cap, không đặt.');
+    return out;
+  }
+  const min = Number.isSafeInteger(minCap) ? minCap : 0;
+  const camps = (b.campaigns ?? []).map((c) => ({ ...c, on: c.status === 'ACTIVE' || String(c.id) === String(targetId ?? ''), cap: Number(c.spend_cap) || 0, spent: Number(c.spent) || 0 }));
+  const byAge = (a, z) => String(a.created_time ?? '').localeCompare(String(z.created_time ?? '')) || String(a.id).localeCompare(String(z.id));
+  const running = camps.filter((c) => c.on).sort(byAge);
+  // Camp nhận phần còn lại: camp mới trong plan, không có thì camp đang chạy tạo gần nhất.
+  const newest = newCampaign ? { ref: newCampaign.ref, name: newCampaign.name, cap: 0, spent: 0, isNew: true } : running.at(-1) ?? null;
+  let used = 0;
+  for (const c of camps.filter((x) => !x.on)) {
+    used += c.spent;
+    out.rows.push({ id: c.id, name: c.name, on: false, counted: c.spent, basis: 'spent' });
+  }
+  const fmt = formatVnd;
+  for (const c of running) {
+    if (c === newest) continue;
+    if (c.cap > 0) {
+      used += c.cap;
+      out.rows.push({ id: c.id, name: c.name, on: true, counted: c.cap, basis: 'cap' });
+      continue;
+    }
+    const left = b.total - used;
+    if (left >= min && left > 0) {
+      out.caps.push({ id: c.id, name: c.name, old: 0, new: left });
+      used += left;
+      out.rows.push({ id: c.id, name: c.name, on: true, counted: left, basis: 'cap' });
+    } else {
+      used += c.spent;
+      out.rows.push({ id: c.id, name: c.name, on: true, counted: c.spent, basis: 'spent' });
+      out.warnings.push(`Campaign ${c.id} đang bật, chưa có spend_cap; phần còn lại ${fmt(left)} dưới mức tối thiểu ${fmt(min)} nên để trống.`);
+    }
+  }
+  if (newest) {
+    const left = b.total - used;
+    const label = newest.isNew ? 'campaign mới' : `campaign ${newest.id}`;
+    let final = newest.isNew ? 0 : newest.cap; // spend_cap sau plan
+    if (left < min || left <= 0) {
+      out.warnings.push(`Phần còn lại cho ${label}: ${fmt(left)}, dưới mức tối thiểu ${fmt(min)} nên không đặt spend_cap${final ? ` (giữ ${fmt(final)})` : ''}. Có thể hạ spend_cap của camp khác cùng dòng.`);
+    } else if (!newest.isNew && left < newest.spent) {
+      out.warnings.push(`Phần còn lại cho ${label} là ${fmt(left)}, thấp hơn số đã chi ${fmt(newest.spent)}: không hạ spend_cap, kiểm tra lại sheet.`);
+    } else {
+      if (left !== final) out.caps.push(newest.isNew ? { ref: newest.ref, name: newest.name, old: 0, new: left } : { id: newest.id, name: newest.name, old: final, new: left });
+      final = left;
+    }
+    used += final || (newest.isNew ? 0 : newest.spent);
+    if (!newest.isNew) out.rows.push({ id: newest.id, name: newest.name, on: true, counted: final || newest.spent, basis: final ? 'cap' : 'spent' });
+  }
+  if (used > b.total) out.warnings.push(`Tổng spend_cap và số đã chi của các camp cùng dòng ${fmt(used)} vượt ngân sách tổng ${fmt(b.total)}: không chặn, kiểm tra lại.`);
+  const listed = [...out.rows.map((r) => `${r.id} ${r.on ? 'bật' : 'tắt'} tính ${fmt(r.counted)} (${r.basis === 'cap' ? 'spend_cap' : 'đã chi'})`)];
+  if (listed.length) out.notes.push(`Camp cùng dòng ngân sách: ${listed.join('; ')}.`);
   return out;
 }

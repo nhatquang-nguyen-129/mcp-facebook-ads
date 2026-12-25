@@ -10,6 +10,7 @@ import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
 import { buildPostAdsPlan } from '../core/postads.js';
 import { attachBudgets } from '../budget.js';
+import { buildSpendCapPlan } from '../core/spendcap.js';
 import { budgetMarkdown } from '../core/render.js';
 import {
   buildSetStatusPlan,
@@ -210,12 +211,14 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED, ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ' +
         'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
         'Tool tự tìm dòng ngân sách (có thể xem trước bằng read_budget). Không tìm được dòng: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
-        'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id.',
+        'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id. ' +
+        'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn.',
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
         campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
         adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
+        new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có (C17): hai camp chia spend_cap theo ngân sách tổng'),
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
         no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
@@ -229,6 +232,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         campaignName: a.campaign_name,
         adsetName: a.adset_name,
         campaignId: a.campaign_id,
+        newCampaign: a.new_campaign === true,
         dailyBudget: a.daily_budget_vnd,
         endDate: a.end_date,
         noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
@@ -269,6 +273,23 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
     run(async ({ adset_id, amount_vnd, force }, extra) => {
       await assertNotHalted();
       return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { force: !!force }), extra);
+    })
+  );
+
+  server.registerTool(
+    'plan_spend_cap',
+    {
+      title: 'Lập plan cập nhật Campaign spending limit theo file ngân sách',
+      description:
+        'Tính lại spend_cap cho mọi campaign cùng dòng ngân sách với campaign_id (C19, C21): camp đang chạy tạo gần nhất nhận ngân sách tổng trừ phần các camp khác ' +
+        '(camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); camp đang bật chưa có spend_cap thì đặt bằng phần còn lại nếu đủ mức tối thiểu. ' +
+        'Dùng khi ngân sách tổng trong sheet đổi giữa tháng. Không bao giờ chặn vì ngân sách, chỉ cảnh báo. Không ghi gì lên Meta, trả bảng và link duyệt.',
+      inputSchema: { campaign_id: z.string().regex(/^\d+$/) },
+      annotations: PLAN,
+    },
+    run(async ({ campaign_id }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildSpendCapPlan(client, cfg, campaign_id, budget), extra);
     })
   );
 

@@ -7,7 +7,8 @@ import { guardConfig } from '../config.js';
 import { pageInstagramForGuard, pageById } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
-import { newPlan, validatePlanStructure } from './plans.js';
+import { newPlan, validatePlanStructure, snapshot } from './plans.js';
+import { allocateSpendCaps } from '../budget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 const AI_SUFFIX = '|AI'; // camp cũ lỡ có đuôi |AI vẫn được coi là cùng tên (naming N14)
@@ -66,12 +67,13 @@ function postFormat(post, formats) {
 
 /** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
 async function findCampaigns(client, cfg, name) {
-  const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories' }, 10);
+  const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
   return rows.filter((c) => c.name === name || c.name === name + AI_SUFFIX);
 }
 
 /**
- * opts: { post, campaignName, adsetName, campaignId?, dailyBudget?, noBudgetRowConfirmed, now? }
+ * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, noBudgetRowConfirmed, now? }
+ * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
  * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
  */
 export async function buildPostAdsPlan(client, cfg, opts) {
@@ -130,7 +132,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
 
   // ---- campaign có sẵn hay tạo mới ----
   let existing = null;
-  if (opts.campaignId) {
+  if (opts.newCampaign === true && opts.campaignId) throw new Error('Chỉ chọn một: campaign_id (thêm vào camp có sẵn) hoặc new_campaign (tạo thêm camp cùng tên).');
+  if (opts.newCampaign === true) {
+    existing = null; // chủ ý tạo thêm camp cùng tên: không thêm vào camp có sẵn
+  } else if (opts.campaignId) {
     const t = await client.fetchTarget(opts.campaignId);
     if (t.type !== 'campaign') throw new Error(`ID ${opts.campaignId} là ${t.type}, không phải campaign.`);
     if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${opts.campaignId} thuộc tài khoản quảng cáo khác.`);
@@ -158,7 +163,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (budget.found) {
     // C16: tổng ≤ 0 không chặn (sheet có thể quên điều chỉnh), chỉ cảnh báo; trang duyệt hiện Not eligible.
     if (budget.total <= 0) warnings.push(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: báo người dùng kiểm tra lại sheet (C16).`);
-    notes.push(`Ngân sách tổng ${formatVnd(budget.total)} (tab ${budget.tab}, dòng ${budget.row})${budget.spent !== null ? `, đã chi trong tháng ${formatVnd(budget.spent)}, còn ${formatVnd(budget.remaining)}` : ''}. Chưa đặt spend_cap (chưa làm C19).`);
+    notes.push(`Ngân sách tổng ${formatVnd(budget.total)} (tab ${budget.tab}, dòng ${budget.row})${budget.spent !== null ? `, đã chi trong tháng ${formatVnd(budget.spent)}, còn ${formatVnd(budget.remaining)}` : ''}.`);
   } else {
     if (opts.noBudgetRowConfirmed !== true) {
       throw new Error(`Không tìm thấy dòng ngân sách: ${budget.detail} Hỏi người dùng: "Campaign ${campaignName} không có trong bảng ngân sách, có chắc chắn tạo không?" Người dùng đồng ý rõ ràng thì gọi lại với no_budget_row_confirmed = true.`);
@@ -203,13 +208,30 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   };
   if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
   else notes.push('Không có ngày kết thúc (end_time): mặc định cho bài AWO và PRM không nêu ngày kết thúc. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
-  notes.push('Không có spend_cap vì không có dòng ngân sách.');
   if (start.startTime) notes.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
+
+  // ---- Campaign spending limit (C19, C21, C22): chia cho các camp cùng dòng ngân sách, không bao giờ chặn ----
+  const capBudget = budget.found && existing && !(budget.campaigns ?? []).some((c) => String(c.id) === String(existing.id))
+    ? { ...budget, campaigns: [...(budget.campaigns ?? []), { id: String(existing.id), name: existing.name, status: existing.status ?? null, spend_cap: Number(existing.spend_cap) || 0, created_time: existing.created_time ?? null, spent: (budget.campaigns ?? []).length ? 0 : budget.spent }] }
+    : budget;
+  const alloc = allocateSpendCaps(capBudget, { targetId: existing ? existing.id : null, newCampaign: existing ? null : { ref: 'campaign', name: campaignName }, minCap: cfg.budgetSheet?.minSpendCap ?? null });
+  warnings.push(...alloc.warnings);
+  notes.push(...alloc.notes);
+  const newCap = alloc.caps.find((c) => c.ref === 'campaign');
+  const capOps = [];
+  for (const c of alloc.caps.filter((x) => x.id)) {
+    const t = await client.fetchTarget(c.id);
+    const op = { method: 'POST', path: `/${t.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(t) };
+    assertWriteAllowed(op, { config: gcfg, target: t, now });
+    op.summary = { action: 'Đổi spend cap', object: `Campaign "${t.name}" (${t.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng (C21)' : 'camp chưa có spend_cap (C19)' };
+    capOps.push(op);
+  }
+  if (newCap) notes.push(`spend_cap của campaign mới: ${formatVnd(newCap.new)} = ngân sách tổng trừ phần của các camp khác cùng dòng (C19).`);
 
   // ---- ops ----
   const ops = [];
   if (!existing) {
-    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, status: 'PAUSED' }, force: false });
+    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(newCap ? { spend_cap: String(newCap.new) } : {}), status: 'PAUSED' }, force: false });
   }
   const { optimization_goal, ...optExtra } = opt;
   ops.push({
@@ -266,7 +288,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // ---- bảng ----
   const where = provinces.map((p) => p.name).join(', ');
   const summaries = {
-    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective} · ngân sách ở ad set · không spend_cap` },
+    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective} · ngân sách ở ad set · ${newCap ? `spend_cap ${formatVnd(newCap.new)}` : 'không spend_cap'}` },
     adset: {
       action: 'Tạo',
       object: `Ad set "${adsetName}"`,
@@ -294,6 +316,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     },
   };
   for (const op of ops) op.summary = summaries[op.ref];
+  ops.unshift(...capOps); // đổi spend_cap của camp có sẵn trước, rồi mới tạo
 
   const plan = newPlan(
     cfg,

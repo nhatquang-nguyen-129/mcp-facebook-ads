@@ -83,8 +83,8 @@ export function newPlan(cfg, action, description) {
   };
 }
 
-function snapshot(t) {
-  const keep = ['id', 'type', 'name', 'account_id', 'status', 'effective_status', 'daily_budget', 'lifetime_budget', 'start_time', 'end_time', 'stop_time', 'bid_amount', 'campaign_name', 'campaign_id', 'adset_id'];
+export function snapshot(t) {
+  const keep = ['id', 'type', 'name', 'account_id', 'status', 'effective_status', 'daily_budget', 'lifetime_budget', 'start_time', 'end_time', 'stop_time', 'bid_amount', 'campaign_name', 'campaign_id', 'adset_id', 'spend_cap', 'created_time'];
   return Object.fromEntries(keep.filter((k) => t[k] !== undefined).map((k) => [k, t[k]]));
 }
 

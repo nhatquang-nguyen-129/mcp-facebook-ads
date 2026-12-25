@@ -109,7 +109,7 @@ export function createClient(cfg) {
     const base = { id: String(meta.id), type, name: meta.name, account_id: meta.account_id };
     let extra = {};
     if (type === 'campaign') {
-      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,stop_time,bid_strategy' });
+      extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,stop_time,bid_strategy,spend_cap,created_time' });
     } else if (type === 'adset') {
       extra = await get(`/${id}`, { fields: 'status,effective_status,daily_budget,lifetime_budget,start_time,end_time,bid_amount,campaign_id,campaign{name}' });
     } else if (type === 'ad') {
