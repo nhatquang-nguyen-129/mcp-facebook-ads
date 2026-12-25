@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertWriteAllowed, parseVnd, formatVnd, UPDATE_STATUSES, GuardError } from '../guard/index.js';
-import { guardConfig, PATHS } from '../config.js';
+import { guardConfig } from '../config.js';
 import { buildOpsFromTemplate, collectRefs } from '../template.js';
 import { defaultPage } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
@@ -175,9 +175,11 @@ export async function buildRenameCampaignPlan(client, cfg, id, newName) {
 }
 
 // ---------- create-from-template ----------
-export function loadTemplate(name) {
+/** Template của business: rules/{COMPANY}/{DEPARTMENT}/templates/{name}.json. */
+export function loadTemplate(name, rulesDir) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) throw new Error('Tên template chỉ gồm a-z, 0-9, dấu gạch ngang.');
-  const file = join(PATHS.templates, `${name}.json`);
+  if (!rulesDir) throw new Error('Thiếu thư mục rule để đọc template.');
+  const file = join(rulesDir, 'templates', `${name}.json`);
   if (!existsSync(file)) throw new Error(`Không có template ${name}.`);
   return JSON.parse(readFileSync(file, 'utf8'));
 }

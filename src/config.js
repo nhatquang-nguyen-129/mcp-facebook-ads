@@ -20,7 +20,6 @@ import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deplo
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
   root: ROOT,
-  templates: join(ROOT, 'templates'),
   rules: join(ROOT, 'rules'),
 };
 

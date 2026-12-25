@@ -104,7 +104,7 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`.
 - **Page ID và Instagram ID không phải bí mật** (ai có Facebook cũng xem được; quyết định của người dùng 2026-12-23): ghi thẳng
   trong `rules/kids/marketing/accounts/main/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
-- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `templates/`, `docs/`,
+- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `docs/`,
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.
 - Không tự tạo hay sửa bản ghi plan, audit log, kill switch trong Firestore: plan chỉ sinh bởi tool `plan_*`, log là bằng chứng.

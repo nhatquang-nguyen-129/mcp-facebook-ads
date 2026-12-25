@@ -3,7 +3,7 @@
 // - Meta giả: đối tượng trong bộ nhớ; lệnh ghi vẫn chạy guard thật (assertWriteAllowed) rồi trả ID giả.
 // - Đăng nhập giả: bấm vào là đăng nhập bằng demo@localhost, chỉ nghe ở 127.0.0.1.
 // - Rule: rule thật của KidsPlaza (rules/kids/marketing), có sẵn vài plan mẫu ở các trạng thái khác nhau.
-// Không đóng gói vào image (Dockerfile chỉ chép src, rules, templates).
+// Không đóng gói vào image (Dockerfile chỉ chép src, rules).
 
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';

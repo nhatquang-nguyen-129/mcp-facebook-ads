@@ -371,7 +371,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
     },
     run(async ({ template, vars }, extra) => {
       await assertNotHalted();
-      return saveAndShow(buildCreatePlan(cfg, template, loadTemplate(template), vars), extra);
+      return saveAndShow(buildCreatePlan(cfg, template, loadTemplate(template, cfg.rules.dir), vars), extra);
     })
   );
 
