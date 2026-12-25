@@ -162,6 +162,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (opts.noBudgetRowConfirmed !== true) {
       throw new Error(`Không tìm thấy dòng ngân sách: ${budget.detail} Hỏi người dùng: "Campaign ${campaignName} không có trong bảng ngân sách, có chắc chắn tạo không?" Người dùng đồng ý rõ ràng thì gọi lại với no_budget_row_confirmed = true.`);
     }
+    budget.confirmed = true; // người dùng đã xác nhận tạo khi không có dòng (C25)
     warnings.push(`Không có dòng ngân sách (${budget.detail} Người dùng đã xác nhận tạo): không đặt spend_cap, không so với ngân sách tổng.`);
   }
 

@@ -3,9 +3,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseBudgetSheet, loadBudgetSheet, createBudgetLookup, attachBudgets } from '../src/budget.js';
+import { parseBudgetSheet, loadBudgetSheet, createBudgetLookup, attachBudgets, projectBudgets, budgetState, assertBudgetAllows, daysLeftIn } from '../src/budget.js';
 import { buildSetBudgetPlan } from '../src/core/plans.js';
-import { planHtmlInfo, planHtmlSections, planMarkdown } from '../src/core/render.js';
+import { planHtmlInfo, planHtmlSections, planMarkdown, budgetMarkdown } from '../src/core/render.js';
 import { PATHS } from '../src/config.js';
 import { testConfig, fakeClient, CAT } from './helpers.js';
 
@@ -108,5 +108,87 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     await attachBudgets(plan, null);
     assert.equal(plan.budgets[0].found, false);
     assert.match(planHtmlSections(plan), /op-budget[\s\S]*No budget found in the budget sheet \(the budget sheet could not be read\)/);
+  });
+});
+
+describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C14, C16)', () => {
+  // 15/12 giờ VN => còn 17 ngày (tính cả hôm nay)
+  const campaigns = [
+    { id: '777', name: CAT, status: 'ACTIVE' },
+    { id: '778', name: CAT, status: 'PAUSED' }, // set lại: cùng dòng ngân sách
+    { id: '779', name: CAT.replace('Nutrition', 'Diaper'), status: 'ACTIVE' }, // dòng khác
+  ];
+  const adsets = {
+    777: [{ id: 'a1', status: 'ACTIVE', daily_budget: '200000' }, { id: 'a2', status: 'PAUSED', daily_budget: '500000' }],
+    778: [{ id: 'a3', status: 'ACTIVE', daily_budget: '300000' }], // camp đang tắt => không tính
+    779: [{ id: 'a9', status: 'ACTIVE', daily_budget: '900000' }],
+  };
+  const spend = { 777: 4_000_000, 778: 1_000_000, 779: 9_000_000 };
+  const client = {
+    async get(path) {
+      const id = path.split('/')[1];
+      return { data: spend[id] !== undefined ? [{ spend: String(spend[id]) }] : [] };
+    },
+    async getAll(path) {
+      if (path === '/act_1/campaigns') return campaigns;
+      return adsets[path.split('/')[1]] ?? [];
+    },
+  };
+  const lookup = createBudgetLookup({ config: CONFIG, fetchTab: async () => [HEAD, row()], client, actId: 'act_1' });
+
+  test('cộng chi mọi campaign cùng dòng, ngân sách ngày chỉ tính ad set và camp đang bật', async () => {
+    const b = await lookup(CAT, { now: NOW });
+    assert.deepEqual(b.campaigns.map((c) => [c.id, c.spent]), [['777', 4_000_000], ['778', 1_000_000]]);
+    assert.equal(b.spent, 5_000_000);
+    assert.equal(b.remaining, 5_000_000);
+    assert.equal(b.daysLeft, 17);
+    const plan = { ops: [], budgets: [b] };
+    projectBudgets(plan, NOW);
+    assert.deepEqual(b.projection, { daysLeft: 17, activeBefore: 200_000, activeAfter: 200_000, newDaily: 0, projected: 8_400_000, projectedIfOn: null });
+    assert.equal(budgetState(b), 'ok');
+    const html = planHtmlSections({ ...plan, ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }] });
+    assert.match(html, /<h3 class="grp">Budget found<\/h3>[\s\S]*Campaigns on this row \(2\)[\s\S]*Days left<\/span><b>17[\s\S]*Projected spend<\/span><b>8\.400\.000 ₫ \(84% of total\)/);
+  });
+
+  test('tính cả thay đổi trong plan và ad set mới (PAUSED) => dự kiến vượt tổng', async () => {
+    const b = await lookup(CAT, { now: NOW });
+    const plan = {
+      ops: [
+        { target: { type: 'adset', id: 'a1', campaign_id: '777', campaign_name: CAT, daily_budget: '200000' }, params: { daily_budget: 240000 } },
+        { ref: 'adset', path: '/act_1/adsets', params: { campaign_id: '777', daily_budget: 100000, status: 'PAUSED' } },
+      ],
+      budgets: [b],
+    };
+    projectBudgets(plan, NOW);
+    assert.equal(b.projection.activeBefore, 200_000);
+    assert.equal(b.projection.activeAfter, 240_000);
+    assert.equal(b.projection.projected, 5_000_000 + 240_000 * 17);
+    assert.equal(b.projection.projectedIfOn, 5_000_000 + 340_000 * 17); // 10.780.000 > 10.000.000
+    assert.equal(budgetState(b), 'projected_over');
+    assert.match(budgetMarkdown(b), /DỰ KIẾN VƯỢT TỔNG \(C14\)/);
+  });
+
+  test('trạng thái: hết tiền, đã chi vượt, sheet lỗi, trùng dòng', () => {
+    assert.equal(budgetState({ found: true, total: 0, spent: 0 }), 'used_up');
+    assert.equal(budgetState({ found: true, total: 1_000_000, spent: 1_200_000 }), 'over');
+    assert.equal(budgetState({ found: false, reason: 'unavailable' }), 'unavailable');
+    assert.equal(budgetState({ found: false, reason: 'ambiguous' }), 'duplicate');
+    assert.equal(budgetState({ found: false, reason: 'no_row' }), 'missing');
+  });
+
+  test('C16: tổng ≤ 0 thì chặn bật và tăng ngân sách, vẫn cho tắt và giảm', () => {
+    const b = { found: true, campaign: CAT, tab: 'm122026', row: 2, total: 0, campaigns: [{ id: '777' }] };
+    const plan = (params, type = 'adset') => ({ budgets: [b], ops: [{ target: { type, id: type === 'campaign' ? '777' : 'a1', campaign_id: '777', daily_budget: '200000' }, params }] });
+    assert.throws(() => assertBudgetAllows(plan({ daily_budget: 240000 })), (e) => e.code === 'BUDGET_USED_UP');
+    assert.throws(() => assertBudgetAllows(plan({ status: 'ACTIVE' }, 'campaign')), /C16/);
+    assert.doesNotThrow(() => assertBudgetAllows(plan({ daily_budget: 160000 })));
+    assert.doesNotThrow(() => assertBudgetAllows(plan({ status: 'PAUSED' })));
+    assert.doesNotThrow(() => assertBudgetAllows({ ...plan({ status: 'ACTIVE' }), budgets: [{ ...b, found: false }] }));
+  });
+
+  test('số ngày còn lại theo tháng của camp', () => {
+    assert.equal(daysLeftIn(2026, 12, NOW), 17);
+    assert.equal(daysLeftIn(2027, 1, NOW), 31);
+    assert.equal(daysLeftIn(2026, 11, NOW), 0);
   });
 });

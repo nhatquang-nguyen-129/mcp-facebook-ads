@@ -70,8 +70,8 @@ const CAMP_NUTRITION = `Engage|KIDS|NAT|Nutrition|${ym}|PPE|Category|SuaBot|SuaB
 
 function fakeMeta() {
   const db = {
-    120000000000001: { id: '120000000000001', type: 'campaign', name: CAMP_DIAPER, objective: 'OUTCOME_ENGAGEMENT', buying_type: 'AUCTION', special_ad_categories: [], account_id: ACCOUNT_ID, status: 'PAUSED', effective_status: 'PAUSED' },
-    120000000000002: { id: '120000000000002', type: 'adset', name: 'NAT|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '100000', campaign_id: '120000000000001', campaign_name: CAMP_DIAPER },
+    120000000000001: { id: '120000000000001', type: 'campaign', name: CAMP_DIAPER, objective: 'OUTCOME_ENGAGEMENT', buying_type: 'AUCTION', special_ad_categories: [], account_id: ACCOUNT_ID, status: 'ACTIVE', effective_status: 'ACTIVE' },
+    120000000000002: { id: '120000000000002', type: 'adset', name: 'NAT|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby', account_id: ACCOUNT_ID, status: 'ACTIVE', daily_budget: '100000', campaign_id: '120000000000001', campaign_name: CAMP_DIAPER },
     120000000000003: { id: '120000000000003', type: 'adset', name: 'NOR|All|2244|Broad|Post|PRM|Announcement|Other|HotDeal', account_id: ACCOUNT_ID, status: 'PAUSED', daily_budget: '400000', campaign_id: '120000000000001', campaign_name: CAMP_DIAPER },
   };
   const posts = {
@@ -94,6 +94,7 @@ function fakeMeta() {
     async getAll(path) {
       if (path.endsWith('/campaigns')) return Object.values(db).filter((o) => o.type === 'campaign').map((o) => structuredClone(o));
       if (path.endsWith('/ads')) return Object.values(db).filter((o) => o.type === 'ad');
+      if (path.endsWith('/adsets')) return Object.values(db).filter((o) => o.type === 'adset' && o.campaign_id === path.split('/')[1]).map((o) => structuredClone(o));
       return [];
     },
     async postGuarded(path, params, { target, force = false, emergency = false, adLink } = {}) {
@@ -177,7 +178,7 @@ let budget;
 
 const store = createMemoryStore();
 const client = fakeMeta();
-budget = createBudgetLookup({ config: loadBudgetSheet(rules.dir), fetchTab: async (tab) => fakeTabs[tab] ?? null, client });
+budget = createBudgetLookup({ config: loadBudgetSheet(rules.dir), fetchTab: async (tab) => fakeTabs[tab] ?? null, client, actId: `act_${ACCOUNT_ID}` });
 const plans = await seed(store, client);
 const app = createApp({ cfg, store, client, google: fakeGoogle });
 app.listen(PORT, HOST, () => {

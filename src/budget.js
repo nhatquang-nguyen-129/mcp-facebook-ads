@@ -5,6 +5,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { GoogleAuth } from 'google-auth-library';
+import { formatVnd } from './guard/index.js';
 
 function bad(msg) {
   throw new Error(`budget-sheet.json: ${msg}`);
@@ -94,6 +95,15 @@ function amount(v) {
   return Number(s);
 }
 
+/** Số ngày còn lại của tháng camp tính cả hôm nay (giờ VN): tháng sau => cả tháng, tháng đã qua => 0. */
+export function daysLeftIn(y, m, now) {
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const [ty, tm, td] = vnDate(now).split('-').map(Number);
+  if (ty * 12 + tm < y * 12 + m) return last;
+  if (ty * 12 + tm > y * 12 + m) return 0;
+  return last - td + 1;
+}
+
 /** Ngày VN dạng YYYY-MM-DD. */
 function vnDate(ms) {
   return new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
@@ -105,7 +115,7 @@ function vnDate(ms) {
  *   không:    { campaign, found: false, reason: no_tab | no_row | ambiguous | bad_name | missing_columns | unavailable, detail }
  * spent = số đã chi trong tháng của các campaign truyền vào (Meta insights), không có campaign thì 0.
  */
-export function createBudgetLookup({ config, fetchTab, client, cacheMs = 60_000 }) {
+export function createBudgetLookup({ config, fetchTab, client, actId = null, cacheMs = 60_000 }) {
   const cache = new Map();
   async function rows(tab) {
     const hit = cache.get(tab);
@@ -123,12 +133,32 @@ export function createBudgetLookup({ config, fetchTab, client, cacheMs = 60_000 
     const today = vnDate(now);
     const until = today < last ? today : last;
     if (until < since) return 0;
-    let sum = 0;
+    const out = {};
     for (const id of ids) {
       const r = await client.get(`/${id}/insights`, { fields: 'spend', time_range: JSON.stringify({ since, until }) });
-      for (const d of r?.data ?? []) sum += Math.round(Number(d.spend) || 0);
+      out[id] = (r?.data ?? []).reduce((a, d) => a + Math.round(Number(d.spend) || 0), 0);
     }
-    return sum;
+    return out;
+  }
+
+  /** Mọi campaign trên tài khoản ứng với cùng dòng ngân sách: cùng năm, tháng và các thành phần khớp cột (C17, C19: một dòng có thể có nhiều camp). */
+  async function rowCampaigns(parts, year, month) {
+    if (!actId || typeof client.getAll !== 'function') return [];
+    const all = await client.getAll(`/${actId}/campaigns`, { fields: 'id,name,status,effective_status' }, 10);
+    return all.filter((c) => {
+      const p = String(c.name ?? '').split('|');
+      return p.length === config.segments && Number(p[config.yearIndex]) === year && config.months.indexOf(p[config.monthIndex]) + 1 === month && config.match.every((x) => p[x.index] === parts[x.index]);
+    });
+  }
+
+  /** Ad set của các campaign cùng dòng, để tính ngân sách ngày đang chạy (C14). */
+  async function adsetsOf(camps) {
+    const out = [];
+    for (const c of camps) {
+      const rows = await client.getAll(`/${c.id}/adsets`, { fields: 'id,name,status,effective_status,daily_budget,end_time' }, 10);
+      for (const a of rows) out.push({ id: String(a.id), campaign_id: String(c.id), status: a.status ?? null, daily_budget: Number(a.daily_budget) || 0, end_time: a.end_time ?? null });
+    }
+    return out;
   }
 
   return async function lookup(campaignName, { campaignIds = [], now = Date.now() } = {}) {
@@ -169,13 +199,29 @@ export function createBudgetLookup({ config, fetchTab, client, cacheMs = 60_000 
     const additional = amount(r[col(bc.additional)]);
     if ([initial, adjusted, additional].some(Number.isNaN)) return { ...base, tab, reason: 'unavailable', detail: `Dòng ${row} của tab ${tab} có ô ngân sách không phải số.` };
     const total = initial + adjusted + additional;
+    // Các campaign cùng dòng: tìm trên tài khoản theo tên, cộng thêm ID plan biết sẵn. Lỗi thì chỉ dùng ID plan biết.
+    const camps = new Map(campaignIds.map((id) => [String(id), { id: String(id), name: null, status: null }]));
+    try {
+      for (const c of await rowCampaigns(parts, year, month)) camps.set(String(c.id), { id: String(c.id), name: c.name, status: c.status ?? null });
+    } catch {
+      /* vẫn tính với các ID đã biết */
+    }
+    const list = [...camps.values()];
     let spent = null;
     try {
-      spent = await spentOf(campaignIds.map(String), year, month, now);
+      const by = await spentOf(list.map((c) => c.id), year, month, now);
+      for (const c of list) c.spent = by[c.id] ?? 0;
+      spent = list.reduce((a, c) => a + c.spent, 0);
     } catch {
       spent = null; // không đọc được số đã chi thì vẫn hiện ngân sách
     }
-    return { campaign: campaignName, found: true, tab, row, initial, adjusted, additional, total, spent, remaining: spent === null ? null : total - spent };
+    let adsets = null;
+    try {
+      adsets = typeof client.getAll === 'function' ? await adsetsOf(list) : null;
+    } catch {
+      adsets = null;
+    }
+    return { campaign: campaignName, found: true, tab, row, initial, adjusted, additional, total, spent, remaining: spent === null ? null : total - spent, campaigns: list, adsets, daysLeft: daysLeftIn(year, month, now) };
   };
 }
 
@@ -184,7 +230,10 @@ export function createBudgetLookup({ config, fetchTab, client, cacheMs = 60_000 
  * Tên campaign lấy từ thao tác tạo campaign, ảnh chụp ad set (campaign_name) hoặc campaign đang sửa.
  */
 export async function attachBudgets(plan, lookup, { now = Date.now() } = {}) {
-  if (plan.budgets) return plan;
+  if (plan.budgets) {
+    projectBudgets(plan, now);
+    return plan;
+  }
   const byName = new Map();
   const add = (name, id) => {
     if (!name) return;
@@ -205,5 +254,83 @@ export async function attachBudgets(plan, lookup, { now = Date.now() } = {}) {
     out.push(lookup ? await lookup(name, { campaignIds: [...ids], now }) : { campaign: name, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách.' });
   }
   plan.budgets = out;
+  projectBudgets(plan, now);
   return plan;
+}
+
+/** Thao tác của plan có đụng tới dòng ngân sách b không (theo ID hoặc tên campaign). */
+function touches(op, b, ids) {
+  const t = op.target ?? {};
+  if (t.type === 'campaign') return ids.has(String(t.id)) || t.name === b.campaign;
+  return ids.has(String(t.campaign_id)) || t.campaign_name === b.campaign;
+}
+
+/**
+ * Dự kiến chi đến cuối tháng (C14): đã chi + tổng ngân sách ngày các ad set đang bật × số ngày còn lại (tính cả hôm nay).
+ * "Đang bật" = ad set và campaign đều ACTIVE, chưa qua end_time. Tính cả thay đổi trong plan (đổi ngân sách ngày, bật / tắt).
+ * Ad set tạo mới trong plan luôn PAUSED nên tính riêng: "nếu bật".
+ * Gắn b.projection = { daysLeft, activeBefore, activeAfter, newDaily, projected, projectedIfOn }. Hàm thuần trên plan.
+ */
+export function projectBudgets(plan, now = Date.now()) {
+  for (const b of plan.budgets ?? []) {
+    if (!b.found || !Array.isArray(b.adsets) || b.spent === null || b.spent === undefined) continue;
+    const ids = new Set((b.campaigns ?? []).map((c) => String(c.id)));
+    const campStatus = new Map((b.campaigns ?? []).map((c) => [String(c.id), c.status]));
+    const adsets = new Map(b.adsets.map((a) => [a.id, { ...a }]));
+    const isOn = (a, cs) => a.status === 'ACTIVE' && cs.get(a.campaign_id) === 'ACTIVE' && !(a.end_time && Date.parse(a.end_time) <= now);
+    const sum = (cs) => [...adsets.values()].filter((a) => isOn(a, cs)).reduce((x, a) => x + a.daily_budget, 0);
+    const activeBefore = sum(campStatus);
+    const after = new Map(campStatus);
+    const campRefs = new Set();
+    let newDaily = 0;
+    for (const op of plan.ops) {
+      const t = op.target;
+      if (op.ref && /\/campaigns$/.test(op.path ?? '') && op.params?.name === b.campaign) campRefs.add(`$ref:${op.ref}`);
+      if (op.ref && /\/adsets$/.test(op.path ?? '')) {
+        const cid = String(op.params?.campaign_id ?? '');
+        if (campRefs.has(cid) || ids.has(cid)) newDaily += Number(op.params?.daily_budget) || 0;
+        continue;
+      }
+      if (!t || !touches(op, b, ids)) continue;
+      if (t.type === 'campaign' && op.params?.status) after.set(String(t.id), op.params.status);
+      if (t.type === 'adset') {
+        const a = adsets.get(String(t.id)) ?? { id: String(t.id), campaign_id: String(t.campaign_id ?? ''), status: t.status ?? null, daily_budget: Number(t.daily_budget) || 0, end_time: t.end_time ?? null };
+        if (op.params?.status) a.status = op.params.status;
+        if (op.params?.daily_budget !== undefined) a.daily_budget = Number(op.params.daily_budget) || 0;
+        if (op.params?.end_time !== undefined) a.end_time = op.params.end_time;
+        adsets.set(a.id, a);
+      }
+    }
+    const activeAfter = sum(after);
+    const projected = b.spent + activeAfter * b.daysLeft;
+    b.projection = { daysLeft: b.daysLeft, activeBefore, activeAfter, newDaily, projected, projectedIfOn: newDaily ? projected + newDaily * b.daysLeft : null };
+  }
+  return plan;
+}
+
+/** Trạng thái hiện trên trang duyệt: ok | missing | unavailable | duplicate | used_up | over | projected_over. */
+export function budgetState(b) {
+  if (!b.found) return b.reason === 'unavailable' ? 'unavailable' : b.reason === 'ambiguous' ? 'duplicate' : 'missing';
+  if (b.total <= 0) return 'used_up';
+  if (b.spent !== null && b.spent !== undefined && b.spent > b.total) return 'over';
+  const p = b.projection;
+  if (p && Math.max(p.projected, p.projectedIfOn ?? 0) > b.total) return 'projected_over';
+  return 'ok';
+}
+
+/**
+ * C16: dòng ngân sách có tổng ≤ 0 (tiền đã chuyển đi hết) thì không bật camp / ad set / ad và không tăng ngân sách ngày của camp đó.
+ * Ném lỗi để không lập plan. Không tìm được dòng thì không chặn (C25).
+ */
+export function assertBudgetAllows(plan) {
+  for (const b of plan.budgets ?? []) {
+    if (!b.found || b.total > 0) continue;
+    const ids = new Set((b.campaigns ?? []).map((c) => String(c.id)));
+    const bad = plan.ops.find((op) => op.target && touches(op, b, ids) && (op.params?.status === 'ACTIVE' || (op.params?.daily_budget !== undefined && Number(op.params.daily_budget) > Number(op.target.daily_budget || 0))));
+    if (bad) {
+      const e = new Error(`Dòng ngân sách của ${b.campaign} (tab ${b.tab}, dòng ${b.row}) có tổng ${formatVnd(b.total)}: tiền đã chuyển đi hết, không bật hay tăng ngân sách (C16). Báo người dùng.`);
+      e.code = 'BUDGET_USED_UP';
+      throw e;
+    }
+  }
 }

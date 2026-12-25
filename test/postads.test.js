@@ -145,7 +145,7 @@ describe('plan_post_ads', () => {
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
     // ngân sách đứng đầu khung campaign, trước thẻ cài đặt campaign
-    assert.match(html.split('sec-adset"')[0], /sec-campaign"[\s\S]*<\/summary><h3 class="grp">No budget found<\/h3><div class="op op-budget">[\s\S]*No budget found in the budget sheet[\s\S]*<h3 class="grp">New<\/h3>/);
+    assert.match(html.split('sec-adset"')[0], /sec-campaign"[\s\S]*<\/summary><h3 class="grp grp-warn">Sheet unavailable<\/h3><div class="op op-budget">[\s\S]*No budget found in the budget sheet[\s\S]*Creating anyway: confirmed by the requester[\s\S]*<h3 class="grp">New<\/h3>/);
     assert.doesNotMatch(html, /info-budget/);
     assert.match(html.split('sec-ad"')[1], /Facebook Page[\s\S]*999888/);
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
@@ -175,7 +175,7 @@ describe('plan_post_ads', () => {
     assert.equal(plan.parent_campaign.name, CAT);
     assert.equal(plan.parent_campaign.objective, 'OUTCOME_ENGAGEMENT');
     const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
-    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*?<\/summary><h3 class="grp">No budget found<\/h3><div class="op op-budget">[\s\S]*?<h3 class="grp">Already exists<\/h3>[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
+    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*?<\/summary><h3 class="grp grp-warn">Sheet unavailable<\/h3><div class="op op-budget">[\s\S]*?<h3 class="grp">Already exists<\/h3>[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
     assert.doesNotMatch(camp, /New \(/);
   });
 

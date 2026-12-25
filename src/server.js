@@ -17,7 +17,7 @@ async function main() {
   const store = await createFirestoreStore({ projectId: cfg.deployment.project, databaseId: firestoreDatabase(cfg.deployment) });
   const client = createClient(cfg);
   // File ngân sách: cần cả ID sheet (Secret Manager) và budget-sheet.json; thiếu một trong hai thì plan ghi "không tìm thấy ngân sách".
-  const budget = cfg.budgetSheetId && cfg.budgetSheet ? createBudgetLookup({ config: cfg.budgetSheet, fetchTab: createSheetsFetcher(cfg.budgetSheetId), client }) : null;
+  const budget = cfg.budgetSheetId && cfg.budgetSheet ? createBudgetLookup({ config: cfg.budgetSheet, fetchTab: createSheetsFetcher(cfg.budgetSheetId), client, actId: cfg.actId }) : null;
   const app = createApp({ cfg, store, client, budget, google: await createGoogleLogin(cfg) });
   const port = Number(process.env.PORT || 8080);
   app.listen(port, () => console.log(`mcp-facebook-ads ${cfg.policyVersion} đang chạy ở cổng ${port}, ${cfg.label} (${cfg.environment})`));

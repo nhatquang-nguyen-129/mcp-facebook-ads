@@ -2,6 +2,7 @@
 
 import { mdTable, escapeHtml, formatTimeVN, formatTimeEN } from '../format.js';
 import { formatVnd } from '../guard/index.js';
+import { budgetState } from '../budget.js';
 import { effectiveStatus } from './plans.js';
 
 const COLS = [
@@ -291,26 +292,59 @@ function budgetsOf(plan) {
   return plan.budget ? [{ found: true, campaign: plan.budget.name, ...plan.budget }] : [];
 }
 
+// Dòng trạng thái trên thẻ ngân sách: [chữ, mức màu]. Mức: '' (xám) | warn (vàng) | bad (đỏ).
+const BUDGET_STATE = {
+  ok: ['Budget found', ''],
+  missing: ['No budget found', 'warn'],
+  unavailable: ['Sheet unavailable', 'warn'],
+  duplicate: ['Duplicate budget rows', 'warn'],
+  used_up: ['Budget used up', 'bad'],
+  over: ['Over budget', 'bad'],
+  projected_over: ['Projected over budget', 'warn'],
+};
+
 /** Ngân sách từ sheet của một campaign: thẻ đứng đầu khung campaign, trước thẻ cài đặt campaign. withName khi không gắn được vào campaign nào. */
 function budgetHtml(b, withName = false) {
   const vnd = (v) => escapeHtml(formatVnd(v));
+  const [stateText, level] = BUDGET_STATE[budgetState(b)];
+  const grp = `<h3 class="grp${level ? ` grp-${level}` : ''}">${stateText}</h3>`;
   const head = `<div class="op-h"><span class="sl">Budget sheet</span>${b.found ? `<span class="bsrc">${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</span>` : ''}</div>`;
   const name = withName ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
-  if (!b.found) return `<h3 class="grp">No budget found</h3><div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div></div>`;
+  if (!b.found) {
+    const confirmed = b.confirmed ? '<div class="soft">Creating anyway: confirmed by the requester. No spending limit is set.</div>' : '';
+    return `${grp}<div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>${confirmed}</div>`;
+  }
   const signed = (v) => (v > 0 ? `+${formatVnd(v)}` : formatVnd(v));
   const na = (v, f) => (v === null || v === undefined ? 'Unavailable' : f(v));
-  return `<h3 class="grp">Budget found</h3><div class="op op-budget">${head}${name}<div class="kv">
+  const camps = (b.campaigns ?? []).length > 1
+    ? `<div class="bsub">Campaigns on this row (${b.campaigns.length})</div><div class="kv">${b.campaigns.map((c) => `<span>${escapeHtml(c.name ?? `ID ${c.id}`)}</span><b>${na(c.spent, vnd)}</b>`).join('')}</div>`
+    : '';
+  const p = b.projection;
+  const pct = (v) => (b.total > 0 ? ` (${Math.round((v / b.total) * 100)}% of total)` : '');
+  const over = (v) => (v > b.total ? ' class="neg"' : '');
+  const proj = p
+    ? `<div class="bsub">Projection to month end</div><div class="kv">
+<span>Days left</span><b>${p.daysLeft}</b>
+<span>Active daily budgets</span><b>${p.activeBefore !== p.activeAfter ? `${vnd(p.activeBefore)} → ` : ''}${vnd(p.activeAfter)}</b>
+<span>Projected spend</span><b${over(p.projected)}>${vnd(p.projected)}${pct(p.projected)}</b>
+${p.projectedIfOn !== null ? `<span>If new ad sets are turned on</span><b${over(p.projectedIfOn)}>${vnd(p.projectedIfOn)}${pct(p.projectedIfOn)}</b>` : ''}</div>`
+    : '';
+  return `${grp}<div class="op op-budget">${head}${name}<div class="kv">
 <span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${escapeHtml(signed(b.adjusted))}</b><span>Additional</span><b>${vnd(b.additional)}</b>
 <span>Total</span><b>${vnd(b.total)}</b>
 <span>Spent this month</span><b>${na(b.spent, vnd)}</b>
-<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining, vnd)}</b></div></div>`;
+<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining, vnd)}</b></div>${camps}${proj}</div>`;
 }
 
 /** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */
 export function budgetMarkdown(b) {
   if (!b.found) return `Ngân sách ${b.campaign}: KHÔNG tìm thấy dòng ngân sách. ${b.detail ?? ''}`.trim();
+  const st = { used_up: ' · ⛔ TỔNG ≤ 0 (C16)', over: ' · ⛔ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG (C14)' }[budgetState(b)] ?? '';
+  const many = (b.campaigns ?? []).length > 1 ? ` · ${b.campaigns.length} campaign cùng dòng` : '';
+  const p = b.projection;
+  const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (bật ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
   return `Ngân sách ${b.campaign} (tab ${b.tab}, dòng ${b.row}): tổng ${formatVnd(b.total)} = ban đầu ${formatVnd(b.initial)} + điều chỉnh ${formatVnd(b.adjusted)} + bổ sung ${formatVnd(b.additional)}` +
-    (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`);
+    (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`) + many + proj + st;
 }
 
 /**
