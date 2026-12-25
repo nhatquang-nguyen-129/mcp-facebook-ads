@@ -202,6 +202,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (!regions) throw new Error(`Location "${locCode}" trong tên ad set không có trong post-ads.json (chỉ ${Object.keys(pa.locations).join(', ')}).`);
   const outside = regions.filter((r) => !campaignRegions.includes(r));
   if (outside.length) throw new Error(`Location ${locCode} của ad set vượt ra ngoài vùng ${cParts[cn.region]} của campaign.`);
+  // Ad set của camp live ghi format Live (naming AS5), không theo Post / Video của bài.
+  if (live && aParts[an.format] !== live.adsetFormat) {
+    throw new Error(`Ad set của camp Livestream ghi format ${live.adsetFormat} (naming AS5), nhận ${aParts[an.format]}: soạn lại tên, ví dụ ${aParts.map((p, i) => (i === an.format ? live.adsetFormat : p)).join('|')}.`);
+  }
   const provinces = regions.flatMap((r) => pa.provinces[r]);
   // S11: mặc định location = region của campaign; người dùng cho bài chạy hẹp hơn (ví dụ camp NAT, bài chạy NOR) thì ad set theo người dùng.
   const narrower = locCode !== cParts[cn.region];
@@ -274,8 +278,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const storyId = pr.storyId;
   const pageId = storyId.split('_')[0];
   const fmt = postFormat(pr.post, pa.formats);
-  if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
-  if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
+  if (live) {
+    if (fmt && fmt !== 'Video') warnings.push(`Bài là ${fmt}, không phải video: kiểm tra lại đây có đúng là link phiên live không.`);
+  } else if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
+  if (!fmt && !live) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
   // Gợi ý track theo sản phẩm có ngân sách riêng (HeroSKU…): chỉ gợi ý, không chặn; người dùng đã nói rõ track thì không nhắc.
   const sug = live ? null : await trackSuggestion(cfg, opts.budgetLookup, pr.post, { now });
   if (sug?.track && sug.track !== track && opts.trackByUser !== true) {

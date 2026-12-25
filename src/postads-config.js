@@ -133,7 +133,7 @@ export function parsePostAds(json) {
   let live = null;
   if (json.live) {
     const l = json.live;
-    for (const k of ['objective', 'optimization', 'group', 'optimization_goal']) if (typeof l[k] !== 'string' || !/^[A-Za-z0-9_]+$/.test(l[k])) bad(`live.${k} phải là chuỗi chữ/số.`);
+    for (const k of ['objective', 'optimization', 'group', 'adset_format', 'optimization_goal']) if (typeof l[k] !== 'string' || !/^[A-Za-z0-9_]+$/.test(l[k])) bad(`live.${k} phải là chuỗi chữ/số.`);
     if (!json.objectives?.[l.objective]) bad(`live.objective "${l.objective}" không có trong objectives.`);
     if (campaignName.group === undefined) bad('live cần campaign_name.group (vị trí group trong tên campaign).');
     if (!Number.isSafeInteger(l.warn_lifetime_budget) || l.warn_lifetime_budget <= 0) bad('live.warn_lifetime_budget phải là số nguyên VNĐ dương.');
@@ -141,6 +141,7 @@ export function parsePostAds(json) {
       objective: l.objective,
       optimization: l.optimization,
       group: l.group,
+      adsetFormat: l.adset_format,
       optimizationGoal: l.optimization_goal,
       campaignParams: Object.freeze(structuredClone(obj(l.campaign_params ?? {}, 'live.campaign_params'))),
       adsetParams: Object.freeze(structuredClone(obj(l.adset_params ?? {}, 'live.adset_params'))),

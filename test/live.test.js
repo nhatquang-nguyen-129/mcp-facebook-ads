@@ -11,7 +11,7 @@ import { testConfig } from './helpers.js';
 
 const M = 1_000_000;
 const LIVE = 'Engage|KIDS|NAT|Nutrition|2026|Dec|ThruPlay|Category|SuaBot|Livestream';
-const ADSET = 'NAT|All|2244|Broad|Video|AWO|Announcement|Other|HotDeal';
+const ADSET = 'NAT|All|2244|Broad|Live|PRM|Catalog|PWD|Mixed';
 const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
 function postAds() {
   const raw = JSON.parse(readFileSync(join(DIR, 'post-ads.json'), 'utf8'));
@@ -51,6 +51,8 @@ describe('Livestream (C27)', () => {
     assert.deepEqual(plan.ops.map((o) => o.ref), ['campaign', 'adset', 'creative', 'ad']);
     const c = plan.ops[0].params;
     assert.equal(c.name, LIVE);
+    assert.equal(plan.ops[1].params.name, ADSET);
+    assert.ok(!plan.warnings.some((w) => /format/.test(w)), plan.warnings.join(' | '));
     assert.equal(c.objective, 'OUTCOME_ENGAGEMENT');
     assert.equal(c.spend_cap, undefined);
     const a = plan.ops[1].params;
@@ -88,6 +90,8 @@ describe('Livestream (C27)', () => {
     await assert.rejects(build({ live: undefined }), /camp Livestream \(C27\)/);
     await assert.rejects(build({ campaignName: LIVE.replace('ThruPlay', 'PPE') }), /optimization = ThruPlay/);
     await assert.rejects(build({ campaignId: '555' }), /luôn là campaign mới/);
+    // ad set live ghi format Live, không phải Video / Post
+    await assert.rejects(build({ adsetName: ADSET.replace('|Live|', '|Video|') }), /ghi format Live.*NAT\|All\|2244\|Broad\|Live\|PRM/);
   });
 
   test('trang duyệt hiện Lifetime budget', async () => {

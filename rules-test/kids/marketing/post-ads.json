@@ -51,6 +51,7 @@
     "objective": "Engage",
     "optimization": "ThruPlay",
     "group": "Livestream",
+    "adset_format": "Live",
     "optimization_goal": "THRUPLAY",
     "campaign_params": { "promoted_object": { "live_video_destination": "FACEBOOK" } },
     "adset_params": { "destination_type": "ON_VIDEO", "live_video_ad_campaign_config": { "live_video_ad_type": "CURRENT_LIVE" } },
