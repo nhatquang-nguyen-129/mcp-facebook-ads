@@ -65,6 +65,30 @@ function postFormat(post, formats) {
   return null;
 }
 
+const PLATFORMS = ['facebook', 'instagram', 'messenger', 'audience_network'];
+const POSITION_KEYS = ['facebook_positions', 'instagram_positions', 'messenger_positions', 'audience_network_positions'];
+
+/** Placement thủ công (tắt Advantage+ placements, adset.md S9) theo yêu cầu người dùng. null => Advantage+ placements, không gửi gì. */
+export function manualPlacements(p) {
+  if (!p) return {};
+  const platforms = p.publisher_platforms;
+  if (!Array.isArray(platforms) || !platforms.length || platforms.some((x) => !PLATFORMS.includes(x))) {
+    throw new Error(`placements.publisher_platforms phải là danh sách trong ${PLATFORMS.join(', ')}.`);
+  }
+  const out = { publisher_platforms: [...new Set(platforms)] };
+  for (const k of POSITION_KEYS) {
+    if (p[k] === undefined) continue;
+    if (!Array.isArray(p[k]) || !p[k].length || p[k].some((x) => typeof x !== 'string' || !/^[a-z_]+$/.test(x))) throw new Error(`placements.${k} phải là danh sách tên vị trí (ví dụ feed, story, reels).`);
+    if (!out.publisher_platforms.includes(k.replace('_positions', ''))) throw new Error(`placements.${k} có nhưng publisher_platforms không có ${k.replace('_positions', '')}.`);
+    out[k] = [...new Set(p[k])];
+  }
+  return out;
+}
+
+export function placementText(m) {
+  return m.publisher_platforms.map((pf) => (m[`${pf}_positions`] ? `${pf} (${m[`${pf}_positions`].join(', ')})` : `${pf} (mọi vị trí)`)).join(', ');
+}
+
 /** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
 async function findCampaigns(client, cfg, name) {
   const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
@@ -72,7 +96,9 @@ async function findCampaigns(client, cfg, name) {
 }
 
 /**
- * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, noBudgetRowConfirmed, now? }
+ * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, now? }
+ * advantageAudience: true/false theo yêu cầu người dùng, bỏ trống => mặc định của rule (tắt).
+ * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
  * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
  */
@@ -197,15 +223,21 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
   notes.push(trackingSpecs ? 'tracking_specs: áp mặc định trong ad-defaults.json.' : 'tracking_specs: không có mặc định và không bắt buộc, bỏ qua (không gửi).');
 
-  // ---- đối tượng ----
+  // ---- đối tượng (Advantage+ audience / placements: mặc định của rule, người dùng đổi được) ----
+  const audienceOn = opts.advantageAudience === undefined ? pa.advantageAudience === 1 : opts.advantageAudience === true;
+  if (!opts.placements && pa.advantagePlacements === false) throw new Error('Rule đặt mặc định tắt Advantage+ placements nhưng chưa có danh sách placement: truyền placements.');
+  const manual = manualPlacements(opts.placements);
   const aud = pa.audience.byPillar[cParts[cn.pillar]] ?? pa.audience.default;
   const targeting = {
     geo_locations: { regions: provinces.map((p) => ({ key: p.key })) },
     age_min: aud.age_min,
     age_max: aud.age_max,
     ...(aud.genders ? { genders: aud.genders } : {}),
-    targeting_automation: { advantage_audience: pa.advantageAudience },
+    targeting_automation: { advantage_audience: audienceOn ? 1 : 0 },
+    ...manual,
   };
+  notes.push(`Advantage+ audience: ${audienceOn ? 'bật' : 'tắt'}${opts.advantageAudience === undefined ? ' (mặc định của rule)' : ' (theo yêu cầu)'}.`);
+  notes.push(Object.keys(manual).length ? `Placement thủ công theo yêu cầu (tắt Advantage+ placements): ${placementText(manual)}.` : `Advantage+ placements: bật${opts.placements ? '' : ' (mặc định của rule)'}.`);
   if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
   else notes.push('Không có ngày kết thúc (end_time): mặc định cho bài AWO và PRM không nêu ngày kết thúc. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
   if (start.startTime) notes.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);

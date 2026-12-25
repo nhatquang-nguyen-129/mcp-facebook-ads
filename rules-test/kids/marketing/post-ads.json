@@ -50,6 +50,8 @@
     "bid_strategy": "LOWEST_COST_WITHOUT_CAP"
   },
   "advantage_audience": 0,
+  "advantage_placements": true,
+  "_advantage": "Mặc định khi người dùng không nói gì (adset.md S7, S9): Advantage+ audience tắt (0), Advantage+ placements bật (true). Người dùng yêu cầu thì đổi theo từng lần.",
   "audience": {
     "_note": "adset.md S12 (policy adset.category_audience). Không gửi genders = tất cả.",
     "default": { "age_min": 22, "age_max": 44 },

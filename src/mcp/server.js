@@ -218,6 +218,17 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
         adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
+        advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
+        placements: z
+          .object({
+            publisher_platforms: z.array(z.enum(['facebook', 'instagram', 'messenger', 'audience_network'])).min(1),
+            facebook_positions: z.array(z.string()).optional(),
+            instagram_positions: z.array(z.string()).optional(),
+            messenger_positions: z.array(z.string()).optional(),
+            audience_network_positions: z.array(z.string()).optional(),
+          })
+          .optional()
+          .describe('Chỉ khi người dùng bảo tắt Advantage+ placements và nêu vị trí muốn chạy; bỏ trống => Advantage+ placements (mặc định)'),
         new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có (C17): hai camp chia spend_cap theo ngân sách tổng'),
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
@@ -233,6 +244,8 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         adsetName: a.adset_name,
         campaignId: a.campaign_id,
         newCampaign: a.new_campaign === true,
+        advantageAudience: a.advantage_audience,
+        placements: a.placements,
         dailyBudget: a.daily_budget_vnd,
         endDate: a.end_date,
         noBudgetRowConfirmed: a.no_budget_row_confirmed === true,

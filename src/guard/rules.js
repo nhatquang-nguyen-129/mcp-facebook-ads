@@ -261,14 +261,15 @@ function checkSpendCap(value, cfg, where) {
 }
 
 /**
- * Advantage+ audience luôn tắt (adset.md S7): targeting của ad set phải ghi rõ targeting_automation.advantage_audience = 0.
- * Thiếu thì Meta có thể tự bật theo mặc định nên cũng chặn. Advantage+ chỉ dùng cho placement (S9: không gửi danh sách placement).
+ * Advantage+ audience (adset.md S7): mặc định tắt, người dùng yêu cầu thì bật. Targeting của ad set phải ghi rõ
+ * targeting_automation.advantage_audience = 0 hoặc 1: thiếu thì Meta tự chọn theo mặc định của nó nên chặn.
  */
 function checkAdvantageAudience(targeting, where) {
   const t = typeof targeting === 'string' ? safeJson(targeting) : targeting;
   if (!t || typeof t !== 'object' || Array.isArray(t)) fail('INVALID_PARAMS', `${where}: cần targeting (object JSON).`);
-  if (t.targeting_automation?.advantage_audience !== 0) {
-    fail('ADVANTAGE_AUDIENCE', `${where}: Advantage+ audience phải tắt, gửi targeting.targeting_automation.advantage_audience = 0 (adset.md S7). Nhận: ${JSON.stringify(t.targeting_automation ?? null)}.`);
+  const v = t.targeting_automation?.advantage_audience;
+  if (v !== 0 && v !== 1) {
+    fail('ADVANTAGE_AUDIENCE', `${where}: phải ghi rõ targeting.targeting_automation.advantage_audience = 0 (tắt, mặc định) hoặc 1 (bật) (adset.md S7). Nhận: ${JSON.stringify(t.targeting_automation ?? null)}.`);
   }
 }
 

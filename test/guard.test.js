@@ -183,15 +183,16 @@ describe('Field cấm', () => {
     assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED', spend_cap: '5000000' }));
   });
 
-  describe('Advantage+ audience luôn tắt (S7)', () => {
-    test('tạo ad set thiếu targeting, thiếu advantage_audience hoặc bật => chặn', () => {
+  describe('Advantage+ audience phải ghi rõ (S7)', () => {
+    test('tạo ad set thiếu targeting hoặc không ghi rõ advantage_audience => chặn; 0 hoặc 1 đều được', () => {
       rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000' }), 'INVALID_PARAMS');
       rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { geo_locations: { countries: ['VN'] } } }), 'ADVANTAGE_AUDIENCE');
-      rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { ...TGT, targeting_automation: { advantage_audience: 1 } } }), 'ADVANTAGE_AUDIENCE');
+      rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { ...TGT, targeting_automation: { advantage_audience: true } } }), 'ADVANTAGE_AUDIENCE');
+      assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { ...TGT, targeting_automation: { advantage_audience: 1 } } }));
       assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: JSON.stringify(TGT) }));
     });
-    test('sửa targeting cũng phải giữ advantage_audience = 0', () => {
-      rejects(() => update({ targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 1 } } }), 'ADVANTAGE_AUDIENCE');
+    test('sửa targeting cũng phải ghi rõ advantage_audience', () => {
+      rejects(() => update({ targeting: { geo_locations: { countries: ['VN'] } } }), 'ADVANTAGE_AUDIENCE');
       assert.doesNotThrow(() => update({ targeting: TGT }));
     });
   });

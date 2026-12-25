@@ -184,6 +184,11 @@ function createFields(cls, p, op, plan, creative = null) {
     if (t.age_min || t.age_max) out.push(['Age', `${t.age_min ?? 18} - ${t.age_max ?? '65+'}`]);
     out.push(['Gender', genders(t.genders)]);
     if (t.targeting_automation) out.push(['Advantage+ audience', t.targeting_automation.advantage_audience ? 'On' : 'Off']);
+    out.push(['Placements', Array.isArray(t.publisher_platforms) ? `Manual placements · ${t.publisher_platforms.map((pf) => {
+      const pos = t[`${pf}_positions`];
+      const name = { facebook: 'Facebook', instagram: 'Instagram', messenger: 'Messenger', audience_network: 'Audience Network' }[pf] ?? pf;
+      return pos ? `${name} (${pos.join(', ')})` : name;
+    }).join(', ')}` : 'Advantage+ placements']);
   } else if (cls === 'creative') {
     if (p.object_story_id) out.push(['Ad creative', `Use existing post · ${p.object_story_id}`]);
     out.push(['Instagram account', p.instagram_user_id ? `Page's Instagram account (ID ${p.instagram_user_id})` : 'Use Facebook Page']);

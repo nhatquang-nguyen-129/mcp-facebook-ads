@@ -127,7 +127,8 @@ describe('plan_post_ads', () => {
     assert.ok(!('countries' in as.targeting.geo_locations), 'không bao giờ chọn cả nước');
     assert.deepEqual([as.targeting.age_min, as.targeting.age_max], [22, 44]);
     assert.ok(!('genders' in as.targeting));
-    assert.equal(as.targeting.targeting_automation.advantage_audience, 0);
+    assert.equal(as.targeting.targeting_automation.advantage_audience, 0); // mặc định: tắt
+    assert.equal(as.targeting.publisher_platforms, undefined); // mặc định: Advantage+ placements
     assert.ok(!('start_time' in as), 'trước 20:00 chạy ngay');
     assert.equal(as.status, 'PAUSED');
     assert.equal(cr.object_story_id, '999888_1');
@@ -375,5 +376,25 @@ describe('search_locations', async () => {
     assert.doesNotMatch(out, /4001|Hanoi city/);
     assert.match(out, /người dùng xác nhận/);
     await assert.rejects(searchLocations(client, setup().cfg, '  '), /Nhập tên/);
+  });
+});
+
+describe('Advantage+ audience và placements: mặc định của rule, người dùng đổi được (S7, S9)', () => {
+  test('người dùng bảo bật Advantage+ audience và tắt Advantage+ placements', async () => {
+    const plan = await build(setup(), { advantageAudience: true, placements: { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['feed', 'story'] } });
+    const t = plan.ops.find((o) => o.ref === 'adset').params.targeting;
+    assert.equal(t.targeting_automation.advantage_audience, 1);
+    assert.deepEqual(t.publisher_platforms, ['facebook', 'instagram']);
+    assert.deepEqual(t.facebook_positions, ['feed', 'story']);
+    assert.ok(plan.notes.some((n) => /Advantage\+ audience: bật \(theo yêu cầu\)/.test(n)));
+    const html = planHtmlSections(plan);
+    assert.match(html, /Advantage\+ audience<\/div><div class="fv">On/);
+    assert.match(html, /Placements<\/div><div class="fv">Manual placements · Facebook \(feed, story\), Instagram/);
+  });
+  test('không nói gì: tắt audience, Advantage+ placements; placement sai thì báo', async () => {
+    const plan = await build(setup());
+    assert.match(planHtmlSections(plan), /Advantage\+ audience<\/div><div class="fv">Off[\s\S]*Placements<\/div><div class="fv">Advantage\+ placements/);
+    await assert.rejects(build(setup(), { placements: { publisher_platforms: ['tiktok'] } }), /publisher_platforms/);
+    await assert.rejects(build(setup(), { placements: { publisher_platforms: ['facebook'], instagram_positions: ['feed'] } }), /không có instagram/);
   });
 });
