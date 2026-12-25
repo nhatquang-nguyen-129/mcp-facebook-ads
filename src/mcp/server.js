@@ -229,6 +229,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
           })
           .optional()
           .describe('Chỉ khi người dùng bảo tắt Advantage+ placements và nêu vị trí muốn chạy; bỏ trống => Advantage+ placements (mặc định)'),
+        objective_by_user: z.boolean().optional().describe('Chỉ khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23: video/reel → Reach, ảnh/album/chữ → Engage)'),
         new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có (C17): hai camp chia spend_cap theo ngân sách tổng'),
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set, mặc định theo rule'),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
@@ -244,6 +245,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         adsetName: a.adset_name,
         campaignId: a.campaign_id,
         newCampaign: a.new_campaign === true,
+        objectiveByUser: a.objective_by_user === true,
         advantageAudience: a.advantage_audience,
         placements: a.placements,
         dailyBudget: a.daily_budget_vnd,

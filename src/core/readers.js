@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { campaignTrack, formatVnd } from '../guard/index.js';
 import { mdTable, formatTimeVN } from '../format.js';
 import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
+import { postFormat } from './postads.js';
 
 // ---------- campaign ----------
 export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContains, track } = {}) {
@@ -214,6 +215,8 @@ export async function readPost(client, cfg, input, opts = {}) {
     : null;
   const att = p.attachments?.data?.[0];
   const format = att?.media_type || att?.type || p.status_type || '?';
+  const fmtCode = cfg.postAds ? postFormat(p, cfg.postAds.formats) : null;
+  const defObj = fmtCode ? cfg.postAds.objectiveByFormat?.[fmtCode] ?? null : null;
   const lines = [];
   if (r.ok !== null) {
     const target = r.campaign ? `camp "${r.campaign.name}" (${r.campaign.id}, track ${r.track ?? 'không xác định'})` : `track ${r.track}`;
@@ -229,7 +232,8 @@ export async function readPost(client, cfg, input, opts = {}) {
     `- Page: ${p.from?.name ?? '?'} (${p.from?.id ?? '?'}) ${pageLine}`,
     ...(igLine ? [`- ${igLine}`] : []),
     `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn (ad.md A9)' : '✓'}`,
-    `- Định dạng: ${format} (đối chiếu format của ad set, ad.md A10)`,
+    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set, ad.md A10)`,
+    ...(defObj ? [`- Camp mặc định: **${defObj}** (C23, người dùng không nói gì thêm thì soạn tên camp với ${defObj})`] : []),
     `- Đăng lúc: ${formatTimeVN(p.created_time)}`,
     `- Link: ${p.permalink_url ?? '—'}`,
     '',

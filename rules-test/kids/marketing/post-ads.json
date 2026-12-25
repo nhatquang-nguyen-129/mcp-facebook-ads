@@ -40,6 +40,11 @@
     "Post": ["photo", "album", "status", "link", "share", "added_photos", "mobile_status_update"],
     "Video": ["video", "video_inline", "video_autoplay", "reel", "added_video"]
   },
+  "objective_by_format": {
+    "_note": "campaign.md C23: camp mặc định theo định dạng bài (theo format_by_media) khi người dùng không nói gì. Người dùng nói rõ camp khác thì theo người dùng.",
+    "Video": "Reach",
+    "Post": "Engage"
+  },
   "campaign_params": {
     "buying_type": "AUCTION",
     "special_ad_categories": [],

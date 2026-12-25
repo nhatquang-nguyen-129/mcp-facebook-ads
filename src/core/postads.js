@@ -58,7 +58,7 @@ export function endTimeOf(endDate, start, nowMs) {
 }
 
 /** Loại bài (Post / Video…) theo media_type của Meta và bảng format_by_media. null = không xác định. */
-function postFormat(post, formats) {
+export function postFormat(post, formats) {
   const att = post.attachments?.data?.[0];
   const kinds = [att?.media_type, att?.type, post.status_type].filter(Boolean).map((k) => String(k).toLowerCase());
   for (const [code, list] of Object.entries(formats)) if (kinds.some((k) => list.includes(k))) return code;
@@ -97,6 +97,7 @@ async function findCampaigns(client, cfg, name) {
 
 /**
  * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, now? }
+ * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
  * advantageAudience: true/false theo yêu cầu người dùng, bỏ trống => mặc định của rule (tắt).
  * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
@@ -206,6 +207,16 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const fmt = postFormat(pr.post, pa.formats);
   if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
   if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
+  // C23: camp mặc định theo định dạng bài; khác mặc định chỉ khi người dùng nói rõ.
+  const defaultObjective = fmt ? pa.objectiveByFormat?.[fmt] ?? null : null;
+  const chosen = cParts[cn.objective];
+  if (defaultObjective && chosen !== defaultObjective) {
+    if (opts.objectiveByUser !== true) {
+      throw new Error(`Bài là ${fmt}, mặc định chạy camp ${defaultObjective} (C23) nhưng tên camp ghi ${chosen}. Người dùng không nói gì thì soạn lại tên camp với ${defaultObjective}; người dùng đã nói rõ muốn ${chosen} thì gọi lại với objective_by_user = true.`);
+    }
+    warnings.push(`Bài là ${fmt}, mặc định là camp ${defaultObjective} (C23); chạy camp ${chosen} theo yêu cầu người dùng.`);
+  } else if (defaultObjective) notes.push(`Camp ${chosen}: mặc định cho bài ${fmt} (C23).`);
+  else if (!fmt && Object.keys(pa.objectiveByFormat ?? {}).length) warnings.push(`Không xác định được định dạng bài nên không đối chiếu được camp mặc định (C23): kiểm tra camp ${chosen} có đúng không.`);
   // ---- mặc định của rule: có default thì áp và thông báo; bắt buộc mà thiếu thì dừng; không bắt buộc, không có thì bỏ qua ----
   const page = pageById(cfg.pages, pageId);
   const pageName = page?.name ?? pageId;

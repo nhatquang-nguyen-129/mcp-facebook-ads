@@ -80,6 +80,15 @@ export function parsePostAds(json) {
     formats[code] = Object.freeze(types.map((t) => t.toLowerCase()));
   }
 
+  // C23: camp mặc định theo định dạng bài (không bắt buộc khai báo).
+  const objectiveByFormat = {};
+  for (const [code, objective] of Object.entries(json.objective_by_format ?? {})) {
+    if (code.startsWith('_')) continue;
+    if (!formats[code]) bad(`objective_by_format.${code}: không có trong format_by_media.`);
+    if (typeof objective !== 'string' || !json.objectives?.[objective]) bad(`objective_by_format.${code}: "${objective}" không có trong objectives.`);
+    objectiveByFormat[code] = objective;
+  }
+
   const provinces = {};
   for (const [region, list] of Object.entries(obj(json.provinces, 'provinces'))) {
     if (region.startsWith('_')) continue;
@@ -124,6 +133,7 @@ export function parsePostAds(json) {
     adsetName: Object.freeze(adsetName),
     objectives: Object.freeze(objectives),
     formats: Object.freeze(formats),
+    objectiveByFormat: Object.freeze(objectiveByFormat),
     provinces: Object.freeze(provinces),
     locations: Object.freeze(locations),
     audience: Object.freeze({ default: audience(aud.default, 'audience.default'), byPillar: Object.freeze(byPillar) }),
