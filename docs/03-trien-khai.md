@@ -154,10 +154,10 @@ Sheet ngân sách: mở sheet → **Share** → thêm email `$SA` với quyền 
 Build giống ETL: Cloud Build chạy test, build image và push lên Artifact Registry; **không** deploy.
 
 ```bash
-gcloud builds submit --config=deploy/cloudbuild.yaml
+gcloud builds submit --config=cloudbuild.yaml
 ```
 
-Đổi version: sửa `version` trong `package.json` và `_IMAGE` trong `deploy/cloudbuild.yaml` cùng lúc.
+Đổi version: sửa `version` trong `package.json` và `_IMAGE` trong `cloudbuild.yaml` cùng lúc.
 
 Deploy lần đầu cho tài khoản (mỗi tài khoản một service, cùng image):
 
@@ -206,7 +206,7 @@ plan lập theo rule cũ không chạy được, phải lập lại.
 ## 6. Build tự động
 
 Console → Cloud Build → **Triggers → Connect repository** (GitHub `mcp-facebook-ads`) → Create trigger:
-sự kiện *Push to branch* `^branch_1x$`, cấu hình `deploy/cloudbuild.yaml`. Mỗi lần push: chạy test → build → push image.
+sự kiện *Push to branch* `^branch_1x$`, cấu hình `cloudbuild.yaml`. Mỗi lần push: chạy test → build → push image.
 Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 
 ## 7. Nối với Claude (gói Pro)

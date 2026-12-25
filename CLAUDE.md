@@ -124,7 +124,7 @@ Chỉ con người tắt được trên trang `/halt`.
 npm install
 npm test                # node --test, không gọi Meta hay Google thật
 npm run demo            # xem trang duyệt / dừng khẩn cấp ở http://localhost:8787 với dữ liệu giả, không gọi Meta hay Google, không cần secret
-gcloud builds submit --config=deploy/cloudbuild.yaml --project=mcp-ads-external-agent-prod   # chỉ khi người dùng yêu cầu deploy
+gcloud builds submit --config=cloudbuild.yaml --project=mcp-ads-external-agent-prod   # chỉ khi người dùng yêu cầu deploy
 ```
 
 ## Git, versioning & commit

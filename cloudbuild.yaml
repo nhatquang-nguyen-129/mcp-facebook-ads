@@ -1,7 +1,6 @@
 # Cloud Build: chạy test → build image → push lên Artifact Registry. Giống các repo ETL: KHÔNG deploy ở đây.
 # Mỗi tài khoản (COMPANY / DEPARTMENT / ACCOUNT) là một service Cloud Run riêng, deploy từ cùng image với bộ biến môi trường riêng.
 # Xem docs/03-trien-khai.md. Đổi version: sửa _IMAGE cùng lúc với version trong package.json.
-# Cloud Build từ chối substitution khai báo mà không dùng: chỉ khai báo biến có trong các bước bên dưới.
 substitutions:
   _IMAGE: asia-southeast1-docker.pkg.dev/${PROJECT_ID}/mcp-facebook-ads/v1.0.0
 
@@ -24,5 +23,5 @@ images:
 
 options:
   logging: CLOUD_LOGGING_ONLY
-  # Cho phép ${PROJECT_ID} bên trong _IMAGE được thay khi chạy tay bằng gcloud builds submit (trigger thường bật sẵn).
+  # Cho phép ${PROJECT_ID} bên trong _IMAGE được thay khi chạy tay bằng gcloud builds submit.
   dynamicSubstitutions: true

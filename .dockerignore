@@ -11,4 +11,3 @@ node_modules
 .env.*
 *.md
 !rules/**/*.md
-!rules-test/**/*.md
