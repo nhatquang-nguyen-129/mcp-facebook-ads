@@ -143,6 +143,8 @@ describe('plan_post_ads', () => {
     assert.deepEqual([as.targeting.age_min, as.targeting.age_max], [22, 44]);
     assert.ok(!('genders' in as.targeting));
     assert.equal(as.targeting.targeting_automation.advantage_audience, 0); // mặc định: tắt
+    assert.deepEqual(as.targeting.targeting_automation.individual_setting, { geo: 0 }); // không mở rộng ra ngoài tỉnh đã chọn
+    assert.equal(as.targeting.targeting_optimization, 'none'); // Ads Manager mới hiện Advantage+ off
     assert.equal(as.targeting.publisher_platforms, undefined); // mặc định: Advantage+ placements
     assert.ok(!('start_time' in as), 'trước 20:00 chạy ngay');
     assert.equal(as.status, 'PAUSED');
@@ -410,6 +412,7 @@ describe('Advantage+ audience và placements: mặc định của rule, người
     const plan = await build(setup(), { advantageAudience: true, placements: { publisher_platforms: ['facebook', 'instagram'], facebook_positions: ['feed', 'story'] } });
     const t = plan.ops.find((o) => o.ref === 'adset').params.targeting;
     assert.equal(t.targeting_automation.advantage_audience, 1);
+    assert.ok(!('targeting_optimization' in t)); // bật thì không gửi none
     assert.deepEqual(t.publisher_platforms, ['facebook', 'instagram']);
     assert.deepEqual(t.facebook_positions, ['feed', 'story']);
     assert.ok(plan.notes.some((n) => /Advantage\+ audience: bật \(theo yêu cầu\)/.test(n)));

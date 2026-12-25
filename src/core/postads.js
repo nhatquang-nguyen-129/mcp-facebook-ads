@@ -320,7 +320,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     age_min: aud.age_min,
     age_max: aud.age_max,
     ...(aud.genders ? { genders: aud.genders } : {}),
-    targeting_automation: { advantage_audience: audienceOn ? 1 : 0 },
+    // Khớp ad set tạo tay trên Ads Manager (đọc bằng Graph API Explorer 2026-12-25): không cho Meta mở rộng vị trí ra ngoài tỉnh đã chọn (S11);
+    // tắt Advantage+ audience thì gửi thêm targeting_optimization none, thiếu trường này Ads Manager vẫn hiện nhãn Advantage+ on.
+    targeting_automation: { advantage_audience: audienceOn ? 1 : 0, individual_setting: { geo: 0 } },
+    ...(audienceOn ? {} : { targeting_optimization: 'none' }),
     ...manual,
   };
   notes.push(`Advantage+ audience: ${audienceOn ? 'bật' : 'tắt'}${opts.advantageAudience === undefined ? ' (mặc định của rule)' : ' (theo yêu cầu)'}.`);
