@@ -19,6 +19,7 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | Biến | `COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=main` |
 | Cloud Run service | `kids-service-mcp-facebook-ads-marketing-main` |
 | Service account | `kids-sa-mcpads-marketing-main` |
+| Google OAuth client | `kids-oauth2-mcp-facebook-ads-marketing-main` |
 | Firestore database | `kids-firestore-mcp-facebook-ads-marketing-main` |
 | Secret | `kids_secret_marketing_…_main` |
 | Rule | `rules/kids/marketing/` (phần riêng tài khoản ở `accounts/main/`) |
@@ -30,6 +31,7 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | Cloud Run service | `{COMPANY}-service-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}` (≤ 49 ký tự) | ✅ tên khác thì từ chối khởi động |
 | Firestore database | `{COMPANY}-firestore-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}` | ✅ chỉ mở đúng database này |
 | Service account | `{COMPANY}-sa-mcpads-{DEPARTMENT}-{ACCOUNT}` (Google giới hạn 30 ký tự) | Không (chỉ quy ước) |
+| Google OAuth client | `{COMPANY}-oauth2-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}`, loại *Web application* | Không (chỉ quy ước) |
 | Image | `asia-southeast1-docker.pkg.dev/{PROJECT}/mcp-facebook-ads/v{version}` | Không |
 | App Meta | `{COMPANY}-app-mcp-ads-{DEPARTMENT}-{ACCOUNT}`, mỗi BM một app, gắn đúng BM đó lúc tạo; không dùng chung app ETL | Không (chỉ quy ước) |
 | System user Meta | `{COMPANY}-su-mcp-ads-{DEPARTMENT}-{ACCOUNT}` | Không (chỉ quy ước) |
@@ -110,10 +112,12 @@ Console → **APIs & Services**:
 
 1. **OAuth consent screen**: User type *External*, trạng thái *Testing*, thêm email của bạn vào *Test users*.
    Scope chỉ cần `openid`, `email`.
-2. **Credentials → Create credentials → OAuth client ID** → *Web application*.
-   *Authorized redirect URIs* điền sau khi có URL service (bước 5): `https://<URL service>/oauth/google/callback`.
-   Một client dùng chung được cho nhiều tài khoản: thêm redirect URI của từng service.
-3. Ghi lại **Client ID** (không bí mật). **Client secret** dán vào Secret Manager ở bước 4.
+2. **Credentials → Create credentials → OAuth client ID** → *Web application*, tên `$COMPANY-oauth2-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT`.
+   *Authorized JavaScript origins*: để trống (đăng nhập chạy phía server).
+   *Authorized redirect URIs*: `https://<URL service>/oauth/google/callback`, chỉ một URI này cho cả trang duyệt lẫn connector của Claude.
+   URL service có dạng cố định `https://$SERVICE-<số project>.$REGION.run.app` nên điền được trước khi deploy; deploy xong so lại với URL thật ở bước 5.
+3. Ghi lại **Client ID** (không bí mật, đặt vào biến `GOOGLE_OAUTH_CLIENT_ID` ở bước 5). **Client secret** dán vào Secret Manager ở bước 4;
+   Google chỉ hiện client secret lúc tạo, nên chép ngay (hoặc tải file JSON) rồi xoá file sau khi đã dán vào Secret Manager.
 
 ## 4. Secret (mỗi tài khoản)
 
