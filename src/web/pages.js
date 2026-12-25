@@ -6,7 +6,7 @@
 import express from 'express';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeVN, startOfDayVN } from '../format.js';
-import { planHtmlSections, planSummary, STATUS_VI } from '../core/render.js';
+import { planHtmlInfo, planHtmlSections, planSummary, STATUS_VI } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -128,6 +128,8 @@ input[type=text]:focus{outline:2px solid var(--blue);border-color:transparent}
 .sec h2{display:flex;align-items:center;gap:8px}.sec h2 .lvl{font-size:14px;padding:3px 10px}.cnt{font-size:13px;font-weight:400;color:var(--muted)}
 .grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px}.sec h2+.grp{margin-top:4px}
 .none{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.soft{background:var(--amber-bg);color:var(--amber);border-radius:6px;padding:8px 10px;font-size:14px}
+.info .kv{margin-top:0;font-size:14px}
 /* Điện thoại: phần lớn thao tác duyệt diễn ra ở đây */
 @media (max-width:600px){
 body{font-size:16px}
@@ -209,6 +211,21 @@ export function createWebRouter({ cfg, store, client }) {
     sendPage(res, status, isTest ? `[${envTag}] ${title}` : title, `${topBar(on)}<main>${banner}${ctxLine}${body}</main>${bar}`);
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
+  // Tên tài khoản quảng cáo cho phần "Tài khoản quảng cáo" của trang duyệt; đọc từ Meta, giữ 10 phút, lỗi thì để trống.
+  let acctCache = null;
+  const accountInfo = async () => {
+    if (acctCache && acctCache.exp > Date.now()) return acctCache.value;
+    let name = null;
+    try {
+      name = (await client.get(`/act_${cfg.accountId}`, { fields: 'name' }))?.name ?? null;
+    } catch {
+      name = null;
+    }
+    const value = { id: cfg.accountId, name };
+    if (name) acctCache = { value, exp: Date.now() + 600_000 };
+    return value;
+  };
+
   const requireUser = (req, res, next) => {
     const email = currentUser(req, cfg);
     if (!email) return res.redirect(302, `/login?return=${encodeURIComponent(req.originalUrl)}`);
@@ -276,6 +293,7 @@ ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).j
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
 ${resultBox}
 ${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}
+${planHtmlInfo(plan, await accountInfo())}
 ${planHtmlSections(plan)}
 ${plan.notes?.length ? `<details class="panel"><summary>Mặc định đã áp theo rule (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
 <details class="panel"><summary>Thông tin kỹ thuật</summary><div class="kv" style="margin-top:10px">

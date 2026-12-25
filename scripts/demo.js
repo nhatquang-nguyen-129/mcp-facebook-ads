@@ -83,6 +83,7 @@ function fakeMeta() {
       return structuredClone(o);
     },
     async get(path) {
+      if (path === `/act_${ACCOUNT_ID}`) return { id: `act_${ACCOUNT_ID}`, name: 'Tài khoản demo (giả)' };
       const p = posts[path.slice(1)];
       if (p) return structuredClone(p);
       return { data: [] };

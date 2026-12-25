@@ -129,6 +129,29 @@ ${field || value ? `<div class="op-c">${field}${value}</div>` : ''}
 ${tags ? `<div class="tags">${tags}</div>` : ''}</div>`;
 }
 
+/**
+ * Phần đầu chung của mọi link duyệt: 1) ngân sách từ sheet, 2) tài khoản quảng cáo, 3) Page.
+ * account = { name, id } do trang duyệt đọc lúc mở (ID tài khoản chỉ hiện trên trang đã đăng nhập, không vào markdown cho Claude).
+ * plan.budget: chưa có tool đọc sheet nên hiện luôn null => cảnh báo nhẹ. Khi có, dạng { name, initial, adjusted, additional, total }.
+ */
+export function planHtmlInfo(plan, account) {
+  const vnd = (v) => escapeHtml(formatVnd(v));
+  const b = plan.budget;
+  const budget = b
+    ? `<div class="kv"><span>Dòng ngân sách</span><b>${escapeHtml(b.name ?? '')}</b>
+<span>Ban đầu</span><b>${vnd(b.initial)}</b><span>Điều chỉnh</span><b>${vnd(b.adjusted)}</b><span>Bổ sung</span><b>${vnd(b.additional)}</b><span>Tổng</span><b>${vnd(b.total)}</b></div>`
+    : '<div class="soft">Không tìm thấy ngân sách trong sheet.</div>';
+  const acct = account?.id
+    ? `<div class="kv"><span>Tên</span><b>${escapeHtml(account.name ?? '(chưa đọc được tên)')}</b><span>ID</span><code>act_${escapeHtml(account.id)}</code></div>`
+    : '<div class="soft">Không đọc được tài khoản quảng cáo.</div>';
+  const pg = plan.page?.id
+    ? `<div class="kv"><span>Tên</span><b>${escapeHtml(plan.page.name ?? '(chưa rõ tên)')}</b><span>ID</span><code>${escapeHtml(plan.page.id)}</code></div>`
+    : '<div class="none">Plan này không gắn bài viết mới.</div>';
+  return `<section class="panel info info-budget"><h2>Ngân sách</h2>${budget}</section>
+<section class="panel info info-account"><h2>Tài khoản quảng cáo</h2>${acct}</section>
+<section class="panel info info-page"><h2>Page</h2>${pg}</section>`;
+}
+
 /** Ba phần cố định của trang duyệt. Creative đi cùng phần Ad vì nó chỉ là bài gắn vào ad. */
 export const SECTIONS = [
   { key: 'campaign', title: 'Campaign', levels: ['campaign'] },

@@ -290,6 +290,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả PAUSED`
       : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
   );
+  plan.page = { id: String(pr.page?.id || storyId.split('_')[0]), name: pr.page?.name ?? pr.post?.from?.name ?? null }; // trang duyệt: phần Page
   if (existing) plan.parent_campaign = { id: String(existing.id), name: existing.name ?? null }; // trang duyệt ghi rõ camp có sẵn ở phần Campaign
   plan.ops = ops;
   plan.warnings = warnings;

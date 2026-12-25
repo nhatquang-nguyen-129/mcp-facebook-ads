@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPostAdsPlan, startOf, endTimeOf } from '../src/core/postads.js';
-import { planHtmlSections } from '../src/core/render.js';
+import { planHtmlSections, planHtmlInfo } from '../src/core/render.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
 import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
@@ -137,6 +137,11 @@ describe('plan_post_ads', () => {
     assert.ok(plan.warnings.some((w) => /bảng ngân sách/.test(w)));
     assert.equal(plan.action, 'post-ads');
     assert.equal(plan.parent_campaign, undefined);
+    assert.equal(plan.page.id, '999888');
+    const info = planHtmlInfo(plan, { id: '42', name: 'TK <x>' });
+    assert.match(info, /info-page[\s\S]*999888/);
+    assert.match(info, /TK &lt;x&gt;[\s\S]*act_42/);
+    assert.match(info, /Không tìm thấy ngân sách trong sheet/);
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?Tạo mới \(1\)/);

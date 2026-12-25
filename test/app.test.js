@@ -204,6 +204,13 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.match(list, /rel="manifest"/);
     const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(detail, /class="bar"/);
+    // phần đầu chung: Ngân sách → Tài khoản quảng cáo → Page, rồi Campaign / Ad set / Ad
+    const order = [...detail.matchAll(/class="panel (?:info info|sec sec)-(\w+)"/g)].map((m) => m[1]);
+    assert.deepEqual(order, ['budget', 'account', 'page', 'campaign', 'adset', 'ad']);
+    assert.match(detail, /Không tìm thấy ngân sách trong sheet/);
+    assert.match(detail, new RegExp(`act_${cfg.accountId}`));
+    assert.match(detail, /Plan này không gắn bài viết mới/);
+    assert.doesNotMatch(planned.content[0].text, new RegExp(cfg.accountId), 'ID tài khoản không vào kết quả tool cho Claude');
     assert.match(detail, /Duyệt và chạy/);
 
     assert.equal((await get('/approve')).status, 302); // chưa đăng nhập
