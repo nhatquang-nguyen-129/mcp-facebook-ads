@@ -216,8 +216,8 @@ describe('Trình bày cho điện thoại', () => {
     const camp = html.split('sec-campaign')[1].split('sec-adset')[0];
     assert.match(camp, /lvl-campaign">Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*Already exists[\s\S]*Engage\|KIDS\|NAT\|Nutrition/);
     const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
-    assert.match(adset, /<span class="cnt">1 change<\/span><\/div><h3 class="grp">Edited<\/h3>/);
-    assert.match(html.split('sec-ad"')[1], /<span class="cnt">No changes<\/span><\/div><\/div>/);
+    assert.match(adset, /<span class="cnt">1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">Edited<\/h3>/);
+    assert.match(html.split('sec-ad"')[1], /<span class="cnt">No changes<\/span>[^]*?<\/summary><\/details><\/details>/);
     assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });

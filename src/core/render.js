@@ -378,9 +378,12 @@ ${status ? `<div class="op-h"><span class="sl">Status</span>${statusDot(status)}
 ${fields.map(fieldHtml).join('')}<div class="fid">${ex.id ? `ID ${escapeHtml(ex.id)}` : 'ID not in this plan'}${note ? ` · ${escapeHtml(note)}` : ''}</div></div>`;
 }
 
-function levelHead(cls, title, n) {
-  return `<div class="lv-h"><span class="lvl lvl-${cls}">${title}</span><span class="cnt">${changes(n)}</span></div>`;
+/** Tiêu đề tầng, bấm để thu gọn / mở (thẻ <details>, không cần JavaScript). Tên đối tượng hiện cạnh để nhận ra khi đã thu gọn. */
+function levelHead(cls, title, n, name) {
+  return `<summary class="lv-h"><span class="lvl lvl-${cls}">${title}</span><span class="cnt">${changes(n)}</span>${name ? `<span class="lv-name">${escapeHtml(name)}</span>` : ''}<span class="chev" aria-hidden="true"></span></summary>`;
 }
+
+const nodeName = (node) => node.item?.op.params?.name ?? node.item?.op.target?.name ?? node.existing?.name ?? null;
 
 /** HTML các thay đổi: mỗi campaign một khung; ad set thụt vào một bậc, ad thụt thêm một bậc. */
 export function planHtmlSections(plan) {
@@ -392,13 +395,13 @@ export function planHtmlSections(plan) {
     const created = node.ads.filter((x) => x.isCreate);
     const edited = node.ads.filter((x) => !x.isCreate);
     const body = (created.length ? `<h3 class="grp">New (${created.length})</h3>${created.map(card).join('')}` : '') + (edited.length ? `<h3 class="grp">Edited (${edited.length})</h3>${edited.map(card).join('')}` : '');
-    return `<div class="lvb lvb-ad sec-ad">${levelHead('ad', 'Ad', n)}${body}</div>`;
+    return `<details class="lvb lvb-ad sec-ad" open>${levelHead('ad', 'Ad', n, node.ads.find((x) => x.o.cls === 'ad')?.op.params?.name ?? null)}${body}</details>`;
   };
   const adsetBlock = (node) =>
-    `<div class="lvb lvb-adset sec-adset">${levelHead('adset', 'Ad set', node.item ? 1 : 0)}${node.item ? one(node.item) : existingCard('adset', node.existing, null, plan)}${adBlock(node)}</div>`;
+    `<details class="lvb lvb-adset sec-adset" open>${levelHead('adset', 'Ad set', node.item ? 1 : 0, nodeName(node))}${node.item ? one(node.item) : existingCard('adset', node.existing, null, plan)}${adBlock(node)}</details>`;
   const campBlock = (c) =>
-    `<section class="panel tree sec-campaign">${levelHead('campaign', 'Campaign', c.item ? 1 : 0)}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${c.adsets.map(adsetBlock).join('')}</section>`;
-  const other = t.other.length ? `<section class="panel tree sec-other">${levelHead('other', 'Other', t.other.length)}${t.other.map(card).join('')}</section>` : '';
+    `<details class="panel tree sec-campaign" open>${levelHead('campaign', 'Campaign', c.item ? 1 : 0, nodeName(c))}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${c.adsets.map(adsetBlock).join('')}</details>`;
+  const other = t.other.length ? `<details class="panel tree sec-other" open>${levelHead('other', 'Other', t.other.length)}${t.other.map(card).join('')}</details>` : '';
   return t.campaigns.map(campBlock).join('') + other;
 }
 

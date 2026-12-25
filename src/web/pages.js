@@ -128,7 +128,10 @@ input[type=text]{font:inherit;font-size:15px;padding:10px 12px;width:100%;border
 input[type=text]:focus{outline:2px solid var(--blue);border-color:transparent}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
 .empty{text-align:center;padding:28px 16px;color:var(--muted)}
-.lv-h{display:flex;align-items:center;gap:8px}.lv-h .lvl{font-size:14px;padding:3px 10px}.cnt{font-size:13px;font-weight:400;color:var(--muted)}
+.lv-h{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:32px;-webkit-user-select:none;user-select:none}.lv-h::-webkit-details-marker{display:none}
+.lv-name{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:none}details:not([open])>.lv-h .lv-name{display:block}
+.chev{margin-left:auto;width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s;flex:none}details:not([open])>.lv-h .chev{transform:rotate(-45deg)}
+details.tree:not([open]){padding-bottom:12px}.lv-h .lvl{font-size:14px;padding:3px 10px}.cnt{font-size:13px;font-weight:400;color:var(--muted)}
 .lvb{margin-top:16px;padding-left:12px;border-left:2px solid var(--line2)}.lvb-adset{margin-left:4px}.lvb-ad{margin-left:4px}
 .sl{font-size:13px;font-weight:700;color:var(--muted)}
 .grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px}.lv-h+.grp{margin-top:10px}

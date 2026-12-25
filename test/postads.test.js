@@ -144,10 +144,12 @@ describe('plan_post_ads', () => {
     assert.match(info, /No budget found in the budget sheet/);
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
-    for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span><\/div><h3 class="grp">New<\/h3>/);
+    for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
     assert.match(html.split('sec-ad"')[1], /2 changes[\s\S]*New \(2\)[\s\S]*lvl-creative">Creative[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off"><i><\/i>Paused/);
     // thụt tầng: ad set nằm trong khung campaign, ad nằm trong ad set
-    assert.match(html, /^<section class="panel tree sec-campaign">[\s\S]*<div class="lvb lvb-adset sec-adset">[\s\S]*<div class="lvb lvb-ad sec-ad">[\s\S]*<\/div><\/div><\/section>$/);
+    assert.match(html, /^<details class="panel tree sec-campaign" open><summary class="lv-h">[\s\S]*<details class="lvb lvb-adset sec-adset" open><summary class="lv-h">[\s\S]*<details class="lvb lvb-ad sec-ad" open>[\s\S]*<\/details><\/details><\/details>$/);
+    // thu gọn: tên đối tượng nằm trong tiêu đề để vẫn nhận ra
+    assert.match(html, /<span class="lv-name">Engage\|KIDS/);
     assert.match(html, /<div class="fl">Campaign objective<\/div><div class="fv">Engagement<\/div>/);
     assert.match(html, /<div class="fl">Locations<\/div><div class="fv">NAT: Hanoi, Haiphong, Bắc Ninh/);
     assert.match(html, /<div class="fl">Campaign<\/div><div class="fv">New campaign above<\/div>/);
@@ -164,7 +166,7 @@ describe('plan_post_ads', () => {
     assert.equal(plan.parent_campaign.name, CAT);
     assert.equal(plan.parent_campaign.objective, 'OUTCOME_ENGAGEMENT');
     const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
-    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span><\/div><h3 class="grp">Already exists<\/h3>[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
+    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*?<\/summary><h3 class="grp">Already exists<\/h3>[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
     assert.doesNotMatch(camp, /New \(/);
   });
 
