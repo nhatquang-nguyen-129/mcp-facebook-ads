@@ -50,14 +50,14 @@ export function createApp({ cfg, store, client, google }) {
   // ---- Callback Google: dùng chung cho connector và trang web ----
   app.get('/oauth/google/callback', async (req, res) => {
     const pending = req.query.state ? await store.takeKv('pending', String(req.query.state)) : null;
-    if (!pending || !req.query.code) return res.status(400).type('text').send('Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Thử lại từ đầu.');
+    if (!pending || !req.query.code) return res.status(400).type('text').send('Sign-in session is invalid or expired. Please start again.');
     let identity;
     try {
       identity = await google.exchange(String(req.query.code));
     } catch (e) {
-      return res.status(400).type('text').send(redact(`Đăng nhập Google thất bại: ${e.message}`));
+      return res.status(400).type('text').send(redact(`Google sign-in failed: ${e.message}`));
     }
-    if (identity.nonce !== pending.nonce) return res.status(400).type('text').send('Phiên đăng nhập không khớp. Thử lại từ đầu.');
+    if (identity.nonce !== pending.nonce) return res.status(400).type('text').send('Sign-in session does not match. Please start again.');
     if (!isAllowedEmail(cfg, identity)) {
       await store.appendAction({ event: 'login_denied', email: identity.email || '?', kind: pending.kind });
       if (pending.kind === 'connector') {
@@ -66,7 +66,7 @@ export function createApp({ cfg, store, client, google }) {
         if (pending.state) url.searchParams.set('state', pending.state);
         return res.redirect(302, url.href);
       }
-      return res.status(403).type('text').send('Email này không được phép dùng công cụ.');
+      return res.status(403).type('text').send('This email is not allowed to use this tool.');
     }
     await store.appendAction({ event: 'login', email: identity.email, kind: pending.kind });
     if (pending.kind === 'connector') return res.redirect(302, await provider.completeAuthorization(pending, identity.email));

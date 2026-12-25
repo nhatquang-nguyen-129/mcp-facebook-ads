@@ -144,7 +144,7 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     const rec = await store.getPlan(planId);
     assert.equal(rec.status, 'done');
     assert.equal(rec.apply_by, OWNER);
-    assert.match(await (await get(`/approve/${planId}`, { Cookie: cookie })).text(), /Đã chạy xong 1\/1/);
+    assert.match(await (await get(`/approve/${planId}`, { Cookie: cookie })).text(), /Published 1\/1 changes/);
 
     // bấm hai lần (mạng chậm): không chạy lại
     const again = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
@@ -172,13 +172,13 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     const sha = page.match(/name="sha256" value="([0-9a-f]{64})"/)[1];
     const r = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
     assert.equal(r.status, 409);
-    assert.match(await r.text(), /Đã duyệt nhưng chưa chạy[\s\S]*DỪNG KHẨN CẤP/);
+    assert.match(await r.text(), /Approved but not published[\s\S]*DỪNG KHẨN CẤP/);
     assert.equal(client.posts.length, before);
     assert.equal((await store.getPlan(planId)).status, 'approved');
 
     const p2 = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
-    assert.match(p2, /Đang DỪNG KHẨN CẤP/);
-    assert.match(p2, /value="apply">Chạy</);
+    assert.match(p2, /EMERGENCY STOP is on/);
+    assert.match(p2, /value="apply">Publish</);
 
     await store.setHalt({ on: false, by: OWNER });
     const run = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'apply' }, { Cookie: cookie });
@@ -200,19 +200,19 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     // không có trang danh sách: /approve không lộ plan nào, chỉ hướng dẫn mở link riêng
     const list = await (await get('/approve', { Cookie: cookie })).text();
     assert.doesNotMatch(list, new RegExp(planId));
-    assert.match(list, /link duyệt riêng[\s\S]*5 phút/);
+    assert.match(list, /own review link[\s\S]*5 minutes/);
     assert.match(list, /rel="manifest"/);
     const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(detail, /class="bar"/);
     // phần đầu chung: Ngân sách → Tài khoản quảng cáo → Page, rồi Campaign / Ad set / Ad
     const order = [...detail.matchAll(/class="panel (?:info info|sec sec)-(\w+)"/g)].map((m) => m[1]);
     assert.deepEqual(order, ['budget', 'account', 'page', 'campaign', 'adset', 'ad']);
-    assert.match(detail, /Không tìm thấy ngân sách trong sheet/);
+    assert.match(detail, /No budget found in the budget sheet/);
     assert.match(detail, new RegExp(`act_${cfg.accountId}`));
-    assert.match(detail, /Plan này không gắn bài viết mới/);
+    assert.match(detail, /No new post in this plan/);
     // không còn phần đầu (dải môi trường, dòng tài khoản, tiêu đề plan) và link Dừng khẩn cấp; đồng hồ đếm ngược thay vào
     assert.doesNotMatch(detail, /class="envbar"|class="ctx"|href="\/halt"/);
-    assert.match(detail, /id="cd" class="cd" data-exp="[^"]+">Còn 0[45]:\d\d</);
+    assert.match(detail, /id="cd" class="cd" data-exp="[^"]+">Expires in 0[45]:\d\d</);
     const csp = (await get(`/approve/${planId}`, { Cookie: cookie })).headers.get('content-security-policy');
     const nonce = csp.match(/script-src 'nonce-([^']+)'/)[1];
     assert.ok(!/unsafe-inline'[^;]*script|script-src[^;]*unsafe/.test(csp), 'không cho script inline tuỳ ý');
@@ -221,7 +221,7 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.ok(detail.indexOf('<form class="bar"') > detail.indexOf('sec-ad"'));
     assert.ok(detail.indexOf('<form class="bar"') < detail.indexOf('</main>'));
     assert.doesNotMatch(planned.content[0].text, new RegExp(cfg.accountId), 'ID tài khoản không vào kết quả tool cho Claude');
-    assert.match(detail, /Duyệt và chạy/);
+    assert.match(detail, /Approve and publish/);
 
     assert.equal((await get('/approve')).status, 302); // chưa đăng nhập
     const m = await get('/manifest.webmanifest');

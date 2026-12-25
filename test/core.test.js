@@ -204,20 +204,20 @@ describe('Trình bày cho điện thoại', () => {
     assert.equal(planSummary(b), 'Đổi ngân sách ngày · ngân sách ngày -100.000 ₫');
     const html = planHtmlSections(b);
     assert.ok(!html.includes('<b>x</b>'));
-    assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫ \(-20,0%\)<\/b>/);
+    assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫ \(-20\.0%\)<\/b>/);
     // kiểu Ads Manager: nhãn trường + ô giá trị, chấm trạng thái cạnh nhãn cấp, không còn pill tham số
     assert.match(html, /class="lvl lvl-adset">Ad set<\/span><span class="stt stt-on"><i><\/i>Active<\/span>/);
-    assert.match(html, /<div class="fl">Tên ad set<\/div><div class="fv">&lt;b&gt;x&lt;\/b&gt;<\/div>/);
-    assert.match(html, /<div class="fl">Ngân sách ngày<\/div><div class="fv chg">/);
+    assert.match(html, /<div class="fl">Ad set name<\/div><div class="fv">&lt;b&gt;x&lt;\/b&gt;<\/div>/);
+    assert.match(html, /<div class="fl">Daily budget<\/div><div class="fv chg">/);
     assert.doesNotMatch(html, /class="tag"|daily_budget/);
     assert.match(html, /class="lvl lvl-adset">Ad set</);
     // ba phần cố định; đổi ngân sách nằm ở Ad set, mục Điều chỉnh; Campaign và Ad không thay đổi
     const secs = [...html.matchAll(/<section class="panel sec sec-(\w+)">/g)].map((m) => m[1]);
     assert.deepEqual(secs, ['campaign', 'adset', 'ad']);
     const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
-    assert.match(adset, /Điều chỉnh \(1\)/);
-    assert.doesNotMatch(adset, /Tạo mới/);
-    assert.match(html.split('sec-campaign')[1].split('sec-adset')[0], /Không thay đổi/);
+    assert.match(adset, /Edited \(1\)/);
+    assert.doesNotMatch(adset, /New \(/);
+    assert.match(html.split('sec-campaign')[1].split('sec-adset')[0], /No changes/);
     assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });

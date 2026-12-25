@@ -6,8 +6,8 @@
 import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
-import { escapeHtml, formatTimeVN, startOfDayVN } from '../format.js';
-import { planHtmlInfo, planHtmlSections, STATUS_VI } from '../core/render.js';
+import { escapeHtml, formatTimeEN, startOfDayVN } from '../format.js';
+import { planHtmlInfo, planHtmlSections, STATUS_EN } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -55,8 +55,8 @@ function checkCsrf(cfg, email, action, token) {
 const BLUE = '#1877f2';
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="${BLUE}"/><path d="M144 268l76 76 148-168" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const manifest = (hasLogo) => JSON.stringify({
-  name: 'Duyệt quảng cáo',
-  short_name: 'Duyệt QC',
+  name: 'Ad Approvals',
+  short_name: 'Approvals',
   start_url: '/approve',
   scope: '/',
   display: 'standalone',
@@ -162,9 +162,9 @@ input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:1px}
 `;
 
 function page(title, body, icon = '/icon.svg') {
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="${BLUE}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Duyệt QC">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Approvals">
 <title>${escapeHtml(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 }
 
@@ -184,7 +184,7 @@ function sendPage(res, status, title, body, { nonce, icon } = {}) {
 
 /** Thanh trên cùng: logo bên trái, bên phải tuỳ trang (trang duyệt: đồng hồ đếm ngược hoặc trạng thái). Trang /halt vẫn mở được bằng link trực tiếp. */
 function topBar(right = '', icon = '/icon.svg') {
-  return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="${icon}" alt=""><span>Duyệt quảng cáo</span></a>
+  return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="${icon}" alt=""><span>Ad Approvals</span></a>
 <div class="top-r">${right}</div></div></header>`;
 }
 
@@ -198,17 +198,17 @@ function mmss(ms) {
 const COUNTDOWN_JS = `(function(){var e=document.getElementById('cd');if(!e)return;var x=Date.parse(e.getAttribute('data-exp'));
 function f(n){return(n<10?'0':'')+n}
 function t(){var s=Math.max(0,Math.floor((x-Date.now())/1000));
-if(s<=0){e.textContent='Hết hạn';e.className='cd cd-end';document.querySelectorAll('form.bar button').forEach(function(b){b.disabled=true});return}
-e.textContent='Còn '+f(Math.floor(s/60))+':'+f(s%60);if(s<=60)e.className='cd cd-low';setTimeout(t,1000)}t()})();`;
+if(s<=0){e.textContent='Expired';e.className='cd cd-end';document.querySelectorAll('form.bar button').forEach(function(b){b.disabled=true});return}
+e.textContent='Expires in '+f(Math.floor(s/60))+':'+f(s%60);if(s<=60)e.className='cd cd-low';setTimeout(t,1000)}t()})();`;
 
 /** Chip trạng thái plan, màu theo trạng thái. */
 function statusChip(st) {
-  return `<span class="chip st-${escapeHtml(st)}"><i></i>${escapeHtml(STATUS_VI[st] ?? st)}</span>`;
+  return `<span class="chip st-${escapeHtml(st)}"><i></i>${escapeHtml(STATUS_EN[st] ?? st)}</span>`;
 }
 
 function applyMessage(r) {
-  if (r.ok) return { kind: 'ok', text: `Đã chạy xong ${r.done.length}/${r.total} thao tác trên Meta.` };
-  return { kind: 'bad', text: `DỪNG ở thao tác #${r.failedAt}/${r.total}: ${r.error}. Đã làm ${r.done.length} thao tác, các thao tác còn lại KHÔNG được thực hiện.` };
+  if (r.ok) return { kind: 'ok', text: `Published ${r.done.length}/${r.total} changes to Meta.` };
+  return { kind: 'bad', text: `STOPPED at change #${r.failedAt}/${r.total}: ${r.error}. ${r.done.length} changes were published; the remaining changes were NOT run.` };
 }
 
 export function createWebRouter({ cfg, store, client }) {
@@ -216,9 +216,9 @@ export function createWebRouter({ cfg, store, client }) {
   // Môi trường thử: dải cảnh báo đầu mọi trang và tiền tố tiêu đề, để người duyệt không nhầm với tài khoản thật.
   const isTest = cfg.environment && cfg.environment !== 'prod';
   const envTag = isTest ? escapeHtml(cfg.environment.toUpperCase()) : '';
-  const banner = isTest ? `<div class="envbar"><b>[${envTag}]</b> Môi trường thử (${escapeHtml(cfg.accountLabel ?? cfg.label ?? '')}), không phải tài khoản thật.</div>` : '';
+  const banner = isTest ? `<div class="envbar"><b>[${envTag}]</b> Test environment (${escapeHtml(cfg.accountLabel ?? cfg.label ?? '')}), not a live ad account.</div>` : '';
   // Mọi trang ghi ngữ cảnh của service (company · department · account): người duyệt biết plan chạy trên tài khoản nào.
-  const ctxLine = cfg.label ? `<div class="ctx">Tài khoản quảng cáo: <b>${escapeHtml(cfg.label)}</b>${cfg.accountLabel ? ` · ${escapeHtml(cfg.accountLabel)}` : ''}</div>` : '';
+  const ctxLine = cfg.label ? `<div class="ctx">Ad account: <b>${escapeHtml(cfg.label)}</b>${cfg.accountLabel ? ` · ${escapeHtml(cfg.accountLabel)}` : ''}</div>` : '';
   // on = mục đang mở trên thanh trên cùng; bar = thanh nút dính đáy màn hình (nằm ngoài <main>).
   // Logo của business (rules/{company}/{department}/brand/logo.png) nếu có; không thì biểu tượng mặc định.
   const icon = cfg.logo ? '/logo.png' : '/icon.svg';
@@ -266,10 +266,10 @@ export function createWebRouter({ cfg, store, client }) {
     send(
       res,
       200,
-      'Duyệt plan',
-      `<section class="panel"><h1>Mỗi plan có một link duyệt riêng</h1>
-<p>Claude gửi link duyệt ngay khi lập plan. Mở đúng link đó để xem và duyệt. Link chỉ dùng được trong <b>${cfg.planTtlMinutes} phút</b> kể từ lúc tạo; quá hạn thì nhờ Claude lập plan mới.</p></section>
-<p class="muted">Đăng nhập: ${escapeHtml(req.userEmail)}</p>`,
+      'Ad Approvals',
+      `<section class="panel"><h1>Each plan has its own review link</h1>
+<p>Claude sends the review link as soon as it creates a plan. Open that link to review and approve it. Links expire <b>${cfg.planTtlMinutes} minutes</b> after they are created; after that, ask Claude for a new plan.</p></section>
+<p class="muted">Signed in as ${escapeHtml(req.userEmail)}</p>`,
       {}
     );
   });
@@ -277,11 +277,11 @@ export function createWebRouter({ cfg, store, client }) {
   // ---------- xem và duyệt một plan ----------
   r.get('/approve/:id', requireUser, async (req, res) => {
     const plan = await store.getPlan(req.params.id);
-    if (!plan) return send(res, 404, 'Không có plan', '<section class="panel"><h1>Không có plan này</h1><p>Kiểm tra lại link Claude đã gửi.</p></section>');
+    if (!plan) return send(res, 404, 'Plan not found', '<section class="panel"><h1>Plan not found</h1><p>Check the link Claude sent you.</p></section>');
     const st = effectiveStatus(plan);
     // Cảnh báo về bảng ngân sách đã nằm ở phần Ngân sách nên không lặp lại ở đây.
     const warnings = [
-      ...(plan.ops.some((o) => o.force) ? ['Plan có thao tác FORCE (vượt bước tăng ngân sách).'] : []),
+      ...(plan.ops.some((o) => o.force) ? ['This plan includes a FORCE change (budget increase above the step limit).'] : []),
       ...(plan.warnings || []).filter((w) => !/bảng ngân sách/.test(w)),
     ];
     const csrf = csrfToken(cfg, req.userEmail, `approve:${plan.plan_id}`);
@@ -291,44 +291,44 @@ export function createWebRouter({ cfg, store, client }) {
     const form = (hint, buttons) =>
       `<form class="bar" method="post" action="/approve/${encodeURIComponent(plan.plan_id)}">${hidden}<div class="bar-in"><span class="hint">${hint}</span>${buttons}</div></form>`;
     if (st === STATUS.PENDING) {
-      bar = form('Bấm "Duyệt và chạy" là server gửi đúng các thay đổi trên lên Meta ngay.', '<button name="decision" value="reject">Từ chối</button><button class="primary" name="decision" value="approve">Duyệt và chạy</button>');
+      bar = form('Approve and publish sends exactly these changes to Meta right away.', '<button name="decision" value="reject">Reject</button><button class="primary" name="decision" value="approve">Approve and publish</button>');
     } else if (st === STATUS.APPROVED) {
       const h = await store.getHalt();
-      if (h?.on) blockers.push('Đang DỪNG KHẨN CẤP: tắt trên trang Dừng khẩn cấp trước khi chạy.');
+      if (h?.on) blockers.push('EMERGENCY STOP is on: turn it off on the Emergency stop page before publishing.');
       const applied = await store.countApplyStartsSince(startOfDayVN(Date.now()));
-      if (applied >= cfg.maxAppliesPerDay) blockers.push(`Hôm nay đã apply ${applied} plan, chạm giới hạn ${cfg.maxAppliesPerDay}/ngày.`);
-      bar = form('Plan đã duyệt nhưng chưa chạy được.', '<button name="decision" value="reject">Huỷ plan</button><button class="primary" name="decision" value="apply">Chạy</button>');
+      if (applied >= cfg.maxAppliesPerDay) blockers.push(`${applied} plans already published today, the daily limit is ${cfg.maxAppliesPerDay}.`);
+      bar = form('Approved but not published yet.', '<button name="decision" value="reject">Cancel plan</button><button class="primary" name="decision" value="apply">Publish</button>');
     }
     const resultBox = plan.result
       ? st === STATUS.DONE
-        ? `<div class="alert ok">✓ Đã chạy xong ${plan.result.done?.length ?? 0}/${plan.ops.length} thao tác trên Meta.</div>`
-        : `<div class="alert bad">Kết quả: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
+        ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to Meta.</div>`
+        : `<div class="alert bad">Result: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
       : '';
     const nonce = st === STATUS.PENDING ? randomBytes(12).toString('base64') : null;
     const right =
       (isTest ? `<span class="chip env">${envTag}</span>` : '') +
       (st === STATUS.PENDING
-        ? `<span id="cd" class="cd" data-exp="${escapeHtml(plan.expires_at)}">Còn ${mmss(Date.parse(plan.expires_at) - Date.now())}</span>`
+        ? `<span id="cd" class="cd" data-exp="${escapeHtml(plan.expires_at)}">Expires in ${mmss(Date.parse(plan.expires_at) - Date.now())}</span>`
         : statusChip(st));
     send(
       res,
       200,
-      `Duyệt plan ${plan.plan_id}`,
+      `Review plan ${plan.plan_id}`,
       `${planHtmlInfo(plan, await accountInfo())}
 ${planHtmlSections(plan)}
 ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
-${plan.notes?.length ? `<details class="panel"><summary>Mặc định đã áp theo rule (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
-<details class="panel"><summary>Thông tin kỹ thuật</summary><div class="kv" style="margin-top:10px">
-<span>Nội dung</span><b>${escapeHtml(plan.description)}</b>
+${plan.notes?.length ? `<details class="panel"><summary>Defaults applied from rules (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
+<details class="panel"><summary>Technical details</summary><div class="kv" style="margin-top:10px">
+<span>Description</span><b>${escapeHtml(plan.description)}</b>
 <span>Plan</span><code>${escapeHtml(plan.plan_id)}</code>
-<span>Tạo</span><b>${escapeHtml(formatTimeVN(plan.created_at))} bởi ${escapeHtml(plan.requested_by ?? '?')}</b>
-<span>Hết hạn</span><b>${escapeHtml(formatTimeVN(plan.expires_at))}</b>
-<span>Bộ rule</span><code>${escapeHtml(plan.policy_version)}</code>
+<span>Created</span><b>${escapeHtml(formatTimeEN(plan.created_at))} by ${escapeHtml(plan.requested_by ?? '?')}</b>
+<span>Expires</span><b>${escapeHtml(formatTimeEN(plan.expires_at))}</b>
+<span>Rule set</span><code>${escapeHtml(plan.policy_version)}</code>
 <span>SHA-256</span><code>${escapeHtml(plan.sha256)}</code>
-<span>Đăng nhập</span><b>${escapeHtml(req.userEmail)}</b></div></details>
+<span>Signed in as</span><b>${escapeHtml(req.userEmail)}</b></div></details>
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
 ${resultBox}
-${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}`,
+${plan.approval ? `<div class="alert ok">Approved by ${escapeHtml(plan.approval.by)} on ${escapeHtml(formatTimeEN(plan.approval.at))}</div>` : ''}`,
       { bar, plain: true, right, nonce }
     );
   });
@@ -337,17 +337,17 @@ ${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approva
     const id = req.params.id;
     const back = `/approve/${encodeURIComponent(id)}`;
     const fail = (status, title, msg) =>
-      send(res, status, title, `<section class="panel"><h1>${escapeHtml(title)}</h1><div class="alert bad">${escapeHtml(redact(msg))}</div><a href="${back}">← Quay lại plan</a></section>`);
-    if (!checkCsrf(cfg, req.userEmail, `approve:${id}`, req.body.csrf)) return fail(403, 'Phiên duyệt không hợp lệ', 'Tải lại trang và thử lại.');
+      send(res, status, title, `<section class="panel"><h1>${escapeHtml(title)}</h1><div class="alert bad">${escapeHtml(redact(msg))}</div><a href="${back}">← Back to plan</a></section>`);
+    if (!checkCsrf(cfg, req.userEmail, `approve:${id}`, req.body.csrf)) return fail(403, 'Invalid review session', 'Reload the page and try again.');
     const decision = req.body.decision;
     try {
       if (decision === 'reject') {
         await rejectPlan(store, id, { by: req.userEmail });
         return res.redirect(303, back);
       }
-      if (decision !== 'approve' && decision !== 'apply') throw new Error('Thiếu quyết định.');
+      if (decision !== 'approve' && decision !== 'apply') throw new Error('Missing decision.');
       const plan = await store.getPlan(id);
-      if (!plan) return fail(404, 'Không có plan', 'Không có plan này.');
+      if (!plan) return fail(404, 'Plan not found', 'This plan does not exist.');
       const st = effectiveStatus(plan);
       if (decision === 'approve') {
         // Bấm hai lần (mạng chậm trên điện thoại): plan đã qua bước duyệt thì chỉ hiện trạng thái hiện tại.
@@ -357,15 +357,15 @@ ${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approva
         return res.redirect(303, back);
       }
     } catch (e) {
-      return fail(409, 'Không thực hiện được', e.message);
+      return fail(409, 'Could not complete', e.message);
     }
     // Plan đã được người này duyệt: chạy ngay. applyPlan tự kiểm tra kill switch, giới hạn/ngày, hash, hạn, preflight.
     try {
       const result = await applyPlan(store, client, cfg, id, { by: req.userEmail });
-      if (!result.ok) return fail(200, 'Dừng giữa chừng', applyMessage(result).text);
+      if (!result.ok) return fail(200, 'Stopped partway', applyMessage(result).text);
       return res.redirect(303, back);
     } catch (e) {
-      return fail(409, 'Đã duyệt nhưng chưa chạy', `${e.message}\nPlan vẫn ở trạng thái hiện tại; mở lại plan để xem và chạy lại khi đã xử lý xong.`);
+      return fail(409, 'Approved but not published', `${e.message}\nThe plan keeps its current status; reopen it to publish once the issue is resolved.`);
     }
   });
 
@@ -377,44 +377,44 @@ ${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approva
     send(
       res,
       200,
-      'Dừng khẩn cấp',
-      `${msg}<section class="panel"><h1>Dừng khẩn cấp</h1>
-${h.on ? `<div class="alert bad">ĐANG DỪNG từ ${escapeHtml(formatTimeVN(h.at))}, bởi ${escapeHtml(h.by ?? '?')}${h.reason ? `. Lý do: ${escapeHtml(h.reason)}` : ''}. Không plan nào được lập hay apply.</div>` : '<div class="alert ok">● Đang hoạt động bình thường.</div>'}
+      'Emergency stop',
+      `${msg}<section class="panel"><h1>Emergency stop</h1>
+${h.on ? `<div class="alert bad">STOPPED since ${escapeHtml(formatTimeEN(h.at))} by ${escapeHtml(h.by ?? '?')}${h.reason ? `. Reason: ${escapeHtml(h.reason)}` : ''}. No plans can be created or published.</div>` : '<div class="alert ok">● Running normally.</div>'}
 <form method="post" action="/halt"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">
 ${h.on
-  ? `<p><label><input type="checkbox" name="confirm" value="yes" required> Tôi đã kiểm tra xong, cho agent hoạt động lại</label></p><button class="primary" name="action" value="off">Tắt dừng khẩn cấp</button>`
-  : `<p><input type="text" name="reason" placeholder="Lý do (không bắt buộc)" maxlength="200"></p>
-<div class="stack"><button class="danger" name="action" value="on">Bật dừng khẩn cấp</button>
-<button class="danger" name="action" value="on_and_pause">Bật dừng + tắt mọi ad ${escapeHtml(cfg.namePrefix)} đang chạy</button></div>`}
+  ? `<p><label><input type="checkbox" name="confirm" value="yes" required> I have checked everything, let the agent run again</label></p><button class="primary" name="action" value="off">Turn off emergency stop</button>`
+  : `<p><input type="text" name="reason" placeholder="Reason (optional)" maxlength="200"></p>
+<div class="stack"><button class="danger" name="action" value="on">Turn on emergency stop</button>
+<button class="danger" name="action" value="on_and_pause">Turn on and pause all active ${escapeHtml(cfg.namePrefix)} ads</button></div>`}
 </form></section>
-<p class="muted">Dừng mạnh hơn: tắt service Cloud Run, hoặc disable version của secret token Meta trên Console. Đăng nhập: ${escapeHtml(req.userEmail)}</p>`,
+<p class="muted">Harder stop: shut down the Cloud Run service, or disable the Meta token secret version in the Console. Signed in as ${escapeHtml(req.userEmail)}</p>`,
       {}
     );
   });
 
   r.post('/halt', requireUser, async (req, res) => {
-    if (!checkCsrf(cfg, req.userEmail, 'halt', req.body.csrf)) return send(res, 403, 'Từ chối', '<section class="panel"><h1>Phiên không hợp lệ</h1><p>Tải lại trang và thử lại.</p></section>');
+    if (!checkCsrf(cfg, req.userEmail, 'halt', req.body.csrf)) return send(res, 403, 'Rejected', '<section class="panel"><h1>Invalid session</h1><p>Reload the page and try again.</p></section>');
     const by = req.userEmail;
     const reason = String(req.body.reason || '').slice(0, 200);
     try {
       if (req.body.action === 'on') {
         await setHalt(store, { on: true, by, reason });
-        return res.redirect(303, '/halt?msg=' + encodeURIComponent('Đã bật dừng khẩn cấp.'));
+        return res.redirect(303, '/halt?msg=' + encodeURIComponent('Emergency stop turned on.'));
       }
       if (req.body.action === 'on_and_pause') {
         await setHalt(store, { on: true, by, reason });
         const r2 = await pauseAiObjects(store, client, cfg, { by });
-        const m = `Đã bật dừng khẩn cấp. Tắt được ${r2.paused.length} đối tượng${r2.failed.length ? `, ${r2.failed.length} CHƯA tắt được: tắt tay trên Ads Manager ngay` : ''}.`;
+        const m = `Emergency stop turned on. Paused ${r2.paused.length} objects${r2.failed.length ? `, ${r2.failed.length} could NOT be paused: pause them in Ads Manager now` : ''}.`;
         return res.redirect(303, '/halt?msg=' + encodeURIComponent(m));
       }
       if (req.body.action === 'off') {
-        if (req.body.confirm !== 'yes') throw new Error('Cần đánh dấu xác nhận.');
+        if (req.body.confirm !== 'yes') throw new Error('Tick the confirmation box first.');
         await setHalt(store, { on: false, by, reason: '' });
-        return res.redirect(303, '/halt?msg=' + encodeURIComponent('Đã tắt dừng khẩn cấp.'));
+        return res.redirect(303, '/halt?msg=' + encodeURIComponent('Emergency stop turned off.'));
       }
-      throw new Error('Thao tác không hợp lệ.');
+      throw new Error('Invalid action.');
     } catch (e) {
-      return send(res, 500, 'Lỗi', `<section class="panel"><h1>Lỗi</h1><div class="alert bad">${escapeHtml(redact(e.message))}</div><a href="/halt">← Quay lại</a></section>`);
+      return send(res, 500, 'Error', `<section class="panel"><h1>Error</h1><div class="alert bad">${escapeHtml(redact(e.message))}</div><a href="/halt">← Back</a></section>`);
     }
   });
 

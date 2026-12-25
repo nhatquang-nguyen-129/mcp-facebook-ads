@@ -40,6 +40,14 @@ export function startOfDayVN(nowMs = Date.now()) {
 }
 
 /** ISO → "22/12/2026 16:15" giờ Việt Nam. */
+/** Giờ Việt Nam kiểu Ads Manager tiếng Anh: "Dec 25, 2026, 10:04". Dùng cho trang duyệt. */
+export function formatTimeEN(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+
 export function formatTimeVN(iso) {
   if (!iso) return '—';
   const d = new Date(iso);

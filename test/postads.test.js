@@ -141,16 +141,16 @@ describe('plan_post_ads', () => {
     const info = planHtmlInfo(plan, { id: '42', name: 'TK <x>' });
     assert.match(info, /info-page[\s\S]*999888/);
     assert.match(info, /TK &lt;x&gt;[\s\S]*act_42/);
-    assert.match(info, /Không tìm thấy ngân sách trong sheet/);
+    assert.match(info, /No budget found in the budget sheet/);
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
-    for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?Tạo mới \(1\)/);
-    assert.match(html.split('sec-ad"')[1], /Tạo mới \(2\)[\s\S]*lvl-creative[\s\S]*lvl-ad"/);
+    for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?New \(1\)/);
+    assert.match(html.split('sec-ad"')[1], /New \(2\)[\s\S]*lvl-creative[\s\S]*lvl-ad"/);
     assert.match(html, /lvl-campaign">Campaign<\/span><span class="stt stt-off"><i><\/i>Paused<\/span>/);
-    assert.match(html, /<div class="fl">Mục tiêu chiến dịch<\/div><div class="fv">Engagement<\/div>/);
-    assert.match(html, /<div class="fl">Vị trí<\/div><div class="fv">NAT: Hanoi, Haiphong, Bắc Ninh/);
-    assert.match(html, /<div class="fl">Campaign<\/div><div class="fv">Campaign mới ở trên<\/div>/);
-    assert.match(html, /<div class="fl">Kết thúc<\/div><div class="fv">Không có ngày kết thúc<\/div>/);
+    assert.match(html, /<div class="fl">Campaign objective<\/div><div class="fv">Engagement<\/div>/);
+    assert.match(html, /<div class="fl">Locations<\/div><div class="fv">NAT: Hanoi, Haiphong, Bắc Ninh/);
+    assert.match(html, /<div class="fl">Campaign<\/div><div class="fv">New campaign above<\/div>/);
+    assert.match(html, /<div class="fl">End date<\/div><div class="fv">No end date<\/div>/);
     assert.doesNotMatch(html, /class="tag"|OUTCOME_ENGAGEMENT|POST_ENGAGEMENT/);
   });
 
@@ -161,7 +161,7 @@ describe('plan_post_ads', () => {
     assert.match(plan.description, /campaign có sẵn/);
     assert.deepEqual(plan.parent_campaign, { id: '777', name: CAT });
     const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
-    assert.match(camp, /Không thay đổi · ad set mới thêm vào campaign có sẵn[\s\S]*ID 777/);
+    assert.match(camp, /No changes · new ad set goes into existing campaign[\s\S]*ID 777/);
   });
 
   test('camp cũ có đuôi |AI vẫn coi là trùng tên', async () => {

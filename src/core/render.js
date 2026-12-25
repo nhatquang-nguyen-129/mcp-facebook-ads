@@ -1,6 +1,6 @@
 // Trình bày plan: markdown cho Claude, HTML cho trang duyệt. Cả hai dựng từ CHÍNH bản ghi trong kho.
 
-import { mdTable, escapeHtml, formatTimeVN } from '../format.js';
+import { mdTable, escapeHtml, formatTimeVN, formatTimeEN } from '../format.js';
 import { formatVnd } from '../guard/index.js';
 import { effectiveStatus } from './plans.js';
 
@@ -112,14 +112,17 @@ export function splitObject(object) {
 
 // ---------- thẻ kiểu Ads Manager: mỗi trường một nhãn và một ô giá trị ----------
 
-// Tên gọi giống Ads Manager. Giá trị lạ thì hiện nguyên mã của Meta.
+// Trang duyệt dùng đúng chữ tiếng Anh của Ads Manager. Giá trị lạ thì hiện nguyên mã của Meta.
 const OBJECTIVE = { OUTCOME_ENGAGEMENT: 'Engagement', OUTCOME_AWARENESS: 'Awareness', OUTCOME_TRAFFIC: 'Traffic', OUTCOME_LEADS: 'Leads', OUTCOME_SALES: 'Sales', OUTCOME_APP_PROMOTION: 'App promotion' };
-const OPTIMIZATION = { POST_ENGAGEMENT: 'Tương tác với bài viết', REACH: 'Số người tiếp cận', IMPRESSIONS: 'Lượt hiển thị', LINK_CLICKS: 'Lượt click vào liên kết', THRUPLAY: 'ThruPlay', LANDING_PAGE_VIEWS: 'Lượt xem trang đích' };
-const BILLING = { IMPRESSIONS: 'Lượt hiển thị', LINK_CLICKS: 'Lượt click vào liên kết', THRUPLAY: 'ThruPlay' };
-const BID = { LOWEST_COST_WITHOUT_CAP: 'Số lượng cao nhất (không giới hạn giá thầu)', LOWEST_COST_WITH_BID_CAP: 'Giới hạn giá thầu', COST_CAP: 'Giới hạn chi phí' };
-const DESTINATION = { ON_POST: 'Trên quảng cáo (bài viết)', WEBSITE: 'Trang web', MESSENGER: 'Messenger' };
-const BUYING = { AUCTION: 'Đấu giá', RESERVED: 'Đặt trước' };
-const LEVEL_NAME = { campaign: 'Tên campaign', adset: 'Tên ad set', creative: 'Tên creative', ad: 'Tên ad', other: 'Tên' };
+const OPTIMIZATION = { POST_ENGAGEMENT: 'Maximize engagement with a post', REACH: 'Maximize reach of ads', IMPRESSIONS: 'Maximize number of impressions', LINK_CLICKS: 'Maximize number of link clicks', THRUPLAY: 'Maximize ThruPlay views', LANDING_PAGE_VIEWS: 'Maximize number of landing page views' };
+const BILLING = { IMPRESSIONS: 'Impression', LINK_CLICKS: 'Link click (CPC)', THRUPLAY: 'ThruPlay' };
+const BID = { LOWEST_COST_WITHOUT_CAP: 'Highest volume', LOWEST_COST_WITH_BID_CAP: 'Bid cap', COST_CAP: 'Cost per result goal' };
+const DESTINATION = { ON_POST: 'On your ad', WEBSITE: 'Website', MESSENGER: 'Messenger' };
+const BUYING = { AUCTION: 'Auction', RESERVED: 'Reservation' };
+const LEVEL_NAME = { campaign: 'Campaign name', adset: 'Ad set name', creative: 'Creative name', ad: 'Ad name', other: 'Name' };
+// Hành động của thao tác điều chỉnh (op.summary.action do plan_* ghi bằng tiếng Việt cho Claude).
+const ACTION_EN = { 'Đổi ngân sách ngày': 'Edit daily budget', Bật: 'Turn on', Tắt: 'Turn off', 'Đổi tên': 'Rename' };
+const NOTE_EN = { 'đã ở trạng thái này': 'Already in this status' };
 
 const label = (map, v) => (v === undefined || v === null || v === '' ? '—' : map[v] ?? String(v));
 const statusOf = (v) => (v === 'ACTIVE' ? 'Active' : v === 'PAUSED' ? 'Paused' : v ? String(v) : null);
@@ -131,17 +134,17 @@ function statusDot(v) {
 }
 
 function timeOr(v, empty) {
-  return v ? formatTimeVN(v) : empty;
+  return v ? formatTimeEN(v) : empty;
 }
 
 function genders(g) {
-  if (!Array.isArray(g) || !g.length || g.length === 2) return 'Tất cả';
-  return g[0] === 2 ? 'Nữ' : 'Nam';
+  if (!Array.isArray(g) || !g.length || g.length === 2) return 'All genders';
+  return g[0] === 2 ? 'Women' : 'Men';
 }
 
 function frequency(specs) {
   const f = Array.isArray(specs) ? specs[0] : null;
-  return f ? `Tối đa ${f.max_frequency} lần / ${f.interval_days} ngày` : null;
+  return f ? `${f.max_frequency} impressions every ${f.interval_days} days` : null;
 }
 
 function parentText(v, refText, plan) {
@@ -153,51 +156,51 @@ function parentText(v, refText, plan) {
 
 /** Các trường của đối tượng TẠO MỚI, dựng từ chính tham số sẽ gửi Meta. */
 function createFields(cls, p, op, plan) {
-  const out = [[LEVEL_NAME[cls] ?? 'Tên', p.name]];
+  const out = [[LEVEL_NAME[cls] ?? 'Name', p.name]];
   if (cls === 'campaign') {
-    out.push(['Mục tiêu chiến dịch', label(OBJECTIVE, p.objective)]);
-    if (p.buying_type) out.push(['Loại mua', label(BUYING, p.buying_type)]);
-    out.push(['Ngân sách', p.daily_budget ? `${formatVnd(Number(p.daily_budget))} / ngày (ở campaign)` : 'Đặt ở từng ad set (không dùng ngân sách campaign)']);
-    out.push(['Giới hạn chi tiêu campaign', p.spend_cap ? formatVnd(Number(p.spend_cap)) : 'Không đặt']);
-    if (Array.isArray(p.special_ad_categories)) out.push(['Danh mục quảng cáo đặc biệt', p.special_ad_categories.length ? p.special_ad_categories.join(', ') : 'Không']);
+    out.push(['Campaign objective', label(OBJECTIVE, p.objective)]);
+    if (p.buying_type) out.push(['Buying type', label(BUYING, p.buying_type)]);
+    out.push(['Budget', p.daily_budget ? `Advantage+ campaign budget · ${formatVnd(Number(p.daily_budget))} daily` : 'Ad set budget (Advantage+ campaign budget off)']);
+    out.push(['Campaign spending limit', p.spend_cap ? formatVnd(Number(p.spend_cap)) : 'None']);
+    if (Array.isArray(p.special_ad_categories)) out.push(['Special ad categories', p.special_ad_categories.length ? p.special_ad_categories.join(', ') : 'None']);
   } else if (cls === 'adset') {
     const t = p.targeting ?? {};
-    out.push(['Campaign', parentText(p.campaign_id, 'Campaign mới ở trên', plan)]);
-    if (p.daily_budget) out.push(['Ngân sách ngày', formatVnd(Number(p.daily_budget))]);
-    if (p.lifetime_budget) out.push(['Ngân sách trọn đời', formatVnd(Number(p.lifetime_budget))]);
-    out.push(['Bắt đầu', timeOr(p.start_time, 'Ngay khi bật')]);
-    out.push(['Kết thúc', timeOr(p.end_time, 'Không có ngày kết thúc')]);
-    if (p.optimization_goal) out.push(['Mục tiêu hiệu quả', label(OPTIMIZATION, p.optimization_goal)]);
-    if (p.destination_type) out.push(['Nơi diễn ra tương tác', label(DESTINATION, p.destination_type)]);
-    if (p.billing_event) out.push(['Tính phí theo', label(BILLING, p.billing_event)]);
-    if (p.bid_strategy) out.push(['Chiến lược giá thầu', label(BID, p.bid_strategy)]);
+    out.push(['Campaign', parentText(p.campaign_id, 'New campaign above', plan)]);
+    if (p.daily_budget) out.push(['Daily budget', formatVnd(Number(p.daily_budget))]);
+    if (p.lifetime_budget) out.push(['Lifetime budget', formatVnd(Number(p.lifetime_budget))]);
+    out.push(['Start date', timeOr(p.start_time, 'When turned on')]);
+    out.push(['End date', timeOr(p.end_time, 'No end date')]);
+    if (p.optimization_goal) out.push(['Performance goal', label(OPTIMIZATION, p.optimization_goal)]);
+    if (p.destination_type) out.push(['Conversion location', label(DESTINATION, p.destination_type)]);
+    if (p.billing_event) out.push(['When you are charged', label(BILLING, p.billing_event)]);
+    if (p.bid_strategy) out.push(['Bid strategy', label(BID, p.bid_strategy)]);
     const fq = frequency(p.frequency_control_specs);
-    if (fq) out.push(['Giới hạn tần suất', fq]);
+    if (fq) out.push(['Frequency cap', fq]);
     const regions = t.geo_locations?.regions;
-    if (op.display?.locations) out.push(['Vị trí', op.display.locations]);
-    else if (regions) out.push(['Vị trí', `${regions.length} tỉnh / thành`]);
-    if (t.age_min || t.age_max) out.push(['Độ tuổi', `${t.age_min ?? 18} – ${t.age_max ?? '65+'}`]);
-    out.push(['Giới tính', genders(t.genders)]);
-    if (t.targeting_automation) out.push(['Advantage+ audience', t.targeting_automation.advantage_audience ? 'Bật' : 'Tắt']);
+    if (op.display?.locations) out.push(['Locations', op.display.locations]);
+    else if (regions) out.push(['Locations', `${regions.length} regions`]);
+    if (t.age_min || t.age_max) out.push(['Age', `${t.age_min ?? 18} - ${t.age_max ?? '65+'}`]);
+    out.push(['Gender', genders(t.genders)]);
+    if (t.targeting_automation) out.push(['Advantage+ audience', t.targeting_automation.advantage_audience ? 'On' : 'Off']);
   } else if (cls === 'creative') {
-    if (p.object_story_id) out.push(['Bài viết', `Dùng bài có sẵn · ${p.object_story_id}`]);
-    out.push(['Instagram', p.instagram_user_id ? `Tài khoản Instagram của Page (ID ${p.instagram_user_id})` : 'Dùng Page Facebook']);
-    if (p.url_tags) out.push(['Tham số URL', p.url_tags]);
-    if (p.contextual_multi_ads) out.push(['Quảng cáo nhiều nhà quảng cáo', p.contextual_multi_ads.enroll_status === 'OPT_OUT' ? 'Tắt' : 'Bật']);
+    if (p.object_story_id) out.push(['Ad creative', `Use existing post · ${p.object_story_id}`]);
+    out.push(['Instagram account', p.instagram_user_id ? `Page's Instagram account (ID ${p.instagram_user_id})` : 'Use Facebook Page']);
+    if (p.url_tags) out.push(['URL parameters', p.url_tags]);
+    if (p.contextual_multi_ads) out.push(['Multi-advertiser ads', p.contextual_multi_ads.enroll_status === 'OPT_OUT' ? 'Off' : 'On']);
   } else if (cls === 'ad') {
-    out.push(['Ad set', parentText(p.adset_id, 'Ad set mới ở trên', plan)]);
-    out.push(['Creative', parentText(p.creative?.creative_id, 'Creative ở trên', plan)]);
-    out.push(['Theo dõi chuyển đổi', p.tracking_specs ? 'Có (mặc định của tài khoản)' : 'Không gửi']);
+    out.push(['Ad set', parentText(p.adset_id, 'New ad set above', plan)]);
+    out.push(['Creative', parentText(p.creative?.creative_id, 'Creative above', plan)]);
+    out.push(['Tracking', p.tracking_specs ? 'Account default' : 'Not set']);
   }
   return out.filter(([, v]) => v !== null && v !== undefined).map(([l, v]) => ({ label: l, value: v }));
 }
 
-const UPDATE_LABEL = { status: 'Trạng thái', daily_budget: 'Ngân sách ngày', lifetime_budget: 'Ngân sách trọn đời', name: 'Tên', end_time: 'Kết thúc', start_time: 'Bắt đầu' };
+const UPDATE_LABEL = { status: 'Status', daily_budget: 'Daily budget', lifetime_budget: 'Lifetime budget', name: 'Name', end_time: 'End date', start_time: 'Start date' };
 
 /** Các trường của đối tượng ĐIỀU CHỈNH: tên (không đổi) rồi từng trường cũ → mới. */
 function updateFields(cls, op) {
   const t = op.target ?? {};
-  const out = [{ label: LEVEL_NAME[cls] ?? 'Tên', value: t.name ?? op.summary?.object ?? '' }];
+  const out = [{ label: LEVEL_NAME[cls] ?? 'Name', value: t.name ?? op.summary?.object ?? '' }];
   for (const [k, v] of Object.entries(op.params ?? {})) {
     let old = t[k];
     let nw = v;
@@ -205,7 +208,7 @@ function updateFields(cls, op) {
     else if (k === 'daily_budget' || k === 'lifetime_budget') {
       const o = Number(old || 0);
       const n = Number(nw);
-      const pct = o ? ` (${n >= o ? '+' : ''}${(((n - o) / o) * 100).toFixed(1).replace('.', ',')}%)` : '';
+      const pct = o ? ` (${n >= o ? '+' : ''}${(((n - o) / o) * 100).toFixed(1)}%)` : '';
       [old, nw] = [o ? formatVnd(o) : '—', formatVnd(n) + pct];
     } else if (k === 'end_time' || k === 'start_time') [old, nw] = [timeOr(old, '—'), timeOr(nw, '—')];
     out.push({ label: UPDATE_LABEL[k] ?? k, old: old ?? '—', value: nw });
@@ -226,9 +229,9 @@ function opCard(op, n, o, isCreate, plan) {
   const status = isCreate ? op.params?.status : op.params?.status ?? op.target?.status;
   const fields = isCreate ? createFields(cls, op.params ?? {}, op, plan) : updateFields(cls, op);
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
-  const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(op.summary.note)}</div>` : '';
+  const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h"><span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Đối tượng')}</span>${statusDot(status)}${!isCreate ? `<span class="act">${escapeHtml(op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
+<div class="op-h"><span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>${statusDot(status)}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
@@ -241,17 +244,17 @@ export function planHtmlInfo(plan, account) {
   const vnd = (v) => escapeHtml(formatVnd(v));
   const b = plan.budget;
   const budget = b
-    ? `<div class="kv"><span>Dòng ngân sách</span><b>${escapeHtml(b.name ?? '')}</b>
-<span>Ban đầu</span><b>${vnd(b.initial)}</b><span>Điều chỉnh</span><b>${vnd(b.adjusted)}</b><span>Bổ sung</span><b>${vnd(b.additional)}</b><span>Tổng</span><b>${vnd(b.total)}</b></div>`
-    : '<div class="soft">Không tìm thấy ngân sách trong sheet.</div>';
+    ? `<div class="kv"><span>Budget row</span><b>${escapeHtml(b.name ?? '')}</b>
+<span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${vnd(b.adjusted)}</b><span>Additional</span><b>${vnd(b.additional)}</b><span>Total</span><b>${vnd(b.total)}</b></div>`
+    : '<div class="soft">No budget found in the budget sheet.</div>';
   const acct = account?.id
-    ? `<div class="kv"><span>Tên</span><b>${escapeHtml(account.name ?? '(chưa đọc được tên)')}</b><span>ID</span><code>act_${escapeHtml(account.id)}</code></div>`
-    : '<div class="soft">Không đọc được tài khoản quảng cáo.</div>';
+    ? `<div class="kv"><span>Name</span><b>${escapeHtml(account.name ?? '(name unavailable)')}</b><span>ID</span><code>act_${escapeHtml(account.id)}</code></div>`
+    : '<div class="soft">Could not load the ad account.</div>';
   const pg = plan.page?.id
-    ? `<div class="kv"><span>Tên</span><b>${escapeHtml(plan.page.name ?? '(chưa rõ tên)')}</b><span>ID</span><code>${escapeHtml(plan.page.id)}</code></div>`
-    : '<div class="none">Plan này không gắn bài viết mới.</div>';
-  return `<section class="panel info info-budget"><h2>Ngân sách</h2>${budget}</section>
-<section class="panel info info-account"><h2>Tài khoản quảng cáo</h2>${acct}</section>
+    ? `<div class="kv"><span>Name</span><b>${escapeHtml(plan.page.name ?? '(name unavailable)')}</b><span>ID</span><code>${escapeHtml(plan.page.id)}</code></div>`
+    : '<div class="none">No new post in this plan.</div>';
+  return `<section class="panel info info-budget"><h2>Budget</h2>${budget}</section>
+<section class="panel info info-account"><h2>Ad account</h2>${acct}</section>
 <section class="panel info info-page"><h2>Page</h2>${pg}</section>`;
 }
 
@@ -281,15 +284,26 @@ export function planHtmlSections(plan) {
   const sec = (key, title) => {
     const { create, update } = g[key];
     const n = create.length + update.length;
-    let empty = '<div class="none">Không thay đổi</div>';
+    let empty = '<div class="none">No changes</div>';
     if (key === 'campaign' && !n && parent) {
-      empty = `<div class="none">Không thay đổi · ad set mới thêm vào campaign có sẵn: <b>${escapeHtml(parent.name ?? '')}</b> <span class="id">ID ${escapeHtml(parent.id)}</span></div>`;
+      empty = `<div class="none">No changes · new ad set goes into existing campaign <b>${escapeHtml(parent.name ?? '')}</b> <span class="id">ID ${escapeHtml(parent.id)}</span></div>`;
     }
-    return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} thay đổi</span>` : ''}</h2>
-${n ? group('Tạo mới', create, true) + group('Điều chỉnh', update, false) : empty}</section>`;
+    return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} ${n === 1 ? 'change' : 'changes'}</span>` : ''}</h2>
+${n ? group('New', create, true) + group('Edited', update, false) : empty}</section>`;
   };
   const other = g.other.create.length + g.other.update.length;
-  return SECTIONS.map((s) => sec(s.key, s.title)).join('') + (other ? sec('other', 'Khác') : '');
+  return SECTIONS.map((s) => sec(s.key, s.title)).join('') + (other ? sec('other', 'Other') : '');
 }
 
-export { STATUS_VI };
+// Trạng thái plan trên trang duyệt (tiếng Anh như Ads Manager).
+const STATUS_EN = {
+  pending_approval: 'Pending approval',
+  approved: 'Approved, not run',
+  applying: 'Publishing',
+  done: 'Published',
+  stopped: 'Stopped partway',
+  rejected: 'Rejected',
+  expired: 'Expired',
+};
+
+export { STATUS_VI, STATUS_EN };
