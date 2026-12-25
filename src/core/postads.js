@@ -57,6 +57,23 @@ export function endTimeOf(endDate, start, nowMs) {
   return `${endDate}T23:59:00+0700`;
 }
 
+/**
+ * Giờ kết thúc camp Livestream (C27) người dùng nêu: "YYYY-MM-DD HH:mm" giờ VN => ISO +0700. Bắt buộc, phải sau lúc lập plan.
+ */
+export function liveEndOf(endTime, nowMs) {
+  if (endTime === undefined || endTime === null || endTime === '') {
+    throw new Error('Camp Livestream cần giờ kết thúc (C27): hỏi người dùng phiên live kết thúc lúc nào (giờ VN) rồi gọi lại với live.end_time = "YYYY-MM-DD HH:mm". Không tự đoán.');
+  }
+  const m = String(endTime).trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$/);
+  if (!m) throw new Error(`live.end_time phải có dạng "YYYY-MM-DD HH:mm" giờ VN (nhận: ${JSON.stringify(endTime)}).`);
+  const [y, mo, d, h, mi] = m.slice(1).map(Number);
+  const ms = Date.UTC(y, mo - 1, d, h, mi) - VN_OFFSET_MS;
+  const back = vnParts(ms);
+  if (back.y !== y || back.m !== mo || back.d !== d || back.h !== h || mi > 59) throw new Error(`live.end_time ${endTime} không phải thời điểm hợp lệ.`);
+  if (ms <= nowMs) throw new Error(`live.end_time ${endTime} đã qua (giờ VN): hỏi lại người dùng giờ kết thúc.`);
+  return { iso: `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+0700`, ms, text: `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}` };
+}
+
 /** Loại bài (Post / Video…) theo media_type của Meta và bảng format_by_media. null = không xác định. */
 export function postFormat(post, formats) {
   const att = post.attachments?.data?.[0];
@@ -125,6 +142,7 @@ async function findCampaigns(client, cfg, name) {
  * trackByUser: true khi người dùng nói rõ track (không nhắc gợi ý HeroSKU…).
  * advantageAudience: true/false theo yêu cầu người dùng, bỏ trống => mặc định của rule (tắt).
  * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
+ * live: { lifetimeBudget, endTime } => camp Livestream (C27): luôn tạo camp mới 1-1-1, ngân sách trọn đời ở ad set kèm end_time, chạy ngay, không spend_cap.
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
  * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
  */
@@ -145,16 +163,28 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const campaignName = cParts.join('|');
   const track = campaignTrack(campaignName);
   if (!track) throw new Error(`Tên campaign ${JSON.stringify(campaignName)} không xác định được track.`);
+  // Livestream (C27): nhận ra theo thành phần group của tên campaign.
+  const live = opts.live ? pa.live : null;
+  if (opts.live && !live) throw new Error('post-ads.json chưa có mục live: chưa lập được plan Livestream.');
+  const liveName = pa.live && cn.group !== undefined && cParts[cn.group] === pa.live.group;
+  if (liveName && !live) throw new Error(`Tên campaign có group ${pa.live.group}: đây là camp Livestream (C27), gọi lại với live (lifetime_budget_vnd, end_time).`);
+  if (live) {
+    const want = { objective: live.objective, optimization: live.optimization, group: live.group };
+    const bad = Object.entries(want).filter(([k, v]) => cParts[cn[k]] !== v);
+    if (bad.length) throw new Error(`Camp Livestream (C27) phải có tên ${bad.map(([k, v]) => `${k} = ${v}`).join(', ')} (nhận ${bad.map(([k]) => cParts[cn[k]]).join(', ')}).`);
+    if (opts.campaignId || opts.newCampaign === true) throw new Error('Camp Livestream luôn là campaign mới (C27): không truyền campaign_id hay new_campaign.');
+  }
   const obj = pa.objectives[cParts[cn.objective]];
   if (!obj) throw new Error(`Objective "${cParts[cn.objective]}" trong tên campaign không thuộc loại agent được tạo (${Object.keys(pa.objectives).join(', ')}).`);
-  const opt = obj.optimizations[cParts[cn.optimization]];
+  const opt = live ? { optimization_goal: live.optimizationGoal, ...live.adsetParams } : obj.optimizations[cParts[cn.optimization]];
   if (!opt) {
     throw new Error(`Optimization "${cParts[cn.optimization]}" không dùng được với ${cParts[cn.objective]} khi chạy bài có sẵn (chỉ ${Object.keys(obj.optimizations).join(', ')}).`);
   }
   const campaignRegions = pa.locations[cParts[cn.region]];
   if (!campaignRegions) throw new Error(`Vùng "${cParts[cn.region]}" trong tên campaign không có trong post-ads.json (chỉ ${Object.keys(pa.locations).join(', ')}).`);
 
-  const start = startOf(now, pa.lateStartHour);
+  // Live chạy ngay khi bật, bỏ qua giờ cắt (adset.md S10).
+  const start = live ? { startTime: null, y: vnParts(now).y, m: vnParts(now).m } : startOf(now, pa.lateStartHour);
   const runYear = String(start.y);
   const runMonth = pa.campaignName.months[start.m - 1];
   if (cParts[cn.year] !== runYear || cParts[cn.month] !== runMonth) {
@@ -178,14 +208,26 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     throw new Error(`Chưa có mã tỉnh của Meta cho: ${noKey.join(', ')}. Tra bằng search_locations, người dùng xác nhận rồi điền vào post-ads.json (provinces). Không chọn cả nước thay thế.`);
   }
 
-  const endTime = endTimeOf(opts.endDate, start, now);
+  if (live && opts.endDate) throw new Error('Camp Livestream dùng live.end_time (giờ và phút), không dùng end_date.');
+  const liveEnd = live ? liveEndOf(opts.live.endTime, now) : null;
+  const endTime = live ? liveEnd.iso : endTimeOf(opts.endDate, start, now);
 
-  const daily = parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
+  if (live && (opts.live.lifetimeBudget === undefined || opts.live.lifetimeBudget === null || opts.live.lifetimeBudget === '')) {
+    throw new Error('Camp Livestream cần ngân sách trọn đời (C27): hỏi người dùng rồi gọi lại với live.lifetime_budget_vnd.');
+  }
+  if (live && opts.dailyBudget !== undefined) throw new Error('Camp Livestream dùng ngân sách trọn đời (live.lifetime_budget_vnd), không dùng daily_budget_vnd.');
+  const daily = live ? null : parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
+  const lifetime = live ? parseVnd(opts.live.lifetimeBudget, 'ngân sách trọn đời') : null;
+  if (live && lifetime > live.warnLifetimeBudget) {
+    warnings.push(`Ngân sách trọn đời ${formatVnd(lifetime)} vượt mức nhắc ${formatVnd(live.warnLifetimeBudget)} của camp Livestream (C27): xác nhận lại với người dùng.`);
+  }
 
   // ---- campaign có sẵn hay tạo mới ----
   let existing = null;
   if (opts.newCampaign === true && opts.campaignId) throw new Error('Chỉ chọn một: campaign_id (thêm vào camp có sẵn) hoặc new_campaign (tạo thêm camp cùng tên).');
-  if (opts.newCampaign === true) {
+  if (live) {
+    existing = null; // Livestream luôn là camp mới, kể cả khi đã có camp live trùng tên (C27)
+  } else if (opts.newCampaign === true) {
     existing = null; // chủ ý tạo thêm camp cùng tên: không thêm vào camp có sẵn
   } else if (opts.campaignId) {
     const t = await client.fetchTarget(opts.campaignId);
@@ -233,13 +275,13 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (fmt && fmt !== aParts[an.format]) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${aParts[an.format]} (ad.md A10): kiểm tra lại tên hoặc camp.`);
   if (!fmt) warnings.push(`Không xác định được định dạng bài để đối chiếu với format ${aParts[an.format]} của ad set.`);
   // Gợi ý track theo sản phẩm có ngân sách riêng (HeroSKU…): chỉ gợi ý, không chặn; người dùng đã nói rõ track thì không nhắc.
-  const sug = await trackSuggestion(cfg, opts.budgetLookup, pr.post, { now });
+  const sug = live ? null : await trackSuggestion(cfg, opts.budgetLookup, pr.post, { now });
   if (sug?.track && sug.track !== track && opts.trackByUser !== true) {
     warnings.push(`Bài chỉ nhắc ${sug.words.join(', ')}, tháng này có dòng ngân sách riêng ${sug.key} (tab ${sug.tab}, dòng ${sug.row}): nếu người dùng không nói rõ track thì gợi ý chạy camp ${sug.campaignName} thay vì ${track}.`);
   } else if (sug?.track && sug.track === track) notes.push(`Track ${track}: bài nhắc ${sug.words.join(', ')} (dòng ${sug.key}).`);
 
   // C23: camp mặc định theo định dạng bài; khác mặc định chỉ khi người dùng nói rõ.
-  const defaultObjective = fmt ? pa.objectiveByFormat?.[fmt] ?? null : null;
+  const defaultObjective = !live && fmt ? pa.objectiveByFormat?.[fmt] ?? null : null;
   const chosen = cParts[cn.objective];
   if (defaultObjective && chosen !== defaultObjective) {
     if (opts.objectiveByUser !== true) {
@@ -247,6 +289,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     }
     warnings.push(`Bài là ${fmt}, mặc định là camp ${defaultObjective} (C23); chạy camp ${chosen} theo yêu cầu người dùng.`);
   } else if (defaultObjective) notes.push(`Camp ${chosen}: mặc định cho bài ${fmt} (C23).`);
+  else if (live) notes.push(`Camp Livestream: ${live.objective} · ${live.optimization} (C27), không áp camp mặc định theo định dạng bài (C23).`);
   else if (!fmt && Object.keys(pa.objectiveByFormat ?? {}).length) warnings.push(`Không xác định được định dạng bài nên không đối chiếu được camp mặc định (C23): kiểm tra camp ${chosen} có đúng không.`);
   // ---- mặc định của rule: có default thì áp và thông báo; bắt buộc mà thiếu thì dừng; không bắt buộc, không có thì bỏ qua ----
   const page = pageById(cfg.pages, pageId);
@@ -280,7 +323,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   };
   notes.push(`Advantage+ audience: ${audienceOn ? 'bật' : 'tắt'}${opts.advantageAudience === undefined ? ' (mặc định của rule)' : ' (theo yêu cầu)'}.`);
   notes.push(Object.keys(manual).length ? `Placement thủ công theo yêu cầu (tắt Advantage+ placements): ${placementText(manual)}.` : `Advantage+ placements: bật${opts.placements ? '' : ' (mặc định của rule)'}.`);
-  if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
+  if (live) notes.push(`Livestream: chạy ngay khi bật (bỏ qua giờ cắt ${pa.lateStartHour}:00), kết thúc ${liveEnd.text} (giờ VN), ngân sách trọn đời ${formatVnd(lifetime)}.`);
+  else if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
   else notes.push('Không có ngày kết thúc (end_time): mặc định cho bài AWO và PRM không nêu ngày kết thúc. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');
   if (start.startTime) notes.push(`Lập plan sau ${pa.lateStartHour}:00: ad set bắt đầu ${start.startTime.slice(0, 10)} 00:00 (giờ VN).`);
 
@@ -288,7 +332,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const capBudget = budget.found && existing && !(budget.campaigns ?? []).some((c) => String(c.id) === String(existing.id))
     ? { ...budget, campaigns: [...(budget.campaigns ?? []), { id: String(existing.id), name: existing.name, status: existing.status ?? null, spend_cap: Number(existing.spend_cap) || 0, created_time: existing.created_time ?? null, spent: (budget.campaigns ?? []).length ? 0 : budget.spent }] }
     : budget;
-  const alloc = allocateSpendCaps(capBudget, { targetId: existing ? existing.id : null, newCampaign: existing ? null : { ref: 'campaign', name: campaignName }, minCap: cfg.budgetSheet?.minSpendCap ?? null });
+  const alloc = live
+    ? { caps: [], warnings: [], notes: ['Camp Livestream: tạm thời không đặt Campaign spending limit (C27).'] }
+    : allocateSpendCaps(capBudget, { targetId: existing ? existing.id : null, newCampaign: existing ? null : { ref: 'campaign', name: campaignName }, minCap: cfg.budgetSheet?.minSpendCap ?? null });
   warnings.push(...alloc.warnings);
   notes.push(...alloc.notes);
   const newCap = alloc.caps.find((c) => c.ref === 'campaign');
@@ -305,7 +351,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // ---- ops ----
   const ops = [];
   if (!existing) {
-    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(newCap ? { spend_cap: String(newCap.new) } : {}), status: 'PAUSED' }, force: false });
+    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(live ? live.campaignParams : {}), ...(newCap ? { spend_cap: String(newCap.new) } : {}), status: 'PAUSED' }, force: false });
   }
   const { optimization_goal, ...optExtra } = opt;
   ops.push({
@@ -315,7 +361,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     params: {
       name: adsetName,
       campaign_id: existing ? String(existing.id) : '$ref:campaign',
-      daily_budget: String(daily),
+      ...(live ? { lifetime_budget: String(lifetime) } : { daily_budget: String(daily) }),
       ...pa.adsetParams,
       optimization_goal,
       ...optExtra,
@@ -362,20 +408,20 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // ---- bảng ----
   const where = provinces.map((p) => p.name).join(', ');
   const summaries = {
-    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective} · ngân sách ở ad set · ${newCap ? `spend_cap ${formatVnd(newCap.new)}` : 'không spend_cap'}` },
+    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective}${live ? ' · Livestream' : ''} · ngân sách ở ad set · ${newCap ? `spend_cap ${formatVnd(newCap.new)}` : 'không spend_cap'}` },
     adset: {
       action: 'Tạo',
       object: `Ad set "${adsetName}"`,
-      field: 'daily_budget',
+      field: live ? 'lifetime_budget' : 'daily_budget',
       old: '—',
-      new: formatVnd(daily),
+      new: formatVnd(live ? lifetime : daily),
       note: [
         existing ? `trong camp có sẵn ${existing.id}` : 'trong camp mới',
         optimization_goal,
         `${locCode}: ${where}`,
         `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
-        start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : 'chạy ngay khi bật',
-        endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc',
+        live ? `chạy ngay khi bật, dừng ${liveEnd.text}` : start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : 'chạy ngay khi bật',
+        ...(live ? [] : [endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc']),
         'PAUSED',
       ].join(' · '),
     },
@@ -395,7 +441,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const plan = newPlan(
     cfg,
     'post-ads',
-    existing
+    live
+      ? `Chạy live ${storyId}: tạo campaign Livestream "${campaignName}" + 1 ad set + 1 ad, ngân sách trọn đời ${formatVnd(lifetime)} đến ${liveEnd.text}, tất cả PAUSED`
+      : existing
       ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả PAUSED`
       : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
   );

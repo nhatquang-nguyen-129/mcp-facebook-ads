@@ -9,6 +9,7 @@
     "month": 5,
     "optimization": 6,
     "pillar": 8,
+    "group": 9,
     "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   },
   "adset_name": {
@@ -44,6 +45,16 @@
     "_note": "campaign.md C23: camp mặc định theo định dạng bài (theo format_by_media) khi người dùng không nói gì. Người dùng nói rõ camp khác thì theo người dùng.",
     "Video": "Reach",
     "Post": "Engage"
+  },
+  "live": {
+    "_note": "Livestream (campaign.md C27): luôn tạo campaign mới, cấu trúc 1-1-1, ngân sách trọn đời (lifetime_budget) kèm end_time, chạy ngay (bỏ qua giờ 20:00), không spend_cap. Tên camp: Engage|…|ThruPlay|<track>|<pillar>|Livestream (naming TG12). campaign_params / adset_params riêng của live (nút Live video ad, vị trí live Facebook, Engagement type Video plays) CHƯA tra được tên trường Graph API: kiểm lại ở lần tạo thật đầu tiên rồi điền.",
+    "objective": "Engage",
+    "optimization": "ThruPlay",
+    "group": "Livestream",
+    "optimization_goal": "THRUPLAY",
+    "campaign_params": {},
+    "adset_params": { "destination_type": "ON_VIDEO" },
+    "warn_lifetime_budget": 10000000
   },
   "campaign_params": {
     "buying_type": "AUCTION",

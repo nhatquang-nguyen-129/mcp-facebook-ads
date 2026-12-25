@@ -145,7 +145,7 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.equal(b.daysLeft, 17);
     const plan = { ops: [], budgets: [b] };
     projectBudgets(plan, NOW);
-    assert.deepEqual(b.projection, { daysLeft: 17, activeBefore: 200_000, activeAfter: 200_000, newDaily: 0, projected: 8_400_000, projectedIfOn: null });
+    assert.deepEqual(b.projection, { daysLeft: 17, activeBefore: 200_000, activeAfter: 200_000, newDaily: 0, newLifetime: 0, projected: 8_400_000, projectedIfOn: null });
     assert.equal(budgetState(b), 'ok');
     const html = planHtmlSections({ ...plan, ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }] });
     assert.match(html, /<h3 class="grp">Budget found<\/h3><div class="op op-budget"><div class="bst bst-ok"><i><\/i>Eligible<\/div>[\s\S]*Spent this month<\/span><b>5\.000\.000 ₫/);

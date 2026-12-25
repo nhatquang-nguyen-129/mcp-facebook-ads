@@ -46,6 +46,7 @@ export function parsePostAds(json) {
   if (!Number.isInteger(cn.segments) || cn.segments < 2) bad('campaign_name.segments phải là số nguyên ≥ 2.');
   const campaignName = { segments: cn.segments };
   for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  if (cn.group !== undefined) campaignName.group = index(cn.group, cn.segments, 'campaign_name.group');
   if (!Array.isArray(cn.months) || cn.months.length !== 12 || cn.months.some((m) => typeof m !== 'string' || !CODE_RE.test(m))) {
     bad('campaign_name.months phải là 12 mã tháng (Jan … Dec).');
   }
@@ -128,7 +129,27 @@ export function parsePostAds(json) {
   if (json.advantage_audience !== 0 && json.advantage_audience !== 1) bad('advantage_audience phải là 0 hoặc 1 (mặc định khi người dùng không nói gì).');
   if (json.advantage_placements !== undefined && typeof json.advantage_placements !== 'boolean') bad('advantage_placements phải là true hoặc false.');
 
+  // Livestream (campaign.md C27), không bắt buộc khai báo.
+  let live = null;
+  if (json.live) {
+    const l = json.live;
+    for (const k of ['objective', 'optimization', 'group', 'optimization_goal']) if (typeof l[k] !== 'string' || !/^[A-Za-z0-9_]+$/.test(l[k])) bad(`live.${k} phải là chuỗi chữ/số.`);
+    if (!json.objectives?.[l.objective]) bad(`live.objective "${l.objective}" không có trong objectives.`);
+    if (campaignName.group === undefined) bad('live cần campaign_name.group (vị trí group trong tên campaign).');
+    if (!Number.isSafeInteger(l.warn_lifetime_budget) || l.warn_lifetime_budget <= 0) bad('live.warn_lifetime_budget phải là số nguyên VNĐ dương.');
+    live = Object.freeze({
+      objective: l.objective,
+      optimization: l.optimization,
+      group: l.group,
+      optimizationGoal: l.optimization_goal,
+      campaignParams: Object.freeze(structuredClone(obj(l.campaign_params ?? {}, 'live.campaign_params'))),
+      adsetParams: Object.freeze(structuredClone(obj(l.adset_params ?? {}, 'live.adset_params'))),
+      warnLifetimeBudget: l.warn_lifetime_budget,
+    });
+  }
+
   return Object.freeze({
+    live,
     campaignName: Object.freeze(campaignName),
     adsetName: Object.freeze(adsetName),
     objectives: Object.freeze(objectives),

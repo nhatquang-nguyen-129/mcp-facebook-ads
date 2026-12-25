@@ -261,6 +261,26 @@ function checkSpendCap(value, cfg, where) {
 }
 
 /**
+ * Ngân sách trọn đời khi tạo ad set: chỉ cho camp Livestream (campaign.md C27) của business có khai báo live trong post-ads.json.
+ * Điều kiện: optimization_goal đúng của live, có end_time trong tương lai, không kèm daily_budget, không vượt trần tuyệt đối maxLifetimeBudget.
+ * Mức nhắc (warn_lifetime_budget) chỉ là cảnh báo ở plan, không ở đây.
+ */
+function checkLiveLifetime(params, cfg, now) {
+  if (!cfg.liveOptimizationGoal || params.optimization_goal !== cfg.liveOptimizationGoal) {
+    fail('BUDGET_LEVEL', `Tạo ad set: lifetime_budget chỉ dùng cho camp Livestream (optimization_goal ${cfg.liveOptimizationGoal ?? 'chưa khai báo live'}); camp khác dùng daily_budget.`);
+  }
+  if ('daily_budget' in params) fail('BUDGET_LEVEL', 'Tạo ad set: không đặt cùng lúc daily_budget và lifetime_budget.');
+  const end = parseTime(params.end_time, 'end_time');
+  if (end === null) fail('LIFETIME_NO_END', 'Tạo ad set live: lifetime_budget bắt buộc kèm end_time.');
+  if (end <= now) fail('INVALID_TIME', 'Tạo ad set live: end_time phải là thời điểm trong tương lai.');
+  const amount = parseVnd(params.lifetime_budget, 'lifetime_budget');
+  if (!Number.isSafeInteger(cfg.maxLifetimeBudget) || cfg.maxLifetimeBudget <= 0) fail('CONFIG', 'maxLifetimeBudget không hợp lệ.');
+  if (amount > cfg.maxLifetimeBudget) {
+    fail('BUDGET_CAP', `lifetime_budget ${formatVnd(amount)} vượt trần META_MAX_LIFETIME_BUDGET ${formatVnd(cfg.maxLifetimeBudget)}.`);
+  }
+}
+
+/**
  * Advantage+ audience (adset.md S7): mặc định tắt, người dùng yêu cầu thì bật. Targeting của ad set phải ghi rõ
  * targeting_automation.advantage_audience = 0 hoặc 1: thiếu thì Meta tự chọn theo mặc định của nó nên chặn.
  */
@@ -324,7 +344,8 @@ export function assertWriteAllowed(req, ctx) {
     if (ep.edge === 'campaigns') {
       for (const f of BUDGET_FIELDS) if (f in params) fail('BUDGET_LEVEL', `Tạo campaign: không đặt ${f} ở campaign, ngân sách là ngân sách ngày ở ad set.`);
     }
-    if (ep.edge === 'adsets' && 'lifetime_budget' in params) fail('BUDGET_LEVEL', 'Tạo ad set: không dùng lifetime_budget, chỉ daily_budget.');
+    // Ad set chỉ dùng ngân sách ngày, trừ camp Livestream (C27): ngân sách trọn đời kèm end_time.
+    if (ep.edge === 'adsets' && 'lifetime_budget' in params) checkLiveLifetime(params, cfg, now);
     if (ep.edge === 'adsets') checkAdvantageAudience(params.targeting, 'Tạo ad set');
     if (ep.edge === 'adsets' && 'end_time' in params) {
       const t = parseTime(params.end_time, 'end_time');
@@ -341,6 +362,7 @@ export function assertWriteAllowed(req, ctx) {
       checkTrackingSpecs(params, cfg.trackingSpecs, cfg.trackingRequired);
     }
     for (const f of BUDGET_FIELDS) {
+      if (f === 'lifetime_budget' && ep.edge === 'adsets') continue; // đã kiểm ở checkLiveLifetime
       if (params[f] !== undefined) checkBudgetCap(f, parseVnd(params[f], f), params, null, cfg, now);
     }
     if (params.bid_amount !== undefined) {

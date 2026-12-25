@@ -120,7 +120,7 @@ const OBJECTIVE = { OUTCOME_ENGAGEMENT: 'Engagement', OUTCOME_AWARENESS: 'Awaren
 const OPTIMIZATION = { POST_ENGAGEMENT: 'Maximize engagement with a post', REACH: 'Maximize reach of ads', IMPRESSIONS: 'Maximize number of impressions', LINK_CLICKS: 'Maximize number of link clicks', THRUPLAY: 'Maximize ThruPlay views', LANDING_PAGE_VIEWS: 'Maximize number of landing page views' };
 const BILLING = { IMPRESSIONS: 'Impression', LINK_CLICKS: 'Link click (CPC)', THRUPLAY: 'ThruPlay' };
 const BID = { LOWEST_COST_WITHOUT_CAP: 'Highest volume', LOWEST_COST_WITH_BID_CAP: 'Bid cap', COST_CAP: 'Cost per result goal' };
-const DESTINATION = { ON_POST: 'On your ad', WEBSITE: 'Website', MESSENGER: 'Messenger' };
+const DESTINATION = { ON_POST: 'On your ad', ON_VIDEO: 'On your ad (video plays)', WEBSITE: 'Website', MESSENGER: 'Messenger' };
 const BUYING = { AUCTION: 'Auction', RESERVED: 'Reservation' };
 const LEVEL_NAME = { campaign: 'Campaign name', adset: 'Ad set name', creative: 'Creative name', ad: 'Ad name', other: 'Name' };
 // Hành động của thao tác điều chỉnh (op.summary.action do plan_* ghi bằng tiếng Việt cho Claude).

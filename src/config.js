@@ -183,6 +183,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     apiVersion,
     maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
+    maxLifetimeBudget: intEnv(env.META_MAX_LIFETIME_BUDGET, 30_000_000, 'META_MAX_LIFETIME_BUDGET'), // trần tuyệt đối ngân sách trọn đời của ad set live (C27)
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,
     allowedEmails,
@@ -212,6 +213,8 @@ export function guardConfig(cfg) {
     trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
     minSpendCap: cfg.budgetSheet?.minSpendCap ?? null, // budget-sheet.json min_spend_cap (C22)
+    maxLifetimeBudget: cfg.maxLifetimeBudget ?? 30_000_000,
+    liveOptimizationGoal: cfg.postAds?.live?.optimizationGoal ?? null, // post-ads.json live: chỉ ad set live được dùng lifetime_budget (C27)
     scope: scopeFor(cfg),
   };
 }

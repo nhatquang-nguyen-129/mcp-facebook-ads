@@ -351,12 +351,16 @@ export function projectBudgets(plan, now = Date.now()) {
     const after = new Map(campStatus);
     const campRefs = new Set();
     let newDaily = 0;
+    let newLifetime = 0; // ad set live mới (C27): ngân sách trọn đời, tính cả khoản nếu bật
     for (const op of plan.ops) {
       const t = op.target;
       if (op.ref && /\/campaigns$/.test(op.path ?? '') && op.params?.name === b.campaign) campRefs.add(`$ref:${op.ref}`);
       if (op.ref && /\/adsets$/.test(op.path ?? '')) {
         const cid = String(op.params?.campaign_id ?? '');
-        if (campRefs.has(cid) || ids.has(cid)) newDaily += Number(op.params?.daily_budget) || 0;
+        if (campRefs.has(cid) || ids.has(cid)) {
+          newDaily += Number(op.params?.daily_budget) || 0;
+          newLifetime += Number(op.params?.lifetime_budget) || 0;
+        }
         continue;
       }
       if (!t || !touches(op, b, ids)) continue;
@@ -371,7 +375,7 @@ export function projectBudgets(plan, now = Date.now()) {
     }
     const activeAfter = sum(after);
     const projected = b.spent + activeAfter * b.daysLeft;
-    b.projection = { daysLeft: b.daysLeft, activeBefore, activeAfter, newDaily, projected, projectedIfOn: newDaily ? projected + newDaily * b.daysLeft : null };
+    b.projection = { daysLeft: b.daysLeft, activeBefore, activeAfter, newDaily, newLifetime, projected, projectedIfOn: newDaily || newLifetime ? projected + newDaily * b.daysLeft + newLifetime : null };
   }
   return plan;
 }

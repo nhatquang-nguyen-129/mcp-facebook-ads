@@ -376,6 +376,22 @@ describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', 
     rejects(() => create('adsets', { name: 'a', status: 'PAUSED', targeting: TGT, lifetime_budget: 1_000_000 }), 'BUDGET_LEVEL');
     assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED' }));
   });
+  test('ad set Livestream (C27): lifetime_budget chỉ khi optimization_goal của live, có end_time tương lai, dưới trần tuyệt đối', () => {
+    const LIVE = { ...CFG, liveOptimizationGoal: 'THRUPLAY', maxLifetimeBudget: 30_000_000 };
+    const end = '2026-12-15T12:00:00+0700'; // NOW = 10:00 giờ VN
+    const base = { name: 'a', status: 'PAUSED', targeting: TGT, optimization_goal: 'THRUPLAY', lifetime_budget: '7000000', end_time: end };
+    assert.doesNotThrow(() => createIn(LIVE, 'adsets', base));
+    // 7 triệu cho 2 giờ vượt trần ngày 2 triệu nhưng live chỉ so trần tuyệt đối
+    assert.doesNotThrow(() => createIn(LIVE, 'adsets', { ...base, lifetime_budget: '30000000' }));
+    rejects(() => createIn(LIVE, 'adsets', { ...base, lifetime_budget: '30000001' }), 'BUDGET_CAP');
+    rejects(() => createIn(LIVE, 'adsets', { ...base, optimization_goal: 'POST_ENGAGEMENT' }), 'BUDGET_LEVEL');
+    rejects(() => createIn(CFG, 'adsets', base), 'BUDGET_LEVEL'); // business không khai báo live
+    rejects(() => createIn(LIVE, 'adsets', { ...base, daily_budget: '500000' }), 'BUDGET_LEVEL');
+    const { end_time, ...noEnd } = base;
+    rejects(() => createIn(LIVE, 'adsets', noEnd), 'LIFETIME_NO_END');
+    rejects(() => createIn(LIVE, 'adsets', { ...base, end_time: '2026-12-15T09:00:00+0700' }), 'INVALID_TIME');
+    rejects(() => createIn({ ...LIVE, maxLifetimeBudget: undefined }, 'adsets', base), 'CONFIG');
+  });
   test('tạo campaign chỉ trong track được phép', () => {
     assert.doesNotThrow(() => createIn(SCOPED, 'campaigns', { name: CAT, status: 'PAUSED' }));
     rejects(() => createIn(SCOPED, 'campaigns', { name: 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot', status: 'PAUSED' }), 'OUT_OF_SCOPE');

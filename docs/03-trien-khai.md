@@ -194,6 +194,7 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
 | `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ) |
+| `META_MAX_LIFETIME_BUDGET` | | `30000000` | Trần tuyệt đối ngân sách trọn đời của ad set Livestream (VNĐ, campaign.md C27) |
 | `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
