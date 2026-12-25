@@ -3,7 +3,7 @@
 // Trạng thái khi tạo theo account.json create_status (mặc định PAUSED; ACTIVE thì chạy ngay khi người duyệt bấm duyệt).
 // Mọi giá trị riêng của business (vị trí thành phần tên, objective, đối tượng, mã tỉnh…) lấy từ post-ads.json (postads-config.js).
 
-import { assertWriteAllowed, parseVnd, formatVnd, campaignTrack, aiAdName, GuardError } from '../guard/index.js';
+import { assertWriteAllowed, parseVnd, formatVnd, aiAdName, GuardError } from '../guard/index.js';
 import { guardConfig } from '../config.js';
 import { pageInstagramForGuard, pageById } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
@@ -13,7 +13,6 @@ import { allocateSpendCaps } from '../budget.js';
 import { suggestDailyBudget, runningPostSpends } from './dailybudget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
-const AI_SUFFIX = '|AI'; // camp cũ lỡ có đuôi |AI vẫn được coi là cùng tên (naming N14)
 
 /** Giờ Việt Nam của một thời điểm: { y, m (1-12), d, h }. */
 function vnParts(ms) {
@@ -135,7 +134,8 @@ export async function trackSuggestion(cfg, lookup, post, { now = Date.now() } = 
 /** Campaign trùng tên (bỏ qua đuôi |AI), tính cả camp đang tắt. */
 async function findCampaigns(client, cfg, name) {
   const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
-  return rows.filter((c) => c.name === name || c.name === name + AI_SUFFIX);
+  const suffix = cfg.postAds?.campaignName?.legacySuffix; // camp cũ lỡ có đuôi cũ vẫn coi là cùng tên
+  return rows.filter((c) => c.name === name || (suffix && c.name === `${name}|${suffix}`));
 }
 
 /**
@@ -163,7 +163,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const cn = pa.campaignName;
   const cParts = splitName(opts.campaignName, cn.segments, 'campaign');
   const campaignName = cParts.join('|');
-  const track = campaignTrack(campaignName);
+  const track = cParts[cn.track];
   if (!track) throw new Error(`Tên campaign ${JSON.stringify(campaignName)} không xác định được track.`);
   // Livestream (C27): nhận ra theo thành phần group của tên campaign.
   const live = opts.live ? pa.live : null;
@@ -241,7 +241,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     const t = await client.fetchTarget(opts.campaignId);
     if (t.type !== 'campaign') throw new Error(`ID ${opts.campaignId} là ${t.type}, không phải campaign.`);
     if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${opts.campaignId} thuộc tài khoản quảng cáo khác.`);
-    if (t.name !== campaignName && t.name !== campaignName + AI_SUFFIX) throw new Error(`Campaign ${opts.campaignId} tên "${t.name}", không khớp tên ${campaignName}.`);
+    if (t.name !== campaignName && !(cn.legacySuffix && t.name === `${campaignName}|${cn.legacySuffix}`)) throw new Error(`Campaign ${opts.campaignId} tên "${t.name}", không khớp tên ${campaignName}.`);
     const full = (await findCampaigns(client, cfg, campaignName)).find((c) => String(c.id) === String(t.id));
     existing = full ?? { id: String(t.id), name: t.name, daily_budget: t.daily_budget, lifetime_budget: t.lifetime_budget };
   } else {

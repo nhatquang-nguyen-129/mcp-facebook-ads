@@ -45,7 +45,9 @@ export function parsePostAds(json) {
   const cn = obj(json.campaign_name, 'campaign_name');
   if (!Number.isInteger(cn.segments) || cn.segments < 2) bad('campaign_name.segments phải là số nguyên ≥ 2.');
   const campaignName = { segments: cn.segments };
-  for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'track', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  if (cn.legacy_suffix !== undefined && (typeof cn.legacy_suffix !== 'string' || !/^[A-Za-z0-9]+$/.test(cn.legacy_suffix))) bad('campaign_name.legacy_suffix phải là chữ/số.');
+  campaignName.legacySuffix = cn.legacy_suffix ?? null;
   if (cn.group !== undefined) campaignName.group = index(cn.group, cn.segments, 'campaign_name.group');
   if (!Array.isArray(cn.months) || cn.months.length !== 12 || cn.months.some((m) => typeof m !== 'string' || !CODE_RE.test(m))) {
     bad('campaign_name.months phải là 12 mã tháng (Jan … Dec).');

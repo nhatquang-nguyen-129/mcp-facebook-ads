@@ -46,7 +46,7 @@ describe('pages.json của KidsPlaza: Page tỉnh', () => {
 });
 
 describe('Guard: Page chỉ chạy pillar của mình (PAGE_PILLAR)', () => {
-  const cfg = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pagesByTrack: pagesByTrackForGuard(MAIN_PAGES), allowActivate: false, scope: { tracks: null, fields: null, create: true } };
+  const cfg = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pagesByTrack: pagesByTrackForGuard(MAIN_PAGES), allowActivate: false, scope: { tracks: null, fields: null, create: true, name: { segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' } } };
   const ad = (campaignName, objectStoryId) =>
     assertWriteAllowed({ method: 'POST', path: '/act_111222333/ads', params: { name: '[AI] Ad', adset_id: '1', creative: { creative_id: '2' }, status: 'PAUSED' } }, { config: cfg, adLink: { campaignName, objectStoryId } });
   test('đúng tỉnh thì qua, sai tỉnh thì chặn', () => {

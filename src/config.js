@@ -199,6 +199,12 @@ export function guardConfig(cfg) {
   };
 }
 
+/** Cấu trúc tên campaign của business (post-ads.json campaign_name) cho guard và các bước đọc track / pillar; không có => null. */
+export function campaignNameShape(cfg) {
+  const cn = cfg.postAds?.campaignName;
+  return cn ? Object.freeze({ segments: cn.segments, track: cn.track, pillar: cn.pillar, legacySuffix: cn.legacySuffix ?? null }) : null;
+}
+
 /**
  * Cấu hình thật không đặt scope => AGENT_SCOPE (chỉ test truyền khác).
  * account.json allow_create: true mở thêm việc TẠO MỚI và đổi Campaign spending limit của campaign (C19, C21: đi cùng việc tạo camp);
@@ -206,7 +212,9 @@ export function guardConfig(cfg) {
  */
 function scopeFor(cfg) {
   let base = cfg.scope ?? AGENT_SCOPE;
-  // account.json tracks thay danh sách track (ví dụ test: Category + HeroSKU); field được sửa giữ nguyên.
+  // Cấu trúc tên campaign lấy từ rule của business; scope truyền sẵn (test) mà có name thì giữ.
+  if (!base.name) base = Object.freeze({ ...base, name: campaignNameShape(cfg) });
+  // account.json tracks là danh sách track agent được làm; không khai báo => không track nào. Field được sửa giữ nguyên.
   if (Array.isArray(cfg.accountTracks) && base.tracks !== null) base = Object.freeze({ ...base, tracks: cfg.accountTracks });
   if (cfg.allowCreate !== true || base.create) return base;
   const fields = base.fields === null ? null : Object.freeze({ ...base.fields, campaign: Object.freeze([...new Set([...(base.fields.campaign ?? []), 'spend_cap'])]) });

@@ -8,7 +8,10 @@
     "year": 4,
     "month": 5,
     "optimization": 6,
+    "track": 7,
     "pillar": 8,
+    "legacy_suffix": "AI",
+    "_legacy_suffix": "Camp cũ lỡ có đuôi |AI vẫn được coi là cùng tên (naming N14)",
     "group": 9,
     "months": [
       "Jan",

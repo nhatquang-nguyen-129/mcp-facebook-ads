@@ -93,6 +93,6 @@ describe('reviewCampaignSpend + markdown', () => {
     assert.equal((await store.listPlans()).length, 0);
   });
   test('rule chưa có budget_suggestion => báo rõ', async () => {
-    await assert.rejects(reviewCampaignSpend({}, testConfig(), null, '777', { now: NOW }), /budget_suggestion/);
+    await assert.rejects(reviewCampaignSpend({}, testConfig({ postAds: null }), null, '777', { now: NOW }), /budget_suggestion/);
   });
 });

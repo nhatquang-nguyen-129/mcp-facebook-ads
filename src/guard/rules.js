@@ -184,12 +184,12 @@ function checkAiAdName(name, prefix, where) {
  * Tạo ad: Page của bài phải được phép cho track của campaign (ad.md A8, pages_by_track trong pages.json).
  * adLink do core/adlink.js nối từ plan: { campaignName, objectStoryId } hoặc { problem }.
  */
-function checkAdPageTrack(adLink, pagesByTrack) {
+function checkAdPageTrack(adLink, pagesByTrack, shape) {
   if (!adLink) fail('AD_LINK', 'Tạo ad: chưa nối được campaign và bài viết của ad, không đối chiếu được Page với track.');
   if (adLink.problem) fail('AD_LINK', `Tạo ad: ${adLink.problem}`);
   const m = typeof adLink.objectStoryId === 'string' ? adLink.objectStoryId.match(/^(\d+)_\d+$/) : null;
   if (!m) fail('AD_LINK', `Tạo ad: creative không có object_story_id hợp lệ (nhận: ${JSON.stringify(adLink.objectStoryId)}).`);
-  const track = campaignTrack(adLink.campaignName);
+  const track = campaignTrack(adLink.campaignName, shape);
   if (!track) {
     fail('PAGE_TRACK', `Tạo ad: tên campaign ${JSON.stringify(adLink.campaignName)} sai quy ước nên không xác định được track: không Page nào được dùng.`);
   }
@@ -200,7 +200,7 @@ function checkAdPageTrack(adLink, pagesByTrack) {
     fail('PAGE_TRACK', `Tạo ad: bài thuộc Page ${m[1]}; camp track ${track} chỉ được dùng Page: ${allowed.map((p) => p.alias).join(', ')} (pages.json).`);
   }
   // Page chỉ chạy cho một số pillar của track (ví dụ Page tỉnh chỉ chạy camp Local của tỉnh mình).
-  const pillar = campaignPillar(adLink.campaignName);
+  const pillar = campaignPillar(adLink.campaignName, shape);
   if (Array.isArray(page.pillars) && !page.pillars.includes(pillar)) {
     fail('PAGE_PILLAR', `Tạo ad: Page ${page.alias} chỉ chạy camp ${track} của ${page.pillars.join(', ')}, campaign ghi pillar ${pillar} (pages.json pillars_by_track).`);
   }
@@ -337,7 +337,7 @@ export function assertWriteAllowed(req, ctx) {
     if (ep.edge === 'ads') checkAdFields(params);
     // Tag AI chỉ ở tên ad (naming AD1, N14): tên campaign, ad set, creative không kiểm tra.
     if (ep.edge === 'ads') checkAiAdName(params.name, cfg.namePrefix, 'Tạo ad');
-    if (ep.edge === 'ads') checkAdPageTrack(ctx.adLink, cfg.pagesByTrack);
+    if (ep.edge === 'ads') checkAdPageTrack(ctx.adLink, cfg.pagesByTrack, cfg.scope?.name ?? null);
     // Tạo mới chỉ trong track agent được phép: campaign theo tên của nó; ad set luôn đi cùng đúng 1 ad (adlink.js),
     // nên kiểm tra campaign của ad là đủ cho cả ad set.
     if (ep.edge === 'campaigns') assertTrackInScope(cfg.scope, params.name, 'Tạo campaign');
