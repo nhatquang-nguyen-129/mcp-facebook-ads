@@ -7,7 +7,7 @@
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
-| C1 | Tạo mới luôn `PAUSED` | ✅ guard |
+| C1 | Tạo mới ở trạng thái theo `create_status` trong `accounts/{ACCOUNT}/account.json`: mặc định `PAUSED`; tài khoản `main` (prod) đặt `ACTIVE`, người duyệt bấm duyệt là chạy (giờ bắt đầu vẫn theo adset.md S10). Thêm ad set vào camp có sẵn đang tắt thì **không** bật camp, plan cảnh báo. `plan_create_from_template` luôn `PAUSED` | ✅ guard |
 | C2 | Objective của campaign khớp thành phần `objective` trong tên (naming bảng 1.2: Reach→Awareness, Engage→Engagement…) | ⏳ policy.json |
 | C3 | `special_ad_categories`: `[]` (chỉnh nếu ngành của bạn thuộc nhóm đặc biệt) | ⏳ policy.json |
 | C4 | `buying_type`: `AUCTION` | ⏳ policy.json |
@@ -97,3 +97,4 @@ Lưu ý: trần `META_MAX_DAILY_BUDGET` và bước tăng 20% của guard tính 
 | 2026-12-25 | Người dùng chốt, Claude soạn | Thêm C27: camp Livestream luôn tạo mới 1-1-1, ngân sách trọn đời kèm giờ kết thúc (luôn hỏi nếu thiếu), cảnh báo trên 10.000.000 ₫, chạy ngay bỏ qua 20:00, tạm không đặt spend_cap, không có trần số tiền | Phiên live ngắn, chạy theo giờ của phiên |
 | 2026-12-25 | Người dùng chốt, Claude soạn | Thêm C28: Page tỉnh chạy track `Local`, không chia ngành (`All`, Live `Other`), 1 camp mỗi loại mỗi tỉnh mỗi tháng, phải nói tên Page cụ thể, Page Hồ Chí Minh bị từ chối | Page tỉnh không có Instagram, chạy chung mọi ngành |
 | 2026-12-23 | Người dùng chốt, Claude soạn | Thêm C25: bảng ngân sách chỉ để tham khảo, không có dòng khớp thì cảnh báo và hỏi xác nhận thay vì chặn; không dùng `start_date` / `end_date`. Sửa C14 (số ngày còn lại tính đến cuối tháng), C19 (không có dòng thì không đặt `spend_cap`), C23. Không đặt `spend_cap` khi thiếu dòng là đề xuất của Claude | Bảng nhập tay, có thể quên nhập |
+| 2026-12-25 | Người dùng chốt, Claude sửa code | C1: ở prod (`main`) campaign / ad set / ad tạo mới ở `ACTIVE` (`create_status` trong account.json, guard chỉ cho khi kèm `allow_activate`); camp có sẵn đang tắt thì giữ tắt và cảnh báo; template vẫn `PAUSED` | Duyệt xong là chạy, không cần plan bật riêng |

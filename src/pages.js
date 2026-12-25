@@ -92,8 +92,8 @@ function readAccountRule(accountDir, name) {
 export const ENVIRONMENTS = Object.freeze(['prod', 'test']);
 
 /**
- * account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không, có cho agent tạo mới không.
- * Thiếu allow_activate / allow_create => false. Hàm thuần.
+ * account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không, có cho agent tạo mới không,
+ * trạng thái của đối tượng tạo mới (create_status). Thiếu allow_activate / allow_create => false; thiếu create_status => PAUSED. Hàm thuần.
  */
 export function parseAccount(json) {
   if (!ENVIRONMENTS.includes(json?.environment)) throw new Error(`account.json: environment phải là ${ENVIRONMENTS.join(' hoặc ')}.`);
@@ -102,6 +102,11 @@ export function parseAccount(json) {
   if (typeof allow !== 'boolean') throw new Error('account.json: allow_activate phải là true hoặc false.');
   const create = json.allow_create ?? false;
   if (typeof create !== 'boolean') throw new Error('account.json: allow_create phải là true hoặc false.');
+  // create_status: trạng thái campaign / ad set / ad do plan_post_ads tạo. ACTIVE chỉ được khi allow_activate = true
+  // (tạo xong là chạy ngay sau khi người duyệt bấm duyệt, không cần plan bật riêng).
+  const createStatus = json.create_status ?? 'PAUSED';
+  if (!['PAUSED', 'ACTIVE'].includes(createStatus)) throw new Error('account.json: create_status phải là PAUSED hoặc ACTIVE.');
+  if (createStatus === 'ACTIVE' && allow !== true) throw new Error('account.json: create_status ACTIVE cần allow_activate = true.');
   // tracks: track agent được làm ở tài khoản này (thay danh sách mặc định của guard). Không khai báo => mặc định (giai đoạn 1: Category).
   let tracks = null;
   if (json.tracks !== undefined) {
@@ -110,7 +115,7 @@ export function parseAccount(json) {
     }
     tracks = Object.freeze([...new Set(json.tracks)]);
   }
-  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create, tracks });
+  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create, createStatus, tracks });
 }
 
 export function loadAccount(accountDir) {

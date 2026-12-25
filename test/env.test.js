@@ -60,6 +60,7 @@ describe('Tài khoản main', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.allowCreate, true);
     assert.equal(c.allowActivate, true);
+    assert.equal(c.createStatus, 'ACTIVE', 'prod: tạo mới ở ACTIVE (người dùng chốt 2026-12-25)');
     assert.deepEqual(c.accountTracks, ['Category', 'HeroSKU', 'Local']);
     assert.ok(c.postAds, 'có post-ads.json');
     assert.ok(c.budgetSheet, 'có budget-sheet.json');

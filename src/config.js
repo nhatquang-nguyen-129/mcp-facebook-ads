@@ -152,6 +152,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     accountLabel: acct.label,
     allowActivate: acct.allowActivate,
     allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
+    createStatus: acct.createStatus === 'ACTIVE' && acct.allowActivate === true ? 'ACTIVE' : 'PAUSED', // account.json create_status
     accountTracks: acct.tracks ?? null, // account.json tracks; thiếu => track mặc định của guard
     rules,
     logo: loadLogo(rules.dir), // brand/logo.png của business, hiện trên trang duyệt; thiếu => biểu tượng mặc định
@@ -191,6 +192,7 @@ export function guardConfig(cfg) {
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
+    createActive: cfg.createStatus === 'ACTIVE' && cfg.allowActivate === true, // account.json create_status ACTIVE: cho tạo campaign / ad set / ad ở ACTIVE
     minSpendCap: cfg.budgetSheet?.minSpendCap ?? null, // budget-sheet.json min_spend_cap (C22)
     liveOptimizationGoal: cfg.postAds?.live?.optimizationGoal ?? null, // post-ads.json live: chỉ ad set live được dùng lifetime_budget (C27)
     scope: scopeFor(cfg),

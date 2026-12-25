@@ -310,7 +310,7 @@ function checkGuardConfig(cfg) {
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
  * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, minSpendCap?, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, scope },
+ * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, minSpendCap?, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, createActive?, scope },
  *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
@@ -354,7 +354,11 @@ export function assertWriteAllowed(req, ctx) {
       if (t === null || t <= now) fail('INVALID_TIME', 'Tạo ad set: end_time phải là thời điểm trong tương lai.');
     }
     if (ep.edge !== 'adcreatives') {
-      if (params.status !== 'PAUSED') fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = PAUSED (nhận: ${params.status ?? 'trống'}).`);
+      // Mặc định tạo mới bắt buộc PAUSED. Tài khoản đặt create_status ACTIVE (kèm allow_activate) thì được tạo ACTIVE.
+      const createActive = cfg.createActive === true && cfg.allowActivate === true;
+      if (!(params.status === 'PAUSED' || (createActive && params.status === 'ACTIVE'))) {
+        fail('CREATE_NOT_PAUSED', `Tạo ${ep.edge}: status bắt buộc = ${createActive ? 'PAUSED hoặc ACTIVE' : 'PAUSED'} (nhận: ${params.status ?? 'trống'}).`);
+      }
     } else {
       if ('status' in params) fail('FORBIDDEN_FIELD', 'Tạo adcreatives: không được đặt status.');
       checkCreative(params, cfg);

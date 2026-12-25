@@ -336,7 +336,7 @@ function touches(op, b, ids) {
 /**
  * Dự kiến chi đến cuối tháng (C14): đã chi + tổng ngân sách ngày các ad set đang bật × số ngày còn lại (tính cả hôm nay).
  * "Đang bật" = ad set và campaign đều ACTIVE, chưa qua end_time. Tính cả thay đổi trong plan (đổi ngân sách ngày, bật / tắt).
- * Ad set tạo mới trong plan luôn PAUSED nên tính riêng: "nếu bật".
+ * Ad set tạo mới trong plan tính riêng (projectedIfOn): tạo PAUSED thì là "nếu bật", tạo ACTIVE thì chạy khi campaign đang bật.
  * Gắn b.projection = { daysLeft, activeBefore, activeAfter, newDaily, projected, projectedIfOn }. Hàm thuần trên plan.
  */
 export function projectBudgets(plan, now = Date.now()) {

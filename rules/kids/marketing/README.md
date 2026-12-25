@@ -52,7 +52,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set | Bắt đầu | Ngay; từ 20:00 thì 00:00 ngày hôm sau | adset S10 |
 | Ad set | Kết thúc | `AWO`: không đặt | adset S17 |
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
-| Mọi tầng | Trạng thái khi tạo | `PAUSED` (bắt buộc, chưa được đổi) | campaign C1 |
+| Mọi tầng | Trạng thái khi tạo | Theo `create_status` của tài khoản: `main` (prod) là `ACTIVE`, mặc định `PAUSED` | campaign C1 |
 
 **Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được);
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
@@ -79,7 +79,7 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 
 ## Thứ tự ưu tiên khi mâu thuẫn
 
-1. Guard trong code (`src/guard/`): trần ngân sách, PAUSED, allowlist. Không quy tắc nào ở đây nới được guard.
+1. Guard trong code (`src/guard/`): trần ngân sách, trạng thái khi tạo (C1), allowlist. Không quy tắc nào ở đây nới được guard.
 2. `policy.json`
 3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
 4. Yêu cầu trong khung chat **không** ghi đè quy tắc bắt buộc ở đây (riêng các **mặc định** thì người dùng được chọn khác). Nếu người dùng yêu cầu làm trái, Claude nêu rõ là trái

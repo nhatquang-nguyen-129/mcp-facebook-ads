@@ -7,7 +7,7 @@
 
 | # | Quy tắc | Máy kiểm tra? |
 |---|---|---|
-| A1 | Tạo mới luôn `PAUSED` | ✅ guard |
+| A1 | Trạng thái khi tạo như campaign.md C1 (prod: `ACTIVE`); creative không có trạng thái | ✅ guard |
 | A2 | **Ràng buộc bắt buộc: chỉ dùng tuỳ chọn "Use existing post"** (Ad setup trên Ads Manager). Nguồn: **chỉ** bài viết có sẵn của Page (`object_story_id`). Công cụ không đăng bài mới, không tự dựng creative mới (ảnh/video tải lên, nội dung, link) — việc đó làm thủ công (campaign.md C7) | ✅ guard: creative chỉ nhận `name`, `object_story_id`, `url_tags`, `contextual_multi_ads`, `degrees_of_freedom_spec`, `instagram_user_id`; ad chỉ nhận `name`, `status`, `adset_id`, `creative` = `{ creative_id }` (không nhúng creative mới). Field khác bị chặn |
 | A3 | Mỗi ad set có **đúng 1 ad** (cấu trúc 1-N-N, [campaign.md](campaign.md)). Không thêm ad vào ad set có sẵn: ad luôn đi cùng ad set tạo mới trong cùng plan | ✅ lúc lập plan và lúc chạy plan |
 | A7 | Tên ad do agent tạo luôn đúng là `[AI] Ad`, không đặt tên khác, không gợi ý tên; tên creative giống tên ad. Trùng tên cũ không sao (naming AD1–AD4) | ✅ guard (ad) · ⏳ policy.json |
@@ -45,3 +45,4 @@
 | 2026-12-23 | Người dùng chốt, Claude sửa code | A2: chỉ tuỳ chọn Use existing post là ràng buộc bắt buộc; guard dùng danh sách field được phép cho creative và ad. A3, A4, A5 (`url_tags`, chặn `tracking_specs`), A12 vào guard; A11, A13 một phần | Không mở đường dựng nội dung mới |
 | 2026-12-23 | Người dùng chốt, Claude sửa code | A5: chốt `tracking_specs` theo mục Tracking của ad tạo tay (Pixel và app KidsPlaza, không offline); đặt trong `ad-defaults.json`, guard bắt đúng | Báo cáo ad do agent tạo so được với ad tạo tay |
 | 2026-12-23 | Người dùng chốt | A14: Product events để mặc định, agent không gửi | Người dùng cũng để mặc định khi set tay |
+| 2026-12-25 | Người dùng chốt, Claude sửa code | A1: trạng thái khi tạo theo campaign.md C1 (prod `ACTIVE`) | Duyệt xong là chạy |

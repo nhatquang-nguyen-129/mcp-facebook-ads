@@ -357,7 +357,7 @@ export function budgetMarkdown(b) {
   const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0, kiểm tra lại sheet (C16)', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG (C14)', low: ` · ⚠️ GẦN HẾT NGÂN SÁCH (còn ${i.pct}%)` })[i.code]).join('');
   const many = (b.campaigns ?? []).length > 1 ? ` · ${b.campaigns.length} campaign cùng dòng` : '';
   const p = b.projection;
-  const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (bật ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
+  const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (tính cả ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
   return `Ngân sách ${b.campaign} (tab ${b.tab}, dòng ${b.row}): tổng ${formatVnd(b.total)} = ban đầu ${formatVnd(b.initial)} + điều chỉnh ${formatVnd(b.adjusted)} + bổ sung ${formatVnd(b.additional)}` +
     (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`) + many + proj + st;
 }

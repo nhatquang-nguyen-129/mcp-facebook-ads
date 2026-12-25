@@ -209,7 +209,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       title: 'Lập plan chạy quảng cáo từ bài viết có sẵn',
       description:
         'Lập plan chạy một bài viết có sẵn: campaign trùng tên đã có (tính cả camp đang tắt) thì thêm 1 ad set + 1 ad vào đó, ' +
-        'chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED, ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ' +
+        `chưa có thì tạo campaign + 1 ad set + 1 ad. Trạng thái khi tạo theo tài khoản: ${cfg.createStatus === 'ACTIVE' ? 'ACTIVE, duyệt xong là chạy ngay (camp có sẵn đang tắt thì vẫn giữ tắt, plan cảnh báo)' : 'PAUSED, bật bằng plan_set_status'}; ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ` +
         'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
         'Tool tự tìm dòng ngân sách (có thể xem trước bằng read_budget). Không tìm được dòng: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id. ' +
@@ -380,7 +380,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       if (r.ok) return `Hoàn tất ${r.done.length}/${r.total} thao tác.\n${doneList}`;
       return [
         `⚠️ DỪNG ở thao tác #${r.failedAt}/${r.total}: ${r.error}`,
-        r.done.length ? `Đã làm (đối tượng tạo mới đều PAUSED):\n${doneList}` : 'Chưa thao tác nào được thực hiện.',
+        r.done.length ? `Đã làm (đối tượng tạo mới ở trạng thái theo plan):\n${doneList}` : 'Chưa thao tác nào được thực hiện.',
         'Các thao tác còn lại KHÔNG được thực hiện. Không tự lập lại; hỏi người dùng.',
       ].join('\n');
     })

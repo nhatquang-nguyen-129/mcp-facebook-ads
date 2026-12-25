@@ -1,5 +1,6 @@
 // Lập plan chạy quảng cáo từ một bài viết có sẵn (quy trình "Thêm bài mới" trong rule ad set của business).
-// Chỉ ĐỌC từ Meta. Campaign của tháng đã có thì thêm 1 ad set + 1 ad; chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED.
+// Chỉ ĐỌC từ Meta. Campaign của tháng đã có thì thêm 1 ad set + 1 ad; chưa có thì tạo campaign + 1 ad set + 1 ad.
+// Trạng thái khi tạo theo account.json create_status (mặc định PAUSED; ACTIVE thì chạy ngay khi người duyệt bấm duyệt).
 // Mọi giá trị riêng của business (vị trí thành phần tên, objective, đối tượng, mã tỉnh…) lấy từ post-ads.json (postads-config.js).
 
 import { assertWriteAllowed, parseVnd, formatVnd, campaignTrack, aiAdName, GuardError } from '../guard/index.js';
@@ -367,9 +368,13 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   if (newCap) notes.push(`spend_cap của campaign mới: ${formatVnd(newCap.new)} = ngân sách tổng trừ phần của các camp khác cùng dòng (C19).`);
 
   // ---- ops ----
+  const status = cfg.createStatus === 'ACTIVE' ? 'ACTIVE' : 'PAUSED';
+  if (status === 'ACTIVE' && existing && existing.status && existing.status !== 'ACTIVE') {
+    warnings.push(`Campaign có sẵn "${existing.name}" (${existing.id}) đang ${existing.status}: ad set và ad mới tạo ACTIVE nhưng chưa chạy cho đến khi bật campaign (lập plan bật riêng bằng plan_set_status nếu người dùng muốn).`);
+  }
   const ops = [];
   if (!existing) {
-    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(live ? live.campaignParams : {}), ...(newCap ? { spend_cap: String(newCap.new) } : {}), status: 'PAUSED' }, force: false });
+    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(live ? live.campaignParams : {}), ...(newCap ? { spend_cap: String(newCap.new) } : {}), status }, force: false });
   }
   const { optimization_goal, ...optExtra } = opt;
   ops.push({
@@ -386,7 +391,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       targeting,
       ...(start.startTime ? { start_time: start.startTime } : {}),
       ...(endTime ? { end_time: endTime } : {}),
-      status: 'PAUSED',
+      status,
     },
     display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}` }, // chỉ để trang duyệt hiện tên tỉnh, không gửi Meta
     force: false,
@@ -413,7 +418,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       adset_id: '$ref:adset',
       creative: { creative_id: '$ref:creative' },
       ...(trackingSpecs ? { tracking_specs: trackingSpecs } : {}),
-      status: 'PAUSED',
+      status,
     },
     force: false,
   });
@@ -426,7 +431,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // ---- bảng ----
   const where = provinces.map((p) => p.name).join(', ');
   const summaries = {
-    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: 'PAUSED', note: `${obj.objective}${live ? ' · Livestream' : ''} · ngân sách ở ad set · ${newCap ? `spend_cap ${formatVnd(newCap.new)}` : 'không spend_cap'}` },
+    campaign: { action: 'Tạo', object: `Campaign "${campaignName}"`, field: 'status', old: '—', new: status, note: `${obj.objective}${live ? ' · Livestream' : ''} · ngân sách ở ad set · ${newCap ? `spend_cap ${formatVnd(newCap.new)}` : 'không spend_cap'}` },
     adset: {
       action: 'Tạo',
       object: `Ad set "${adsetName}"`,
@@ -438,9 +443,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         optimization_goal,
         `${locCode}: ${where}`,
         `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
-        live ? `chạy ngay khi bật, dừng ${liveEnd.text}` : start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : 'chạy ngay khi bật',
+        live ? `${status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật'}, dừng ${liveEnd.text}` : start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật',
         ...(live ? [] : [endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc']),
-        'PAUSED',
+        status,
       ].join(' · '),
     },
     creative: { action: 'Tạo', object: `Creative "${aiAdName(cfg.namePrefix)}"`, field: '—', old: '—', new: '—', note: `bài ${storyId} (Use existing post)${igId ? ' · Instagram của Page' : ''}` },
@@ -449,7 +454,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       object: `Ad "${aiAdName(cfg.namePrefix)}"`,
       field: 'status',
       old: '—',
-      new: 'PAUSED',
+      new: status,
       note: trackingSpecs ? 'tracking_specs mặc định' : 'không gửi tracking_specs',
     },
   };
@@ -460,10 +465,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     cfg,
     'post-ads',
     live
-      ? `Chạy live ${storyId}: tạo campaign Livestream "${campaignName}" + 1 ad set + 1 ad, ngân sách trọn đời ${formatVnd(lifetime)} đến ${liveEnd.text}, tất cả PAUSED`
+      ? `Chạy live ${storyId}: tạo campaign Livestream "${campaignName}" + 1 ad set + 1 ad, ngân sách trọn đời ${formatVnd(lifetime)} đến ${liveEnd.text}, tất cả ${status}`
       : existing
-      ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả PAUSED`
-      : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
+      ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả ${status}`
+      : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả ${status}`
   );
   plan.budgets = [budget];
   plan.page = { id: String(pr.page?.id || storyId.split('_')[0]), name: pr.page?.name ?? pr.post?.from?.name ?? null }; // trang duyệt: phần Page
