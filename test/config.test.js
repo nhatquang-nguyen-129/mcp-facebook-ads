@@ -1,7 +1,10 @@
 // Cấu hình: bí mật chỉ từ Secret Manager (giả lập), kiểm tra giá trị, che token.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSecrets, buildConfig } from '../src/config.js';
+import { loadSecrets, buildConfig, loadLogo } from '../src/config.js';
+import { mkdtempSync, mkdirSync, writeFileSync as writeFile } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import { SECRETS as SECRET_DEFS } from '../src/deployment.js';
 import { redact } from '../src/redact.js';
 import { parsePostRef } from '../src/core/readers.js';
@@ -101,5 +104,17 @@ describe('Nhận diện bài viết', () => {
   });
   test('chưa điền Page nào: không ghép được', () => {
     assert.throws(() => parsePostRef('123', parsePages({ pages: {} })), /page_id/);
+  });
+});
+
+describe('Logo của business', () => {
+  test('rules và rules-test của kids có logo PNG; thiếu => null; sai định dạng => từ chối', () => {
+    assert.ok(loadLogo('rules/kids/marketing').length > 0);
+    assert.ok(loadLogo('rules-test/kids/marketing').length > 0);
+    const dir = mkdtempSync(joinPath(tmpdir(), 'logo-'));
+    assert.equal(loadLogo(dir), null);
+    mkdirSync(joinPath(dir, 'brand'));
+    writeFile(joinPath(dir, 'brand', 'logo.png'), 'không phải png');
+    assert.throws(() => loadLogo(dir), /không phải file PNG/);
   });
 });

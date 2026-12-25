@@ -54,7 +54,7 @@ function checkCsrf(cfg, email, action, token) {
 // Giao diện theo tông công cụ quảng cáo quen thuộc: nền xám nhạt, thẻ trắng viền mảnh, xanh dương chủ đạo. Không dùng logo hay tên thương hiệu của bên thứ ba.
 const BLUE = '#1877f2';
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="${BLUE}"/><path d="M144 268l76 76 148-168" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const MANIFEST = JSON.stringify({
+const manifest = (hasLogo) => JSON.stringify({
   name: 'Duyệt quảng cáo',
   short_name: 'Duyệt QC',
   start_url: '/approve',
@@ -62,7 +62,7 @@ const MANIFEST = JSON.stringify({
   display: 'standalone',
   background_color: '#f0f2f5',
   theme_color: BLUE,
-  icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+  icons: hasLogo ? [{ src: '/logo.png', sizes: '276x276', type: 'image/png', purpose: 'any' }] : [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
 });
 
 const CSS = `
@@ -160,14 +160,14 @@ input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:1px}
 }
 `;
 
-function page(title, body) {
+function page(title, body, icon = '/icon.svg') {
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="${BLUE}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="${BLUE}"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="${icon}"><link rel="apple-touch-icon" href="${icon}">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Duyệt QC">
 <title>${escapeHtml(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 }
 
-function sendPage(res, status, title, body, { nonce } = {}) {
+function sendPage(res, status, title, body, { nonce, icon } = {}) {
   const script = nonce ? ` script-src 'nonce-${nonce}';` : '';
   res
     .status(status)
@@ -178,12 +178,12 @@ function sendPage(res, status, title, body, { nonce } = {}) {
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
     })
-    .send(page(title, body));
+    .send(page(title, body, icon));
 }
 
 /** Thanh trên cùng: logo bên trái, bên phải tuỳ trang (trang duyệt: đồng hồ đếm ngược hoặc trạng thái). Trang /halt vẫn mở được bằng link trực tiếp. */
-function topBar(right = '') {
-  return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="/icon.svg" alt=""><span>Duyệt quảng cáo</span></a>
+function topBar(right = '', icon = '/icon.svg') {
+  return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="${icon}" alt=""><span>Duyệt quảng cáo</span></a>
 <div class="top-r">${right}</div></div></header>`;
 }
 
@@ -219,13 +219,15 @@ export function createWebRouter({ cfg, store, client }) {
   // Mọi trang ghi ngữ cảnh của service (company · department · account): người duyệt biết plan chạy trên tài khoản nào.
   const ctxLine = cfg.label ? `<div class="ctx">Tài khoản quảng cáo: <b>${escapeHtml(cfg.label)}</b>${cfg.accountLabel ? ` · ${escapeHtml(cfg.accountLabel)}` : ''}</div>` : '';
   // on = mục đang mở trên thanh trên cùng; bar = thanh nút dính đáy màn hình (nằm ngoài <main>).
+  // Logo của business (rules/{company}/{department}/brand/logo.png) nếu có; không thì biểu tượng mặc định.
+  const icon = cfg.logo ? '/logo.png' : '/icon.svg';
   const send = (res, status, title, body, { bar = '', plain = false, right = '', nonce = null } = {}) =>
     sendPage(
       res,
       status,
       isTest ? `[${envTag}] ${title}` : title,
-      `${topBar(right)}<main>${plain ? '' : banner + ctxLine}${body}${bar}</main>${nonce ? `<script nonce="${nonce}">${COUNTDOWN_JS}</script>` : ''}`,
-      { nonce }
+      `${topBar(right, icon)}<main>${plain ? '' : banner + ctxLine}${body}${bar}</main>${nonce ? `<script nonce="${nonce}">${COUNTDOWN_JS}</script>` : ''}`,
+      { nonce, icon }
     );
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
@@ -252,6 +254,8 @@ export function createWebRouter({ cfg, store, client }) {
   };
 
   // ---------- ghim ra màn hình chính (công khai, không chứa dữ liệu) ----------
+  const MANIFEST = manifest(Boolean(cfg.logo));
+  if (cfg.logo) r.get('/logo.png', (_req, res) => res.type('image/png').set('Cache-Control', 'public, max-age=86400').send(cfg.logo));
   r.get('/manifest.webmanifest', (_req, res) => res.type('application/manifest+json').set('Cache-Control', 'public, max-age=86400').send(MANIFEST));
   r.get('/icon.svg', (_req, res) => res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(ICON_SVG));
   r.get('/', (_req, res) => res.redirect(302, '/approve'));

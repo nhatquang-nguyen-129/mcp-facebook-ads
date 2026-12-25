@@ -228,6 +228,8 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.equal(m.status, 200);
     assert.equal((await m.json()).start_url, '/approve');
     assert.equal((await get('/icon.svg')).status, 200);
+    assert.equal((await get('/logo.png')).status, 404, 'không cấu hình logo => không có route logo, dùng biểu tượng mặc định');
+    assert.match(list, /<img src="\/icon\.svg"/);
     assert.equal((await get('/')).headers.get('location'), '/approve');
   });
 

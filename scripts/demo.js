@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createApp } from '../src/app.js';
 import { createMemoryStore } from '../src/store/memory.js';
-import { PATHS, policyVersion, guardConfig } from '../src/config.js';
+import { PATHS, policyVersion, loadLogo, guardConfig } from '../src/config.js';
 import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount } from '../src/pages.js';
 import { loadPostAds } from '../src/postads-config.js';
@@ -53,6 +53,7 @@ const cfg = Object.freeze({
   planTtlMinutes: 5,
   maxAppliesPerDay: 20,
   policyVersion: policyVersion(rules.dir),
+  logo: loadLogo(rules.dir),
   googleClientId: '',
   googleClientSecret: '',
   signingKey: randomBytes(32).toString('hex'),

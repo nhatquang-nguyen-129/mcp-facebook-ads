@@ -7,7 +7,7 @@
 // Không có file .env. Không bao giờ in/ghi giá trị bí mật: chúng được đăng ký với bộ che (redact).
 
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
@@ -95,6 +95,19 @@ export function checkRulesRoot(rulesRoot, environment) {
 }
 
 /** Phiên bản bộ rule = version trong package.json + băm nội dung thư mục rule. Plan lập theo bộ rule khác thì không chạy. */
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const LOGO_MAX_BYTES = 200 * 1024;
+
+/** Logo của business cho trang duyệt: {rules}/brand/logo.png (PNG vuông, ≤ 200 KB). Không có => null, trang dùng biểu tượng mặc định. */
+export function loadLogo(rulesDir) {
+  const file = join(rulesDir, 'brand', 'logo.png');
+  if (!existsSync(file)) return null;
+  const buf = readFileSync(file);
+  if (buf.length > LOGO_MAX_BYTES) throw new Error(`brand/logo.png lớn hơn ${LOGO_MAX_BYTES / 1024} KB.`);
+  if (!buf.subarray(0, 8).equals(PNG_MAGIC)) throw new Error('brand/logo.png không phải file PNG.');
+  return buf;
+}
+
 export function policyVersion(rulesDir) {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const h = createHash('sha256');
@@ -159,6 +172,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     allowActivate: acct.allowActivate,
     allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
     rules,
+    logo: loadLogo(rules.dir), // brand/logo.png của business, hiện trên trang duyệt; thiếu => biểu tượng mặc định
     postAds: loadPostAds(rules.dir), // post-ads.json của business; thiếu => null, chưa lập plan chạy bài được
     pages: pages ?? loadPages(rules.accountDir),
     adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),
