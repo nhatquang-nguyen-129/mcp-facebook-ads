@@ -156,7 +156,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     ? await opts.budgetLookup(campaignName, { campaignIds: existing ? [String(existing.id)] : [], now })
     : { campaign: campaignName, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách.' };
   if (budget.found) {
-    if (budget.total <= 0) throw new Error(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: tiền đã chuyển đi hết, không tạo (C16). Báo người dùng.`);
+    // C16: tổng ≤ 0 không chặn (sheet có thể quên điều chỉnh), chỉ cảnh báo; trang duyệt hiện Not eligible.
+    if (budget.total <= 0) warnings.push(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: báo người dùng kiểm tra lại sheet (C16).`);
     notes.push(`Ngân sách tổng ${formatVnd(budget.total)} (tab ${budget.tab}, dòng ${budget.row})${budget.spent !== null ? `, đã chi trong tháng ${formatVnd(budget.spent)}, còn ${formatVnd(budget.remaining)}` : ''}. Chưa đặt spend_cap (chưa làm C19).`);
   } else {
     if (opts.noBudgetRowConfirmed !== true) {

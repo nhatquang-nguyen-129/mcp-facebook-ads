@@ -206,7 +206,7 @@ describe('Trình bày cho điện thoại', () => {
     assert.ok(!html.includes('<b>x</b>'));
     assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫ \(-20\.0%\)<\/b>/);
     // kiểu Ads Manager: nhãn trường + ô giá trị; thẻ chỉ ghi Status + chấm, không lặp nhãn cấp
-    assert.match(html, /<span class="sl">Status<\/span><span class="stt stt-on"><i><\/i>Active<\/span>/);
+    assert.match(html, /<span class="stt stt-on"><i><\/i>Active<\/span>/);
     assert.match(html, /<div class="fl">Ad set name<\/div><div class="fv">&lt;b&gt;x&lt;\/b&gt;<\/div>/);
     assert.match(html, /<div class="fl">Daily budget<\/div><div class="fv chg">/);
     assert.doesNotMatch(html, /class="tag"|daily_budget/);

@@ -9,7 +9,7 @@ import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
 import { buildPostAdsPlan } from '../core/postads.js';
-import { attachBudgets, assertBudgetAllows } from '../budget.js';
+import { attachBudgets } from '../budget.js';
 import { budgetMarkdown } from '../core/render.js';
 import {
   buildSetStatusPlan,
@@ -79,7 +79,6 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
   }
   async function saveAndShow(plan, extra) {
     await attachBudgets(plan, budget); // ngân sách từ file ngân sách cho mọi campaign plan đụng tới (plan_post_ads đã tự gắn)
-    assertBudgetAllows(plan); // C16: tổng ≤ 0 thì không bật, không tăng ngân sách ngày
     const rec = await savePlan(store, cfg, plan, { requestedBy: emailOf(extra) });
     return planMarkdown(rec, cfg);
   }

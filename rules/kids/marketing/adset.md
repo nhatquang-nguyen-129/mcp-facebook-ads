@@ -67,7 +67,7 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
 ### Quy trình: thêm một bài mới từ một dòng ngân sách
 
 1. **Tìm dòng ngân sách** khớp với camp định tạo hoặc định thêm bài, lấy ngân sách tổng ([campaign.md](campaign.md) C15). Không dùng `start_date` / `end_date`.
-   Tìm được mà tổng = 0 thì dừng (C16). **Không tìm được thì không chặn:** hỏi *"Campaign … không có trong bảng ngân sách, có chắc chắn tạo không?"*,
+   Tìm được mà tổng = 0 thì vẫn lập plan, báo người dùng kiểm tra sheet (C16). **Không tìm được thì không chặn:** hỏi *"Campaign … không có trong bảng ngân sách, có chắc chắn tạo không?"*,
    người dùng đồng ý rõ ràng mới làm tiếp, plan ghi cảnh báo (C25).
 2. **Tìm campaign đang có** cho hạng mục này: khớp **mọi** thành phần tên, gồm cả `year` / `month` ([campaign.md](campaign.md) C17); tính cả camp đang tắt. Tên campaign không có tag AI (naming N14); camp cũ lỡ có đuôi `|AI` thì bỏ đuôi này khi so.
 3. Rẽ nhánh:

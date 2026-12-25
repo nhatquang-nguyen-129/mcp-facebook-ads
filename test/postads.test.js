@@ -151,7 +151,7 @@ describe('plan_post_ads', () => {
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
     // creative gộp vào thẻ ad; thứ tự trường như Ads Manager
     const adPart = html.split('sec-ad"')[1];
-    assert.match(adPart, /1 change[\s\S]*New \(1\)[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off"><i><\/i>Paused[\s\S]*#3–4/);
+    assert.match(adPart, /1 change[\s\S]*New \(1\)[\s\S]*<span class="stt stt-off"><i><\/i>Paused[\s\S]*#3–4/);
     assert.doesNotMatch(adPart, /lvl-creative|Creative name/);
     const labels = [...adPart.matchAll(/<div class="fl">([^<]+)<\/div>/g)].map((m) => m[1]);
     assert.deepEqual(labels, ['Ad name', 'Facebook Page', 'Instagram account', 'Ad setup', 'Post', 'Multi-advertiser ads', 'URL parameters', 'Tracking']);
@@ -175,7 +175,7 @@ describe('plan_post_ads', () => {
     assert.equal(plan.parent_campaign.name, CAT);
     assert.equal(plan.parent_campaign.objective, 'OUTCOME_ENGAGEMENT');
     const camp = planHtmlSections(plan).split('sec-campaign')[1].split('sec-adset')[0];
-    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*?<\/summary><h3 class="grp grp-warn">Sheet unavailable<\/h3><div class="op op-budget">[\s\S]*?<h3 class="grp">Already exists<\/h3>[\s\S]*<span class="sl">Status<\/span><span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
+    assert.match(camp, /Campaign<\/span><span class="cnt">No changes<\/span>[\s\S]*?<\/summary><h3 class="grp grp-warn">Sheet unavailable<\/h3><div class="op op-budget">[\s\S]*?<h3 class="grp">Already exists<\/h3>[\s\S]*<span class="stt stt-off">[\s\S]*<div class="fl">Campaign name<\/div><div class="fv">Engage\|[\s\S]*<div class="fl">Campaign objective<\/div><div class="fv">Engagement<[\s\S]*ID 777/);
     assert.doesNotMatch(camp, /New \(/);
   });
 
@@ -214,9 +214,11 @@ describe('plan_post_ads', () => {
     assert.deepEqual(seen[1].ids, ['777']);
   });
 
-  test('dòng ngân sách có tổng ≤ 0 => không tạo (C16)', async () => {
+  test('dòng ngân sách có tổng ≤ 0 => vẫn lập plan, chỉ cảnh báo (C16)', async () => {
     const budgetLookup = async (name) => ({ campaign: name, found: true, tab: 'm122026', row: 5, initial: 5000000, adjusted: -5000000, additional: 0, total: 0, spent: 0, remaining: 0 });
-    await assert.rejects(build(setup(), { budgetLookup }), /C16/);
+    const plan = await build(setup(), { budgetLookup });
+    assert.ok(plan.warnings.some((w) => /C16/.test(w)));
+    assert.match(planHtmlSections(plan), /bst-bad"><i><\/i>Not eligible due to a total budget of 0 ₫</);
   });
 
   test('tài khoản chưa cho tạo mới (giai đoạn 1) => từ chối', async () => {

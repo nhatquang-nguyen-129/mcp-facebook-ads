@@ -334,20 +334,3 @@ export function budgetIssues(b) {
   }
   return out;
 }
-
-/**
- * C16: dòng ngân sách có tổng ≤ 0 (tiền đã chuyển đi hết) thì không bật camp / ad set / ad và không tăng ngân sách ngày của camp đó.
- * Ném lỗi để không lập plan. Không tìm được dòng thì không chặn (C25).
- */
-export function assertBudgetAllows(plan) {
-  for (const b of plan.budgets ?? []) {
-    if (!b.found || b.total > 0) continue;
-    const ids = new Set((b.campaigns ?? []).map((c) => String(c.id)));
-    const bad = plan.ops.find((op) => op.target && touches(op, b, ids) && (op.params?.status === 'ACTIVE' || (op.params?.daily_budget !== undefined && Number(op.params.daily_budget) > Number(op.target.daily_budget || 0))));
-    if (bad) {
-      const e = new Error(`Dòng ngân sách của ${b.campaign} (tab ${b.tab}, dòng ${b.row}) có tổng ${formatVnd(b.total)}: tiền đã chuyển đi hết, không bật hay tăng ngân sách (C16). Báo người dùng.`);
-      e.code = 'BUDGET_USED_UP';
-      throw e;
-    }
-  }
-}

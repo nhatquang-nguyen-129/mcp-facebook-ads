@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseBudgetSheet, loadBudgetSheet, createBudgetLookup, attachBudgets, projectBudgets, budgetState, assertBudgetAllows, daysLeftIn } from '../src/budget.js';
+import { parseBudgetSheet, loadBudgetSheet, createBudgetLookup, attachBudgets, projectBudgets, budgetState, daysLeftIn } from '../src/budget.js';
 import { buildSetBudgetPlan } from '../src/core/plans.js';
 import { planHtmlInfo, planHtmlSections, planMarkdown, budgetMarkdown } from '../src/core/render.js';
 import { PATHS } from '../src/config.js';
@@ -112,7 +112,7 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
   });
 });
 
-describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C14, C16)', () => {
+describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C14, C16 chỉ hiển thị)', () => {
   // 15/12 giờ VN => còn 17 ngày (tính cả hôm nay)
   const campaigns = [
     { id: '777', name: CAT, status: 'ACTIVE' },
@@ -169,14 +169,15 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.match(budgetMarkdown(b), /DỰ KIẾN VƯỢT TỔNG \(C14\)/);
   });
 
-  test('cảnh báo cuối thẻ: gần hết ngân sách, dự kiến vượt, đã vượt', () => {
+  test('dòng cuối thẻ là một câu: gần hết ngân sách, dự kiến vượt, đã vượt (chỉ hiển thị)', () => {
+    assert.match(planHtmlSections({ ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }], budgets: [{ found: true, campaign: CAT, total: 10_000_000, spent: 9_500_000, remaining: 500_000, lowPct: 10, projection: { projected: 10_200_000, projectedIfOn: null } }] }), /Eligible with only 5% of the budget left and projected to spend 10\.200\.000 ₫ by month end, above the total budget</);
     const show = (b) => planHtmlSections({ ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }], budgets: [{ found: true, campaign: CAT, tab: 'm122026', row: 2, lowPct: 10, ...b }] });
-    assert.match(show({ total: 10_000_000, spent: 9_200_000, remaining: 800_000 }), /bst-warn"><i><\/i>Low budget · 8% left/);
-    assert.match(show({ total: 10_000_000, spent: 5_000_000, remaining: 5_000_000, projection: { projected: 9_000_000, projectedIfOn: 11_000_000 } }), /bst-warn"><i><\/i>May exceed budget by month end · projected 11\.000\.000 ₫ if new ad sets are turned on/);
+    assert.match(show({ total: 10_000_000, spent: 9_200_000, remaining: 800_000 }), /bst-warn"><i><\/i>Eligible with only 8% of the budget left</);
+    assert.match(show({ total: 10_000_000, spent: 5_000_000, remaining: 5_000_000, projection: { projected: 9_000_000, projectedIfOn: 11_000_000 } }), /bst-warn"><i><\/i>Eligible but projected to spend 11\.000\.000 ₫ by month end if the new ad sets are turned on, above the total budget</);
     const over = show({ total: 10_000_000, spent: 10_500_000, remaining: -500_000 });
-    assert.match(over, /bst-bad"><i><\/i>Not eligible · over budget by 500\.000 ₫/);
-    assert.doesNotMatch(over, /Low budget|Eligible<\/div>/);
-    assert.match(show({ total: 0, spent: 0, remaining: 0 }), /Not eligible · budget used up/);
+    assert.match(over, /bst-bad"><i><\/i>Not eligible due to spending 500\.000 ₫ over the total budget</);
+    assert.equal(over.match(/class="bst /g).length, 1); // đúng một câu
+    assert.match(show({ total: 0, spent: 0, remaining: 0 }), /Not eligible due to a total budget of 0 ₫/);
   });
 
   test('trạng thái: hết tiền, đã chi vượt, sheet lỗi, trùng dòng', () => {
@@ -185,16 +186,6 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.equal(budgetState({ found: false, reason: 'unavailable' }), 'unavailable');
     assert.equal(budgetState({ found: false, reason: 'ambiguous' }), 'duplicate');
     assert.equal(budgetState({ found: false, reason: 'no_row' }), 'missing');
-  });
-
-  test('C16: tổng ≤ 0 thì chặn bật và tăng ngân sách, vẫn cho tắt và giảm', () => {
-    const b = { found: true, campaign: CAT, tab: 'm122026', row: 2, total: 0, campaigns: [{ id: '777' }] };
-    const plan = (params, type = 'adset') => ({ budgets: [b], ops: [{ target: { type, id: type === 'campaign' ? '777' : 'a1', campaign_id: '777', daily_budget: '200000' }, params }] });
-    assert.throws(() => assertBudgetAllows(plan({ daily_budget: 240000 })), (e) => e.code === 'BUDGET_USED_UP');
-    assert.throws(() => assertBudgetAllows(plan({ status: 'ACTIVE' }, 'campaign')), /C16/);
-    assert.doesNotThrow(() => assertBudgetAllows(plan({ daily_budget: 160000 })));
-    assert.doesNotThrow(() => assertBudgetAllows(plan({ status: 'PAUSED' })));
-    assert.doesNotThrow(() => assertBudgetAllows({ ...plan({ status: 'ACTIVE' }), budgets: [{ ...b, found: false }] }));
   });
 
   test('số ngày còn lại theo tháng của camp', () => {

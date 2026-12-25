@@ -249,7 +249,7 @@ function opCard(op, n, o, isCreate, plan, creative = null) {
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
   const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h">${status ? `<span class="sl">Status</span>${statusDot(status)}` : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${creative ? `${creative.n}–${n}` : n}</span></div>
+<div class="op-h">${status ? statusDot(status) : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${!isCreate ? `<span class="act">${escapeHtml(ACTION_EN[op.summary?.action] ?? op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${creative ? `${creative.n}–${n}` : n}</span></div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
@@ -299,15 +299,29 @@ const BUDGET_HEAD = {
   duplicate: ['Duplicate budget rows', 'warn'],
 };
 
-/** Một dòng trạng thái ở cuối thẻ ngân sách, chấm màu như Delivery của Ads Manager. */
-function issueLine(i, b) {
-  const text = {
-    used_up: 'Not eligible · budget used up',
-    over: `Not eligible · over budget by ${formatVnd(b.spent - b.total)}`,
-    projected_over: `May exceed budget by month end · projected ${formatVnd(i.projected)}${i.ifOn ? ' if new ad sets are turned on' : ''}`,
-    low: `Low budget · ${Math.max(i.pct, 0)}% left`,
-  }[i.code];
-  return `<div class="bst bst-${i.level}"><i></i>${escapeHtml(text)}</div>`;
+/**
+ * Dòng cuối thẻ ngân sách: đúng một câu, chấm màu theo mức nặng nhất (như Delivery của Ads Manager). Chỉ hiển thị, không chặn.
+ *   Eligible · Eligible with only 8% of the budget left · Eligible but projected to spend … by month end, above the total budget
+ *   Not eligible due to spending … over the total budget · Not eligible due to a total budget of 0 ₫
+ */
+function budgetSentence(b) {
+  const issues = budgetIssues(b);
+  const bad = issues.find((i) => i.level === 'bad');
+  let text;
+  let level = 'ok';
+  if (bad) {
+    level = 'bad';
+    text = bad.code === 'over' ? `Not eligible due to spending ${formatVnd(b.spent - b.total)} over the total budget` : `Not eligible due to a total budget of ${formatVnd(b.total)}`;
+  } else if (issues.length) {
+    level = 'warn';
+    const low = issues.find((i) => i.code === 'low');
+    const proj = issues.find((i) => i.code === 'projected_over');
+    const projText = proj ? `projected to spend ${formatVnd(proj.projected)} by month end${proj.ifOn ? ' if the new ad sets are turned on' : ''}, above the total budget` : '';
+    text = low
+      ? `Eligible with only ${Math.max(low.pct, 0)}% of the budget left${proj ? ` and ${projText}` : ''}`
+      : `Eligible but ${projText}`;
+  } else text = 'Eligible';
+  return `<div class="bst bst-${level}"><i></i>${escapeHtml(text)}</div>`;
 }
 
 /** Ngân sách từ sheet của một campaign: thẻ đứng đầu khung campaign, trước thẻ cài đặt campaign. withName khi không gắn được vào campaign nào. */
@@ -322,18 +336,16 @@ function budgetHtml(b, withName = false) {
     return `${grp}<div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>${confirmed}</div>`;
   }
   const na = (v) => (v === null || v === undefined ? 'Unavailable' : vnd(v));
-  const issues = budgetIssues(b);
-  const status = issues.length ? issues.map((i) => issueLine(i, b)).join('') : `<div class="bst bst-ok"><i></i>Eligible</div>`;
   return `${grp}<div class="op op-budget">${head}${name}<div class="kv">
 <span>Total budget</span><b>${vnd(b.total)}</b>
 <span>Spent this month</span><b>${na(b.spent)}</b>
-<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining)}</b></div>${status}</div>`;
+<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining)}</b></div>${budgetSentence(b)}</div>`;
 }
 
 /** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */
 export function budgetMarkdown(b) {
   if (!b.found) return `Ngân sách ${b.campaign}: KHÔNG tìm thấy dòng ngân sách. ${b.detail ?? ''}`.trim();
-  const st = budgetIssues(b).map((i) => ({ used_up: ' · ⛔ TỔNG ≤ 0 (C16)', over: ' · ⛔ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG (C14)', low: ` · ⚠️ GẦN HẾT NGÂN SÁCH (còn ${i.pct}%)` })[i.code]).join('');
+  const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0, kiểm tra lại sheet (C16)', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG (C14)', low: ` · ⚠️ GẦN HẾT NGÂN SÁCH (còn ${i.pct}%)` })[i.code]).join('');
   const many = (b.campaigns ?? []).length > 1 ? ` · ${b.campaigns.length} campaign cùng dòng` : '';
   const p = b.projection;
   const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (bật ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
@@ -446,7 +458,7 @@ function existingCard(cls, ex, note, plan) {
   const fields = cls === 'campaign' && ex.objective ? createFields('campaign', ex, {}, plan).filter((x) => x.value !== '—') : ex.name ? [{ label: LEVEL_NAME[cls], value: ex.name }] : [];
   const status = ex.status ?? ex.effective_status;
   return `<h3 class="grp">Already exists</h3><div class="op op-exist">
-${status ? `<div class="op-h"><span class="sl">Status</span>${statusDot(status)}</div>` : ''}
+${status ? `<div class="op-h">${statusDot(status)}</div>` : ''}
 ${fields.map(fieldHtml).join('')}<div class="fid">${ex.id ? `ID ${escapeHtml(ex.id)}` : 'ID not in this plan'}${note ? ` · ${escapeHtml(note)}` : ''}</div></div>`;
 }
 
