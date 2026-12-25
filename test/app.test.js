@@ -140,7 +140,11 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     // "Duyệt và chạy": server apply ngay, không cần Claude gọi apply_plan
     const ok = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
     assert.equal(ok.status, 303);
+    assert.equal(ok.headers.get('location'), `/approve/${planId}?published=1`);
     assert.deepEqual(client.posts, [{ path: '/555', params: { daily_budget: '1100000' } }]);
+    const done = await (await get(ok.headers.get('location'), { Cookie: cookie })).text();
+    assert.match(done, /Your changes have been successfully published\./); // plan chỉ đổi ad set, không có tên campaign
+    assert.ok(!/name="decision"/.test(done), 'màn hình thành công không còn nút');
     const rec = await store.getPlan(planId);
     assert.equal(rec.status, 'done');
     assert.equal(rec.apply_by, OWNER);
@@ -263,5 +267,15 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.match(r.content[0].text, /utm_source=\{\{site_source_name\}\}/);
     const bad = await callTool(t.access_token, 'get_rules', { topic: '../../CLAUDE' });
     assert.equal(bad.isError, true);
+  });
+});
+
+describe('Màn hình Publish thành công', () => {
+  test('lấy tên campaign mà plan tạo, sửa, hoặc thêm ad set vào', async () => {
+    const { planCampaignNames } = await import('../src/web/pages.js');
+    assert.deepEqual(planCampaignNames({ ops: [{ path: '/act_1/campaigns', params: { name: 'A' } }, { path: '/act_1/adsets', params: { name: 'x' } }] }), ['A']);
+    assert.deepEqual(planCampaignNames({ ops: [{ path: '/9', target: { type: 'campaign', name: 'B' } }] }), ['B']);
+    assert.deepEqual(planCampaignNames({ ops: [{ path: '/act_1/adsets', params: {} }], parent_campaign: { name: 'C' } }), ['C']);
+    assert.deepEqual(planCampaignNames({ ops: [{ path: '/5', target: { type: 'adset' } }] }), []);
   });
 });

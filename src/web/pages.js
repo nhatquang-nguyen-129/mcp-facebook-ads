@@ -138,6 +138,12 @@ details.tree:not([open]){padding-bottom:12px}.lv-h .lvl{font-size:14px;padding:3
 .none{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 .soft{background:var(--amber-bg);color:var(--amber);border-radius:6px;padding:8px 10px;font-size:14px}
 .op-budget .kv{font-size:14px}.bst{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;font-weight:600;color:#444950}.bst i{width:8px;height:8px;border-radius:50%;flex:none;background:#8a8d91}.bst-ok i{background:var(--green)}.bst-warn{color:#b26b00}.bst-warn i{background:#f0a400}.bst-bad{color:var(--red)}.bst-bad i{background:var(--red)}.grp-warn{color:#b26b00!important}.grp-bad{color:var(--red)!important}.info .kv{margin-top:0;font-size:14px}.bname{font-weight:600;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.bname:first-of-type{margin-top:0}.neg{color:var(--red)!important}
+/* Bấm Publish: phủ mờ màn hình và quay vòng chờ đến khi server chạy xong plan */
+.ov{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(240,242,245,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.ov[hidden]{display:none}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--blue-bg);border-top-color:var(--blue);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.ov-t{font-weight:600;color:var(--text)}
+.done{text-align:center;padding:40px 20px}.done-ic{width:64px;height:64px;margin:0 auto 14px;border-radius:50%;background:var(--green-bg);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700}
+.done h1{margin:0 0 8px}.done p{margin:0 0 18px;color:#444950;overflow-wrap:anywhere}.done .btn{display:inline-flex;align-items:center}
 /* Điện thoại: phần lớn thao tác duyệt diễn ra ở đây */
 @media (max-width:600px){
 body{font-size:16px}
@@ -204,6 +210,28 @@ function t(){var s=Math.max(0,Math.floor((x-Date.now())/1000));
 if(s<=0){e.textContent='Expired';e.className='cd cd-end';document.querySelectorAll('form.bar button').forEach(function(b){b.disabled=true});return}
 e.textContent='Expires in '+f(Math.floor(s/60))+':'+f(s%60);if(s<=60)e.className='cd cd-low';setTimeout(t,1000)}t()})();`;
 
+// Bấm Publish: hiện lớp phủ mờ + vòng quay, chặn bấm lần hai trong lúc server chạy plan. Reject / Cancel không phủ.
+const PUBLISH_JS = `(function(){var f=document.querySelector('form.bar'),o=document.getElementById('ov');if(!f||!o)return;var busy=false;
+f.addEventListener('submit',function(e){if(busy){e.preventDefault();return}var b=e.submitter;if(!b||(b.value!=='approve'&&b.value!=='apply'))return;busy=true;o.hidden=false})})();`;
+
+/** Tên campaign mà plan tạo hoặc sửa, để màn hình thành công ghi "Your campaign … has been successfully published". */
+export function planCampaignNames(plan) {
+  const names = new Set();
+  for (const op of plan.ops ?? []) {
+    if (/\/campaigns$/.test(op.path ?? '') && op.params?.name) names.add(op.params.name);
+    else if (op.target?.type === 'campaign' && op.target.name) names.add(op.target.name);
+  }
+  if (plan.parent_campaign?.name) names.add(plan.parent_campaign.name);
+  return [...names];
+}
+
+function publishedText(plan) {
+  const names = planCampaignNames(plan);
+  if (names.length === 1) return `Your campaign <b>${escapeHtml(names[0])}</b> has been successfully published.`;
+  if (names.length > 1) return `Your campaigns ${names.map((n) => `<b>${escapeHtml(n)}</b>`).join(', ')} have been successfully published.`;
+  return 'Your changes have been successfully published.';
+}
+
 /** Chip trạng thái plan, màu theo trạng thái. */
 function statusChip(st) {
   return `<span class="chip st-${escapeHtml(st)}"><i></i>${escapeHtml(STATUS_EN[st] ?? st)}</span>`;
@@ -230,7 +258,7 @@ export function createWebRouter({ cfg, store, client }) {
       res,
       status,
       isTest ? `[${envTag}] ${title}` : title,
-      `${topBar(right, icon)}<main>${plain ? '' : banner + ctxLine}${body}${bar}</main>${nonce ? `<script nonce="${nonce}">${COUNTDOWN_JS}</script>` : ''}`,
+      `${topBar(right, icon)}<main>${plain ? '' : banner + ctxLine}${body}${bar}</main>${bar ? '<div id="ov" class="ov" hidden><div class="spin"></div><div class="ov-t">Publishing to Meta…</div></div>' : ''}${nonce ? `<script nonce="${nonce}">${COUNTDOWN_JS}${PUBLISH_JS}</script>` : ''}`,
       { nonce, icon }
     );
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
@@ -282,6 +310,16 @@ export function createWebRouter({ cfg, store, client }) {
     const plan = await store.getPlan(req.params.id);
     if (!plan) return send(res, 404, 'Plan not found', '<section class="panel"><h1>Plan not found</h1><p>Check the link Claude sent you.</p></section>');
     const st = effectiveStatus(plan);
+    // Vừa bấm Publish và chạy xong: chỉ hiện thông báo thành công, chi tiết ở link bên dưới.
+    if (req.query.published === '1' && st === STATUS.DONE) {
+      return send(
+        res,
+        200,
+        'Published',
+        `<section class="panel done"><div class="done-ic">✓</div><h1>Published</h1><p>${publishedText(plan)}</p><a class="btn" href="/approve/${encodeURIComponent(plan.plan_id)}">View details</a></section>`,
+        { plain: true, right: isTest ? `<span class="chip env">${envTag}</span>` : '' }
+      );
+    }
     // Cảnh báo về bảng ngân sách đã nằm ở phần Ngân sách nên không lặp lại ở đây.
     const warnings = [
       ...(plan.ops.some((o) => o.force) ? ['This plan includes a FORCE change (budget increase above the step limit).'] : []),
@@ -307,7 +345,7 @@ export function createWebRouter({ cfg, store, client }) {
         ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to Meta.</div>`
         : `<div class="alert bad">Result: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
       : '';
-    const nonce = st === STATUS.PENDING ? randomBytes(12).toString('base64') : null;
+    const nonce = st === STATUS.PENDING || st === STATUS.APPROVED ? randomBytes(12).toString('base64') : null;
     const right =
       (isTest ? `<span class="chip env">${envTag}</span>` : '') +
       (st === STATUS.PENDING
@@ -363,7 +401,7 @@ ${plan.approval ? `<div class="alert ok">Approved by ${escapeHtml(plan.approval.
     try {
       const result = await applyPlan(store, client, cfg, id, { by: req.userEmail });
       if (!result.ok) return fail(200, 'Stopped partway', applyMessage(result).text);
-      return res.redirect(303, back);
+      return res.redirect(303, `${back}?published=1`);
     } catch (e) {
       return fail(409, 'Approved but not published', `${e.message}\nThe plan keeps its current status; reopen it to publish once the issue is resolved.`);
     }
