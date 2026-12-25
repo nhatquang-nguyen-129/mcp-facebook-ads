@@ -204,7 +204,8 @@ describe('Trình bày cho điện thoại', () => {
     assert.equal(planSummary(b), 'Đổi ngân sách ngày · ngân sách ngày -100.000 ₫');
     const html = planHtmlCards(b);
     assert.ok(!html.includes('<b>x</b>'));
-    assert.match(html, /500\.000 ₫ → <b>400\.000 ₫<\/b>/);
+    assert.match(html, /<span class="old">500\.000 ₫<\/span><span class="arrow">→<\/span><b>400\.000 ₫<\/b>/);
+    assert.match(html, /class="lvl lvl-adset">Ad set</);
   });
 });
 

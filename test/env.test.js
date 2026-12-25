@@ -141,13 +141,13 @@ describe('Trang duyệt', () => {
   test('test: dải cảnh báo [TEST], tiêu đề có [TEST], ghi tài khoản', async () => {
     const html = await approvePage({ environment: 'test', label: 'kids · marketing · test', accountLabel: 'BM dự phòng' });
     assert.match(html, /<title>\[TEST\]/);
-    assert.match(html, /class="warn"><b>\[TEST\]<\/b>/);
-    assert.match(html, /Tài khoản: kids · marketing · test \(BM dự phòng\)/);
+    assert.match(html, /class="envbar"><b>\[TEST\]<\/b>/);
+    assert.match(html, /Tài khoản quảng cáo: <b>kids · marketing · test<\/b> · BM dự phòng/);
   });
   test('prod: không có nhãn [TEST], vẫn ghi tài khoản', async () => {
     const html = await approvePage({});
     assert.doesNotMatch(html, /\[TEST\]/);
-    assert.match(html, /Tài khoản: kids · marketing · main/);
+    assert.match(html, /Tài khoản quảng cáo: <b>kids · marketing · main<\/b>/);
   });
 });
 

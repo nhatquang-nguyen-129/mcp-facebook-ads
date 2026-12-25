@@ -87,15 +87,43 @@ export function planSummary(plan) {
   return parts.join(' · ');
 }
 
-/** Mỗi thao tác một thẻ: dễ đọc trên điện thoại hơn bảng nhiều cột. */
+const LEVELS = [
+  ['Campaign', 'campaign'],
+  ['Ad set', 'adset'],
+  ['Creative', 'creative'],
+  ['Ad', 'ad'],
+];
+
+/** Tách "Ad set \"tên\" (id)" thành { level, cls, name, id }. Không khớp thì trả nguyên chuỗi làm tên. */
+export function splitObject(object) {
+  const s = String(object ?? '');
+  for (const [label, cls] of LEVELS) {
+    const m = s.match(new RegExp(`^${label} "(.*)"(?: \\((\\d+)\\))?$`));
+    if (m) return { level: label, cls, name: m[1], id: m[2] ?? null };
+  }
+  return { level: null, cls: 'other', name: s, id: null };
+}
+
+/** Mỗi thao tác một thẻ: nhãn cấp (Campaign / Ad set / Creative / Ad), tên, thay đổi, ghi chú tách thành thẻ nhỏ. */
 export function planHtmlCards(plan) {
   return rows(plan)
     .map((r) => {
-      const change = r.old === '—' || r.old === undefined ? escapeHtml(r.new ?? '') : `${escapeHtml(r.old)} → <b>${escapeHtml(r.new)}</b>`;
-      return `<div class="card"><div class="card-h">#${r.n} ${escapeHtml(r.action ?? '')}</div>
-<div class="card-o">${escapeHtml(r.object ?? '')}</div>
-<div class="card-c"><span class="muted">${escapeHtml(r.field ?? '')}</span> ${change}</div>
-${r.note ? `<div class="muted">${escapeHtml(r.note)}</div>` : ''}</div>`;
+      const o = splitObject(r.object);
+      const hasOld = !(r.old === '—' || r.old === undefined || r.old === null || r.old === '');
+      const field = r.field && r.field !== '—' ? `<span class="field">${escapeHtml(r.field)}</span>` : '';
+      const value = r.new && r.new !== '—' ? (hasOld ? `<span class="old">${escapeHtml(r.old)}</span><span class="arrow">→</span><b>${escapeHtml(r.new)}</b>` : `<b>${escapeHtml(r.new)}</b>`) : '';
+      const tags = r.note
+        ? String(r.note)
+            .split(' · ')
+            .filter(Boolean)
+            .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
+            .join('')
+        : '';
+      return `<div class="op">
+<div class="op-h"><span class="lvl lvl-${o.cls}">${escapeHtml(o.level ?? 'Đối tượng')}</span><span class="act">${escapeHtml(r.action ?? '')}</span><span class="n">#${r.n}</span></div>
+<div class="op-name">${escapeHtml(o.name)}${o.id ? ` <span class="id">ID ${escapeHtml(o.id)}</span>` : ''}</div>
+${field || value ? `<div class="op-c">${field}${value}</div>` : ''}
+${tags ? `<div class="tags">${tags}</div>` : ''}</div>`;
     })
     .join('');
 }
