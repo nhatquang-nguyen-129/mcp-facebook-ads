@@ -10,19 +10,19 @@ deploy từ **cùng một image**. Mọi tên tài nguyên ghép từ bộ biế
 (`src/deployment.js`). Rule riêng của business nằm ở `rules/{COMPANY}/{DEPARTMENT}/`, phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`.
 
 Project chung: `mcp-ads-external-agent-prod` (`external` = hệ thống ads bên ngoài như Meta, tách với các hệ thống ads nội bộ sau này),
-vùng `asia-southeast1`. Hai tài khoản của KidsPlaza:
+vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự phòng đã thử xong và xoá ngày 2026-12-25):
 
-| | **test** (làm trước) | **main** (prod) |
-|---|---|---|
-| Meta | BM dự phòng | BM KidsPlaza |
-| App / system user Meta | `kids-app-mcp-ads-marketing-test` / `kids-su-mcp-ads-marketing-test` | `kids-app-mcp-ads-marketing-main` / `kids-su-mcp-ads-marketing-main` |
-| Biến | `COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=test` | `COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=main` |
-| Cloud Run service | `kids-service-mcp-facebook-ads-marketing-test` | `kids-service-mcp-facebook-ads-marketing-main` |
-| Service account | `kids-sa-mcpads-marketing-test` | `kids-sa-mcpads-marketing-main` |
-| Firestore database | `kids-firestore-mcp-facebook-ads-marketing-test` | `kids-firestore-mcp-facebook-ads-marketing-main` |
-| Secret | `kids_secret_marketing_…_test` | `kids_secret_marketing_…_main` |
-| Rule | `rules-test/kids/marketing/` (bản copy riêng, `RULES_ROOT=rules-test`) | `rules/kids/marketing/` |
-| Connector trên claude.ai | `Meta Ads · kids · TEST` | `Meta Ads · kids · marketing` |
+| | **main** (prod) |
+|---|---|
+| Meta | BM KidsPlaza |
+| App / system user Meta | `kids-app-mcp-ads-marketing-main` / `kids-su-mcp-ads-marketing-main` |
+| Biến | `COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=main` |
+| Cloud Run service | `kids-service-mcp-facebook-ads-marketing-main` |
+| Service account | `kids-sa-mcpads-marketing-main` |
+| Firestore database | `kids-firestore-mcp-facebook-ads-marketing-main` |
+| Secret | `kids_secret_marketing_…_main` |
+| Rule | `rules/kids/marketing/` (phần riêng tài khoản ở `accounts/main/`) |
+| Connector trên claude.ai | `Meta Ads · kids · marketing` |
 
 | Tài nguyên | Mẫu tên | Code kiểm tra? |
 |---|---|---|
@@ -36,9 +36,8 @@ vùng `asia-southeast1`. Hai tài khoản của KidsPlaza:
 
 Tên app và system user dùng `mcp-ads` thay cho `mcp-facebook-ads`: Meta không cho tên app chứa "facebook", "fb", "meta", "instagram".
 
-Cloud Run và Firestore không cho dấu `_` nên dùng `-`; secret giữ `_` như ETL. Tài khoản `test` đọc secret `_test`, database `…-test`
-và rule trong `rules-test/` (bản copy riêng cả file `.md` lẫn `policy.json`, xoá được khi thử xong), và service account test chỉ được cấp quyền trên đúng các tài nguyên đó (bước 2, 4), nên bản test không chạm
-được dữ liệu của `main`. Môi trường (`prod` / `test`, nhãn **[TEST]**) ghi trong `accounts/{ACCOUNT}/account.json`.
+Cloud Run và Firestore không cho dấu `_` nên dùng `-`; secret giữ `_` như ETL. Mỗi tài khoản đọc đúng secret, database của mình,
+và service account của tài khoản chỉ được cấp quyền trên đúng các tài nguyên đó (bước 2, 4). Môi trường (`prod` / `test`, nhãn **[TEST]**) ghi trong `accounts/{ACCOUNT}/account.json`.
 
 Người dùng **không cần nói** công ty, phòng ban hay tài khoản trong chat: connector trỏ tới đúng một service, ngữ cảnh do biến môi trường
 cố định và Claude không đổi được. Kết quả `get_status`, trang duyệt và hướng dẫn server gửi Claude đều ghi `kids · marketing · main`.
@@ -69,8 +68,7 @@ PROJECT=mcp-ads-external-agent-prod
 REGION=asia-southeast1
 COMPANY=kids
 DEPARTMENT=marketing
-ACCOUNT=test                                       # main khi làm prod
-RULES_ROOT=rules-test                              # rules khi làm prod
+ACCOUNT=main
 SERVICE=$COMPANY-service-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=$COMPANY-sa-mcpads-$DEPARTMENT-$ACCOUNT
@@ -162,7 +160,7 @@ Deploy lần đầu cho tài khoản (mỗi tài khoản một service, cùng im
 ```bash
 gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION --service-account=$SA \
   --min-instances=0 --max-instances=1 --concurrency=20 --allow-unauthenticated \
-  --set-env-vars=COMPANY=$COMPANY,PROJECT=$PROJECT,DEPARTMENT=$DEPARTMENT,ACCOUNT=$ACCOUNT,RULES_ROOT=$RULES_ROOT,ALLOWED_EMAILS=<email-cua-ban>,GOOGLE_OAUTH_CLIENT_ID=<client-id>
+  --set-env-vars=COMPANY=$COMPANY,PROJECT=$PROJECT,DEPARTMENT=$DEPARTMENT,ACCOUNT=$ACCOUNT,ALLOWED_EMAILS=<email-cua-ban>,GOOGLE_OAUTH_CLIENT_ID=<client-id>
 # Lần đầu service chưa chạy được (thiếu PUBLIC_URL) nên status.url còn trống: lấy URL Cloud Run đã cấp sẵn trong annotation.
 URL=$(gcloud run services describe $SERVICE --region=$REGION --format='value(metadata.annotations."run.googleapis.com/urls")' | tr -d '[]"' | cut -d, -f1)
 echo $URL   # phải có dạng https://$SERVICE-<số project>.$REGION.run.app, trống thì dừng lại
@@ -188,8 +186,7 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `COMPANY` | ✓ | | Tiền tố công ty trong tên secret, service, database, thư mục rule (`kids`) |
 | `PROJECT` | ✓ | | Project GCP chứa secret và Firestore |
 | `DEPARTMENT` | ✓ | | Phòng ban / thương hiệu (`marketing`) |
-| `ACCOUNT` | ✓ | | Tài khoản (`main`, `test`) |
-| `RULES_ROOT` | test | `rules` | Thư mục gốc của rule. Tài khoản test đặt `rules-test`. `rules/` chỉ được chứa tài khoản prod, `rules-test/` chỉ chứa tài khoản test, lệch thì từ chối khởi động |
+| `ACCOUNT` | ✓ | | Tài khoản (`main`) |
 | `PUBLIC_URL` | ✓ | | URL gốc của service |
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
@@ -206,12 +203,12 @@ plan lập theo rule cũ không chạy được, phải lập lại.
 
 Console → Cloud Build → **Triggers → Connect repository** (GitHub `mcp-facebook-ads`) → Create trigger:
 sự kiện *Push to branch* `^branch_1x$`, cấu hình `deploy/cloudbuild.yaml`. Mỗi lần push: chạy test → build → push image.
-Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5 cho từng tài khoản, test trước rồi mới `main`.
+Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 
 ## 7. Nối với Claude (gói Pro)
 
 1. claude.ai trên web → **Settings → Connectors → Add custom connector**.
-   Tên `Meta Ads · kids · marketing` (main) hoặc `Meta Ads · kids · TEST` (test), URL `https://<URL service>/mcp`. Ở test, mọi kết quả tool
+   Tên `Meta Ads · kids · marketing`, URL `https://<URL service>/mcp`. Tài khoản có `environment: test` thì mọi kết quả tool
    và trang duyệt đều có nhãn **[TEST]**. Mỗi phiên chat chỉ bật một connector để Claude không gọi nhầm tài khoản.
 2. Claude mở trang đăng nhập Google: chọn email trong `ALLOWED_EMAILS`.
 3. Tạo **Project** "KidsPlaza Ads", phần hướng dẫn (instructions) ghi ngắn:
@@ -228,14 +225,8 @@ Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho t
 3. Tạo revision mới để instance đọc lại secret: `gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION`.
 4. Disable version cũ, revoke token cũ ở Meta.
 
-## 9. Tài khoản test (BM dự phòng)
+## 9. Tài khoản thử (nếu cần lại)
 
-1. **Meta:** trong BM dự phòng, tạo app `kids-app-mcp-ads-marketing-test`, system user và token như [tài liệu 01](01-cai-dat.md) mục 1.1–1.6, chỉ gán ad account và Page của BM dự phòng.
-   Token này không có quyền trên tài sản KidsPlaza: cấu hình nhầm cũng không đụng được `main`. Ad account phải dùng **VND** và múi giờ **Asia/Saigon**.
-2. **Rule:** rule của test nằm ở bản copy riêng [rules-test/kids/marketing/](../rules-test/kids/marketing/), Page test ở `accounts/test/pages.json`.
-   Sửa rule để thử chỉ sửa trong `rules-test/`; ổn rồi mới chép sang `rules/`. Thử xong: xoá thư mục `rules-test/` và dòng `COPY rules-test` trong `Dockerfile`.
-   `npm test` báo lỗi nếu file test chứa Page ID, slug hay Instagram của `main`. `tracking_specs` ở test là `null` (không thử phần tracking).
-   `accounts/test/account.json` có `allow_activate: false`: guard chặn mọi lệnh bật (ACTIVE), plan bật bị từ chối ngay lúc lập. Mọi thứ agent
-   tạo ở test nằm im ở PAUSED, không tiêu tiền. Tài khoản `main` để `true` (bật qua plan → duyệt như cũ).
-3. **GCP:** làm bước 2–5 và 7 với `ACCOUNT=test`. Sheet ngân sách test nên là bản sao của sheet thật.
-4. **Thử:** `check` → `read_post` với bài của Page test → lập plan, duyệt, chạy. Ổn rồi mới làm `main` (`ACCOUNT=main`).
+Bản test trên BM dự phòng (`ACCOUNT=test`, rule riêng `rules-test/`) đã thử xong và xoá ngày 2026-12-25, cả service, secret, Firestore và service account.
+Cần thử lại thì thêm `rules/kids/marketing/accounts/test/` (`account.json` với `environment: test`, `allow_activate: false`; `pages.json` chỉ Page của BM dự phòng;
+`ad-defaults.json`) rồi làm bước 2–5 và 7 với `ACCOUNT=test`. File `.md`, `post-ads.json`, `budget-sheet.json` dùng chung với `main`.

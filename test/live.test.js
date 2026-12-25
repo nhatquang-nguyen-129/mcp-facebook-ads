@@ -12,7 +12,7 @@ import { testConfig } from './helpers.js';
 const M = 1_000_000;
 const LIVE = 'Engage|KIDS|NAT|Nutrition|2026|Dec|ThruPlay|Category|SuaBot|Livestream';
 const ADSET = 'NAT|All|2244|Broad|Live|PRM|Catalog|PWD|Mixed';
-const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
 function postAds() {
   const raw = JSON.parse(readFileSync(join(DIR, 'post-ads.json'), 'utf8'));
   let n = 1000;

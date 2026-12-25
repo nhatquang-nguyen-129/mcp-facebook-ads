@@ -12,7 +12,7 @@ import { testConfig } from './helpers.js';
 
 const ROOT = PATHS.root ?? join(PATHS.rules, '..');
 const MAIN_PAGES = parsePages(JSON.parse(readFileSync(join(ROOT, 'rules', 'kids', 'marketing', 'accounts', 'main', 'pages.json'), 'utf8')));
-const POST_ADS = parsePostAds(JSON.parse(readFileSync(join(ROOT, 'rules-test', 'kids', 'marketing', 'post-ads.json'), 'utf8')));
+const POST_ADS = parsePostAds(JSON.parse(readFileSync(join(ROOT, 'rules', 'kids', 'marketing', 'post-ads.json'), 'utf8')));
 
 describe('pages.json của KidsPlaza: Page tỉnh', () => {
   test('7 Page tỉnh chạy track Local, không có Instagram, mỗi Page một tỉnh', () => {

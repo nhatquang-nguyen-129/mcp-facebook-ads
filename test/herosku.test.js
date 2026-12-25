@@ -11,7 +11,7 @@ import { parseAccount, parsePages } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
 import { testConfig, CAT } from './helpers.js';
 
-const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
 const CONFIG = parseBudgetSheet(JSON.parse(readFileSync(join(DIR, 'budget-sheet.json'), 'utf8')));
 const HEAD = ['platform', 'objective', 'budget_group', 'region', 'category_level_1', 'month', 'optimization', 'track', 'pillar', 'group', 'initial_budget', 'adjusted_budget', 'additional_budget'];
 const R = (o) => HEAD.map((h) => ({ platform: 'Facebook', budget_group: 'KIDS', region: 'NAT', month: '2026-12', initial_budget: 5000000, adjusted_budget: '', additional_budget: '', ...o })[h]);

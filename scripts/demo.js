@@ -2,8 +2,8 @@
 // KHÔNG gọi Meta, KHÔNG gọi Google, KHÔNG đọc Secret Manager hay .env. Mọi thứ nằm trong bộ nhớ, tắt là mất.
 // - Meta giả: đối tượng trong bộ nhớ; lệnh ghi vẫn chạy guard thật (assertWriteAllowed) rồi trả ID giả.
 // - Đăng nhập giả: bấm vào là đăng nhập bằng demo@localhost, chỉ nghe ở 127.0.0.1.
-// - Rule: bản test (rules-test/kids/marketing), có sẵn vài plan mẫu ở các trạng thái khác nhau.
-// Không đóng gói vào image (Dockerfile chỉ chép src, rules, rules-test, templates).
+// - Rule: rule thật của KidsPlaza (rules/kids/marketing), có sẵn vài plan mẫu ở các trạng thái khác nhau.
+// Không đóng gói vào image (Dockerfile chỉ chép src, rules, templates).
 
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
@@ -24,8 +24,8 @@ const HOST = '127.0.0.1';
 const EMAIL = 'demo@localhost';
 const ACCOUNT_ID = '1000000001'; // tài khoản giả, không phải tài khoản thật
 
-const deployment = Object.freeze({ company: 'kids', project: 'demo-local', department: 'marketing', account: 'test' });
-const rules = rulePaths(join(PATHS.root, 'rules-test'), deployment);
+const deployment = Object.freeze({ company: 'kids', project: 'demo-local', department: 'marketing', account: 'main' });
+const rules = rulePaths(PATHS.rules, deployment);
 const account = loadAccount(rules.accountDir);
 const pages = loadPages(rules.accountDir);
 const postAds = loadPostAds(rules.dir);

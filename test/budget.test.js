@@ -9,7 +9,7 @@ import { planHtmlInfo, planHtmlSections, planMarkdown, budgetMarkdown } from '..
 import { PATHS } from '../src/config.js';
 import { testConfig, fakeClient, CAT } from './helpers.js';
 
-const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
 const CONFIG = parseBudgetSheet(JSON.parse(readFileSync(join(DIR, 'budget-sheet.json'), 'utf8')));
 const HEAD = ['platform', 'objective', 'budget_group', 'region', 'category_level_1', 'month', 'optimization', 'track', 'pillar', 'group', 'start_date', 'initial_budget', 'adjusted_budget', 'additional_budget'];
 const row = (over = {}) => {
@@ -31,7 +31,7 @@ function lookupWith(tabs, spend = {}) {
 }
 
 describe('budget-sheet.json', () => {
-  test('bản trong rules-test đọc được; không có file => null', () => {
+  test('bản trong rules đọc được; không có file => null', () => {
     assert.equal(loadBudgetSheet(DIR).tab, 'm{MM}{YYYY}');
     assert.equal(loadBudgetSheet(join(DIR, 'accounts')), null);
   });

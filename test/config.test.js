@@ -108,9 +108,8 @@ describe('Nhận diện bài viết', () => {
 });
 
 describe('Logo của business', () => {
-  test('rules và rules-test của kids có logo PNG; thiếu => null; sai định dạng => từ chối', () => {
+  test('rules của kids có logo PNG; thiếu => null; sai định dạng => từ chối', () => {
     assert.ok(loadLogo('rules/kids/marketing').length > 0);
-    assert.ok(loadLogo('rules-test/kids/marketing').length > 0);
     const dir = mkdtempSync(joinPath(tmpdir(), 'logo-'));
     assert.equal(loadLogo(dir), null);
     mkdirSync(joinPath(dir, 'brand'));

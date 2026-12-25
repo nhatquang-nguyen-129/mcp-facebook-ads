@@ -72,7 +72,7 @@ describe('allocateSpendCaps', () => {
 });
 
 // ---- plan_post_ads và plan_spend_cap ----
-const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
 function postAds() {
   const raw = JSON.parse(readFileSync(join(RULES_TEST_DIR, 'post-ads.json'), 'utf8'));
   let n = 1000;

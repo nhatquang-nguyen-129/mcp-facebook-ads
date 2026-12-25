@@ -77,24 +77,6 @@ export function checkEnvironment(env = process.env) {
   return dep;
 }
 
-/**
- * Thư mục gốc của rule (biến RULES_ROOT): `rules` cho tài khoản thật (mặc định), `rules-test` cho tài khoản thử.
- * Hai thư mục là hai bản riêng (kể cả file .md, policy.json): sửa rule để thử không đụng rule thật, và xoá được cả rules-test khi xong.
- */
-export function rulesRootFor(env = process.env) {
-  const root = env.RULES_ROOT || 'rules';
-  if (!/^rules(-[a-z0-9]+)?$/.test(root)) throw new Error(`RULES_ROOT="${root}" không hợp lệ (rules hoặc rules-<tên>, ví dụ rules-test). Từ chối khởi động.`);
-  return root;
-}
-
-/** rules/ chỉ chứa tài khoản prod; rules-<tên>/ chỉ chứa tài khoản test. Lệch nhau => từ chối khởi động. */
-export function checkRulesRoot(rulesRoot, environment) {
-  const isTestRoot = rulesRoot !== 'rules';
-  if (isTestRoot !== (environment === 'test')) {
-    throw new Error(`Tài khoản môi trường ${environment} không được nằm trong ${rulesRoot}/ (prod ở rules/, test ở rules-test/). Từ chối khởi động.`);
-  }
-}
-
 /** Phiên bản bộ rule = version trong package.json + băm nội dung thư mục rule. Plan lập theo bộ rule khác thì không chạy. */
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const LOGO_MAX_BYTES = 200 * 1024;
@@ -136,10 +118,8 @@ function intEnv(v, def, name) {
  */
 export function buildConfig(secrets, env = process.env, { pages, adDefaults, account } = {}) {
   const deployment = checkEnvironment(env);
-  const rulesRoot = rulesRootFor(env);
-  const rules = rulePaths(join(ROOT, rulesRoot), deployment);
+  const rules = rulePaths(PATHS.rules, deployment);
   const acct = account ?? loadAccount(rules.accountDir);
-  checkRulesRoot(rulesRoot, acct.environment);
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
   if (!token) throw new Error('Secret token Meta trống (con người tự thêm trên Secret Manager).');
 

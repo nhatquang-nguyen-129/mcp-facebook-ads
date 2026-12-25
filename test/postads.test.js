@@ -11,10 +11,10 @@ import { guardConfig, PATHS } from '../src/config.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
 
-const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules-test', 'kids', 'marketing');
+const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
 const rawPostAds = () => JSON.parse(readFileSync(join(RULES_TEST_DIR, 'post-ads.json'), 'utf8'));
 
-/** post-ads.json của rules-test, điền mã tỉnh giả 1001, 1002… */
+/** post-ads.json của rules, điền mã tỉnh giả 1001, 1002… */
 function postAdsWithKeys() {
   const j = rawPostAds();
   let n = 1000;
@@ -59,7 +59,7 @@ const build = (s, over = {}) =>
   buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, noBudgetRowConfirmed: true, now: NOON, ...over });
 
 describe('post-ads.json', () => {
-  test('bản trong rules-test đọc được, đủ mã tỉnh của 12 tỉnh', () => {
+  test('bản trong rules đọc được, đủ mã tỉnh của 12 tỉnh', () => {
     const pa = loadPostAds(RULES_TEST_DIR);
     assert.equal(pa.objectives.Engage.objective, 'OUTCOME_ENGAGEMENT');
     assert.deepEqual(pa.locations.NAT, ['NOR', 'SOU']);

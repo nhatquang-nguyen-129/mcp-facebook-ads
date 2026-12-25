@@ -1,10 +1,8 @@
-// Ngữ cảnh triển khai (COMPANY / PROJECT / DEPARTMENT / ACCOUNT) và tài khoản test: tên tài nguyên, rule riêng, nhãn [TEST],
-// không lẫn ID của main sang test — KHÔNG gọi Meta hay Google.
+// Ngữ cảnh triển khai (COMPANY / PROJECT / DEPARTMENT / ACCOUNT): tên tài nguyên, rule của tài khoản, nhãn [TEST] — KHÔNG gọi Meta hay Google.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { readFileSync, readdirSync } from 'node:fs';
-import { buildConfig, checkEnvironment, PATHS, rulesRootFor, checkRulesRoot } from '../src/config.js';
+import { buildConfig, checkEnvironment, PATHS } from '../src/config.js';
 import { readDeployment, secretName, serviceName, firestoreDatabase, rulePaths, SECRETS } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount, parseAccount } from '../src/pages.js';
 import { getRules, listRuleTopics } from '../src/core/readers.js';
@@ -17,10 +15,7 @@ import { testConfig, fakeClient, fakeGoogle } from './helpers.js';
 const DEP = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main' };
 const ENV = { ...DEP, PUBLIC_URL: 'https://x.run.app', ALLOWED_EMAILS: 'a@example.com' };
 const SECRET_VALUES = { META_ACCESS_TOKEN: 't'.repeat(20), META_AD_ACCOUNT_ID: '111222333', OAUTH_SIGNING_KEY: 's'.repeat(40) };
-// Tài khoản thật ở rules/, tài khoản thử ở rules-test/ (bản copy riêng, xoá được khi xong).
-const RULES_TEST = join(PATHS.root, 'rules-test');
-const accountDir = (a) => join(a === 'test' ? RULES_TEST : PATHS.rules, 'kids', 'marketing', 'accounts', a);
-const TEST_ENV = { RULES_ROOT: 'rules-test', ACCOUNT: 'test' };
+const accountDir = (a) => join(PATHS.rules, 'kids', 'marketing', 'accounts', a);
 
 describe('Ngữ cảnh triển khai', () => {
   test('đủ bốn biến, tên tài nguyên ghép đúng quy ước', () => {
@@ -54,55 +49,28 @@ describe('Ngữ cảnh triển khai', () => {
   });
 });
 
-describe('Tài khoản main và test', () => {
+describe('Tài khoản main', () => {
   test('main: prod, đọc rule của KidsPlaza thật', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.environment, 'prod');
     assert.ok(c.pages.list.some((p) => p.alias === 'kidsplaza'));
     assert.ok(c.adDefaults.trackingSpecs);
   });
-  test('test: môi trường test, rule riêng, tracking_specs null', () => {
-    const c = buildConfig(SECRET_VALUES, { ...ENV, ...TEST_ENV });
-    assert.equal(c.environment, 'test');
-    assert.equal(c.label, 'kids · marketing · test');
-    assert.ok(!c.pages.list.some((p) => p.alias === 'kidsplaza'));
-    assert.equal(c.adDefaults.trackingSpecs, null);
+  test('main mở như tài khoản test cũ: tạo mới trong Category, HeroSKU, Local; được bật qua plan', () => {
+    const c = buildConfig(SECRET_VALUES, ENV);
+    assert.equal(c.allowCreate, true);
+    assert.equal(c.allowActivate, true);
+    assert.deepEqual(c.accountTracks, ['Category', 'HeroSKU', 'Local']);
+    assert.ok(c.postAds, 'có post-ads.json');
+    assert.ok(c.budgetSheet, 'có budget-sheet.json');
+  });
+  test('không còn tài khoản test trong rule', () => {
+    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /account\.json/);
   });
   test('account.json sai => từ chối', () => {
     assert.throws(() => parseAccount({ environment: 'staging', label: 'x' }), /environment/);
     assert.throws(() => parseAccount({ environment: 'prod', label: '' }), /label/);
-    assert.equal(loadAccount(accountDir('test')).environment, 'test');
-  });
-});
-
-describe('Không lẫn tài sản của main sang test', () => {
-  const prod = loadPages(accountDir('main'));
-  const testPages = loadPages(accountDir('test'));
-  test('Page ID, slug, Instagram của test không trùng main', () => {
-    const ids = (ps) => ps.list.map((p) => p.id).filter(Boolean);
-    const slugs = (ps) => ps.list.map((p) => p.slug.toLowerCase()).filter(Boolean);
-    const igs = (ps) => ps.list.map((p) => p.instagram.id || p.instagram.username).filter(Boolean);
-    for (const id of ids(testPages)) assert.ok(!ids(prod).includes(id), `Page ID ${id} của main nằm trong rule test`);
-    for (const s of slugs(testPages)) assert.ok(!slugs(prod).includes(s), `slug ${s} của main nằm trong rule test`);
-    for (const ig of igs(testPages)) assert.ok(!igs(prod).includes(ig), `Instagram ${ig} của main nằm trong rule test`);
-  });
-  test('không file nào trong rules-test (kể cả .md) chứa ID Page, Instagram, Pixel hay app của main', () => {
-    const prodIds = [
-      ...prod.list.flatMap((p) => [p.id, p.instagram.id]),
-      ...loadAdDefaults(accountDir('main')).trackingSpecs.flatMap((sp) => [...(sp.fb_pixel ?? []), ...(sp.application ?? [])]),
-    ].filter(Boolean);
-    assert.ok(prodIds.length > 0);
-    const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
-    for (const file of walk(RULES_TEST)) {
-      const text = readFileSync(file, 'utf8');
-      for (const id of prodIds) assert.ok(!text.includes(id), `ID ${id} của main nằm trong ${file}`);
-    }
-  });
-  test('tracking của test không dùng Pixel / app của main', () => {
-    const ts = JSON.stringify(loadAdDefaults(accountDir('test')).trackingSpecs ?? []);
-    for (const spec of loadAdDefaults(accountDir('main')).trackingSpecs) {
-      for (const v of [...(spec.fb_pixel ?? []), ...(spec.application ?? [])]) assert.ok(!ts.includes(v), `ID ${v} của main nằm trong rule test`);
-    }
+    assert.equal(parseAccount({ environment: 'test', label: 'x' }).environment, 'test');
   });
 });
 
@@ -116,13 +84,11 @@ describe('Nhãn ngữ cảnh', () => {
     assert.match(t, /kids · marketing · main/);
     assert.match(t, /không đổi được qua chat/);
   });
-  test('get_rules trả file riêng của tài khoản đang chạy, file .md dùng chung', () => {
-    const rules = (a) => rulePaths(a === 'test' ? RULES_TEST : PATHS.rules, readDeployment({ ...DEP, ACCOUNT: a }));
-    assert.match(getRules(rules('test'), 'pages.json'), /MÔI TRƯỜNG TEST/);
-    assert.doesNotMatch(getRules(rules('main'), 'pages.json'), /MÔI TRƯỜNG TEST/);
-    assert.equal(loadAdDefaults(accountDir('test')).trackingSpecs, null);
-    assert.equal(getRules(rules('test'), 'campaign'), getRules(rules('main'), 'campaign'), 'bản copy ban đầu giống rule thật');
-    assert.ok(listRuleTopics(rules('main')).includes('account.json'));
+  test('get_rules trả file riêng của tài khoản đang chạy', () => {
+    const rules = rulePaths(PATHS.rules, readDeployment(DEP));
+    assert.match(getRules(rules, 'pages.json'), /kidsplaza/);
+    assert.ok(loadAdDefaults(accountDir('main')).trackingSpecs);
+    assert.ok(listRuleTopics(rules).includes('account.json'));
   });
 });
 
@@ -151,41 +117,16 @@ describe('Trang duyệt', () => {
   });
 });
 
-describe('Tài khoản test không bật được gì', () => {
-  test('account.json: test allow_activate = false, main = true; thiếu cờ => false', () => {
-    assert.equal(loadAccount(accountDir('test')).allowActivate, false);
+describe('Tài khoản allow_activate = false không bật được gì', () => {
+  test('account.json: main = true; thiếu cờ => false', () => {
     assert.equal(loadAccount(accountDir('main')).allowActivate, true);
     assert.equal(parseAccount({ environment: 'prod', label: 'x' }).allowActivate, false);
     assert.throws(() => parseAccount({ environment: 'prod', label: 'x', allow_activate: 'yes' }), /allow_activate/);
   });
-  test('plan bật campaign ở tài khoản test bị từ chối ngay lúc lập plan', async () => {
+  test('plan bật campaign ở tài khoản allow_activate = false bị từ chối ngay lúc lập plan', async () => {
     const { buildSetStatusPlan } = await import('../src/core/plans.js');
     const cfg = testConfig({ environment: 'test', allowActivate: false });
     await assert.rejects(buildSetStatusPlan(fakeClient(cfg), cfg, 'ACTIVE', ['777']), (e) => e.code === 'ACTIVATE_DISABLED');
     await assert.doesNotReject(buildSetStatusPlan(fakeClient(cfg), cfg, 'PAUSED', ['777']));
-  });
-  test('buildConfig: ACCOUNT=test => allowActivate false', () => {
-    assert.equal(buildConfig(SECRET_VALUES, { ...ENV, ...TEST_ENV }).allowActivate, false);
-  });
-});
-
-describe('Thư mục rule riêng cho test (RULES_ROOT)', () => {
-  test('mặc định rules; chỉ nhận rules hoặc rules-<tên>', () => {
-    assert.equal(rulesRootFor({}), 'rules');
-    assert.equal(rulesRootFor({ RULES_ROOT: 'rules-test' }), 'rules-test');
-    for (const bad of ['../rules', 'rules/../x', 'Rules-test', 'abc']) assert.throws(() => rulesRootFor({ RULES_ROOT: bad }), /RULES_ROOT/);
-  });
-  test('rules/ chỉ chứa tài khoản prod, rules-test/ chỉ chứa tài khoản test', () => {
-    assert.doesNotThrow(() => checkRulesRoot('rules', 'prod'));
-    assert.doesNotThrow(() => checkRulesRoot('rules-test', 'test'));
-    assert.throws(() => checkRulesRoot('rules', 'test'), /Từ chối khởi động/);
-    assert.throws(() => checkRulesRoot('rules-test', 'prod'), /Từ chối khởi động/);
-  });
-  test('ACCOUNT=test mà quên RULES_ROOT => không tìm thấy rule, từ chối khởi động', () => {
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /account\.json/);
-  });
-  test('rules/ không còn tài khoản test; rules-test/ không có tài khoản main', () => {
-    assert.throws(() => loadAccount(join(PATHS.rules, 'kids', 'marketing', 'accounts', 'test')), /account\.json/);
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, RULES_ROOT: 'rules-test' }), /account\.json/);
   });
 });
