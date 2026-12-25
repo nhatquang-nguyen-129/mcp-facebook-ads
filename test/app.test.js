@@ -210,6 +210,16 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.match(detail, /Không tìm thấy ngân sách trong sheet/);
     assert.match(detail, new RegExp(`act_${cfg.accountId}`));
     assert.match(detail, /Plan này không gắn bài viết mới/);
+    // không còn phần đầu (dải môi trường, dòng tài khoản, tiêu đề plan) và link Dừng khẩn cấp; đồng hồ đếm ngược thay vào
+    assert.doesNotMatch(detail, /class="envbar"|class="ctx"|href="\/halt"/);
+    assert.match(detail, /id="cd" class="cd" data-exp="[^"]+">Còn 0[45]:\d\d</);
+    const csp = (await get(`/approve/${planId}`, { Cookie: cookie })).headers.get('content-security-policy');
+    const nonce = csp.match(/script-src 'nonce-([^']+)'/)[1];
+    assert.ok(!/unsafe-inline'[^;]*script|script-src[^;]*unsafe/.test(csp), 'không cho script inline tuỳ ý');
+    assert.ok(nonce.length >= 16);
+    // nút duyệt nằm cuối trang (trong main, sau mọi phần), không dính đáy
+    assert.ok(detail.indexOf('<form class="bar"') > detail.indexOf('sec-ad"'));
+    assert.ok(detail.indexOf('<form class="bar"') < detail.indexOf('</main>'));
     assert.doesNotMatch(planned.content[0].text, new RegExp(cfg.accountId), 'ID tài khoản không vào kết quả tool cho Claude');
     assert.match(detail, /Duyệt và chạy/);
 

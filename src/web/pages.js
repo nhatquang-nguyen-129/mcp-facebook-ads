@@ -4,9 +4,10 @@
 // Bấm "Duyệt và chạy" = người duyệt kích hoạt apply ngay trên server (cùng mọi kiểm tra của applyPlan).
 
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeVN, startOfDayVN } from '../format.js';
-import { planHtmlInfo, planHtmlSections, planSummary, STATUS_VI } from '../core/render.js';
+import { planHtmlInfo, planHtmlSections, STATUS_VI } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -75,9 +76,6 @@ a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
 .top-in{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
 .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px;color:var(--text)}
 .brand img{width:28px;height:28px;border-radius:8px}
-.nav{display:flex;gap:4px;margin-left:auto}
-.nav a{padding:8px 12px;border-radius:6px;color:var(--text);font-weight:600;font-size:14px}
-.nav a:hover{background:var(--gray-bg);text-decoration:none}.nav a.on{background:var(--blue-bg);color:var(--blue)}
 main{max-width:760px;margin:0 auto;padding:12px 16px 24px}
 .envbar{background:var(--amber-bg);border:1px solid #f5c56b;color:#5c3d00;border-radius:8px;padding:10px 12px;margin:0 0 10px;font-size:14px}
 .ctx{color:var(--muted);font-size:13px;margin:0 0 12px;display:flex;align-items:center;gap:6px}
@@ -112,15 +110,19 @@ details.panel summary{cursor:pointer;font-weight:600;font-size:14px}details.pane
 .row .op-name{margin:6px 0 4px}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;font-size:12px;color:var(--muted)}.kv b{font-weight:600;color:#444950}
 code{word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-.bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -1px 3px rgba(0,0,0,.06);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
-.bar-in{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
-.bar .hint{color:var(--muted);font-size:12px;margin-right:auto;max-width:50%}
-.bar button{white-space:nowrap}
+.bar{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:12px 0 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar-in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .hint{color:var(--muted);font-size:12px;width:100%}
+.bar button{white-space:nowrap;flex:1 1 0;min-height:48px}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:6px}
+.cd{font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue);background:var(--blue-bg);padding:6px 10px;border-radius:6px}.cd-low{color:var(--red);background:var(--red-bg)}.cd-end{color:var(--muted);background:var(--gray-bg)}
+.chip.env{background:var(--amber-bg);color:var(--amber);font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
 button,.btn{font:inherit;font-size:15px;font-weight:600;padding:0 16px;min-height:40px;border-radius:6px;border:0;cursor:pointer;background:var(--line2);color:var(--text)}
 button:hover{filter:brightness(.96)}
 .primary{background:var(--blue);color:#fff}.primary:hover{background:var(--blue-d);filter:none}
 .danger{background:var(--red);color:#fff}
-.bar .primary{min-height:44px;padding:0 22px}
+
 input[type=text]{font:inherit;font-size:15px;padding:10px 12px;width:100%;border:1px solid var(--line);border-radius:6px}
 input[type=text]:focus{outline:2px solid var(--blue);border-color:transparent}
 .stack{display:flex;flex-wrap:wrap;gap:8px}
@@ -135,7 +137,7 @@ input[type=text]:focus{outline:2px solid var(--blue);border-color:transparent}
 body{font-size:16px}
 .top-in{padding:8px 12px;gap:8px}
 .brand span{display:none}.brand img{width:32px;height:32px}
-.nav{gap:2px}.nav a{padding:0 12px;min-height:44px;display:flex;align-items:center;font-size:15px}
+
 main{padding:8px 0 16px}
 .envbar,.ctx,.alert,main>.muted{margin-left:12px;margin-right:12px}
 .panel{border-radius:0;border-left:0;border-right:0;padding:14px 12px;margin-bottom:8px}
@@ -146,12 +148,9 @@ h1{font-size:18px}
 .chip{font-size:13px;padding:4px 10px}
 .kv{grid-template-columns:1fr;gap:2px}.kv span{margin-top:6px}
 .row{min-height:64px}
-.bar{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
-.bar-in{flex-wrap:wrap;gap:8px}
-.bar .hint{max-width:none;width:100%;margin:0;text-align:center}
+.bar{border-radius:0;border-left:0;border-right:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+.bar .hint{text-align:center}
 .bar button{min-height:52px;font-size:16px;border-radius:8px}
-.bar button:not(.primary){flex:1}
-.bar .primary{flex:2;padding:0 12px}
 .stack{flex-direction:column}.stack button{width:100%;min-height:52px}
 button,.btn{min-height:48px}
 input[type=text]{font-size:16px;min-height:48px}
@@ -168,12 +167,13 @@ function page(title, body) {
 <title>${escapeHtml(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
 }
 
-function sendPage(res, status, title, body) {
+function sendPage(res, status, title, body, { nonce } = {}) {
+  const script = nonce ? ` script-src 'nonce-${nonce}';` : '';
   res
     .status(status)
     .set({
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': `default-src 'none';${script} style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
@@ -181,12 +181,24 @@ function sendPage(res, status, title, body) {
     .send(page(title, body));
 }
 
-/** Thanh trên cùng: tên công cụ và hai trang. `on` = trang đang mở. */
-function topBar(on) {
-  const link = (href, label, key) => `<a href="${href}"${on === key ? ' class="on"' : ''}>${label}</a>`;
+/** Thanh trên cùng: logo bên trái, bên phải tuỳ trang (trang duyệt: đồng hồ đếm ngược hoặc trạng thái). Trang /halt vẫn mở được bằng link trực tiếp. */
+function topBar(right = '') {
   return `<header class="top"><div class="top-in"><a class="brand" href="/approve"><img src="/icon.svg" alt=""><span>Duyệt quảng cáo</span></a>
-<nav class="nav">${link('/halt', 'Dừng khẩn cấp', 'halt')}</nav></div></header>`;
+<div class="top-r">${right}</div></div></header>`;
 }
+
+/** "04:59" từ số mili giây còn lại. */
+function mmss(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+// Đồng hồ đếm ngược: chỉ đổi chữ và khoá nút khi hết giờ. Server vẫn tự từ chối plan quá hạn, script chỉ để người duyệt thấy.
+const COUNTDOWN_JS = `(function(){var e=document.getElementById('cd');if(!e)return;var x=Date.parse(e.getAttribute('data-exp'));
+function f(n){return(n<10?'0':'')+n}
+function t(){var s=Math.max(0,Math.floor((x-Date.now())/1000));
+if(s<=0){e.textContent='Hết hạn';e.className='cd cd-end';document.querySelectorAll('form.bar button').forEach(function(b){b.disabled=true});return}
+e.textContent='Còn '+f(Math.floor(s/60))+':'+f(s%60);if(s<=60)e.className='cd cd-low';setTimeout(t,1000)}t()})();`;
 
 /** Chip trạng thái plan, màu theo trạng thái. */
 function statusChip(st) {
@@ -207,8 +219,14 @@ export function createWebRouter({ cfg, store, client }) {
   // Mọi trang ghi ngữ cảnh của service (company · department · account): người duyệt biết plan chạy trên tài khoản nào.
   const ctxLine = cfg.label ? `<div class="ctx">Tài khoản quảng cáo: <b>${escapeHtml(cfg.label)}</b>${cfg.accountLabel ? ` · ${escapeHtml(cfg.accountLabel)}` : ''}</div>` : '';
   // on = mục đang mở trên thanh trên cùng; bar = thanh nút dính đáy màn hình (nằm ngoài <main>).
-  const send = (res, status, title, body, { on, bar = '' } = {}) =>
-    sendPage(res, status, isTest ? `[${envTag}] ${title}` : title, `${topBar(on)}<main>${banner}${ctxLine}${body}</main>${bar}`);
+  const send = (res, status, title, body, { bar = '', plain = false, right = '', nonce = null } = {}) =>
+    sendPage(
+      res,
+      status,
+      isTest ? `[${envTag}] ${title}` : title,
+      `${topBar(right)}<main>${plain ? '' : banner + ctxLine}${body}${bar}</main>${nonce ? `<script nonce="${nonce}">${COUNTDOWN_JS}</script>` : ''}`,
+      { nonce }
+    );
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   // Tên tài khoản quảng cáo cho phần "Tài khoản quảng cáo" của trang duyệt; đọc từ Meta, giữ 10 phút, lỗi thì để trống.
@@ -247,18 +265,19 @@ export function createWebRouter({ cfg, store, client }) {
       `<section class="panel"><h1>Mỗi plan có một link duyệt riêng</h1>
 <p>Claude gửi link duyệt ngay khi lập plan. Mở đúng link đó để xem và duyệt. Link chỉ dùng được trong <b>${cfg.planTtlMinutes} phút</b> kể từ lúc tạo; quá hạn thì nhờ Claude lập plan mới.</p></section>
 <p class="muted">Đăng nhập: ${escapeHtml(req.userEmail)}</p>`,
-      { on: 'approve' }
+      {}
     );
   });
 
   // ---------- xem và duyệt một plan ----------
   r.get('/approve/:id', requireUser, async (req, res) => {
     const plan = await store.getPlan(req.params.id);
-    if (!plan) return send(res, 404, 'Không có plan', '<section class="panel"><h1>Không có plan này</h1><p>Kiểm tra lại link Claude đã gửi.</p></section>', { on: 'approve' });
+    if (!plan) return send(res, 404, 'Không có plan', '<section class="panel"><h1>Không có plan này</h1><p>Kiểm tra lại link Claude đã gửi.</p></section>');
     const st = effectiveStatus(plan);
+    // Cảnh báo về bảng ngân sách đã nằm ở phần Ngân sách nên không lặp lại ở đây.
     const warnings = [
       ...(plan.ops.some((o) => o.force) ? ['Plan có thao tác FORCE (vượt bước tăng ngân sách).'] : []),
-      ...(plan.warnings || []),
+      ...(plan.warnings || []).filter((w) => !/bảng ngân sách/.test(w)),
     ];
     const csrf = csrfToken(cfg, req.userEmail, `approve:${plan.plan_id}`);
     const hidden = `<input type="hidden" name="sha256" value="${escapeHtml(plan.sha256)}"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;
@@ -280,29 +299,32 @@ export function createWebRouter({ cfg, store, client }) {
         ? `<div class="alert ok">✓ Đã chạy xong ${plan.result.done?.length ?? 0}/${plan.ops.length} thao tác trên Meta.</div>`
         : `<div class="alert bad">Kết quả: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
       : '';
+    const nonce = st === STATUS.PENDING ? randomBytes(12).toString('base64') : null;
+    const right =
+      (isTest ? `<span class="chip env">${envTag}</span>` : '') +
+      (st === STATUS.PENDING
+        ? `<span id="cd" class="cd" data-exp="${escapeHtml(plan.expires_at)}">Còn ${mmss(Date.parse(plan.expires_at) - Date.now())}</span>`
+        : statusChip(st));
     send(
       res,
       200,
       `Duyệt plan ${plan.plan_id}`,
-      `<section class="panel">
-<div class="chips">${statusChip(st)}<span class="chip">${escapeHtml(planSummary(plan))}</span></div>
-<h1>${escapeHtml(plan.description)}</h1>
-<div class="meta">Hết hạn ${escapeHtml(formatTimeVN(plan.expires_at))} · ${plan.ops.length} thao tác · tiền VND (1 đơn vị API = 1 ₫)</div>
-</section>
-${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
-${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
-${resultBox}
-${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}
-${planHtmlInfo(plan, await accountInfo())}
+      `${planHtmlInfo(plan, await accountInfo())}
 ${planHtmlSections(plan)}
+${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
 ${plan.notes?.length ? `<details class="panel"><summary>Mặc định đã áp theo rule (${plan.notes.length})</summary><ul>${plan.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
 <details class="panel"><summary>Thông tin kỹ thuật</summary><div class="kv" style="margin-top:10px">
+<span>Nội dung</span><b>${escapeHtml(plan.description)}</b>
 <span>Plan</span><code>${escapeHtml(plan.plan_id)}</code>
 <span>Tạo</span><b>${escapeHtml(formatTimeVN(plan.created_at))} bởi ${escapeHtml(plan.requested_by ?? '?')}</b>
+<span>Hết hạn</span><b>${escapeHtml(formatTimeVN(plan.expires_at))}</b>
 <span>Bộ rule</span><code>${escapeHtml(plan.policy_version)}</code>
 <span>SHA-256</span><code>${escapeHtml(plan.sha256)}</code>
-<span>Đăng nhập</span><b>${escapeHtml(req.userEmail)}</b></div></details>`,
-      { on: 'approve', bar }
+<span>Đăng nhập</span><b>${escapeHtml(req.userEmail)}</b></div></details>
+${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
+${resultBox}
+${plan.approval ? `<div class="alert ok">Duyệt bởi ${escapeHtml(plan.approval.by)} lúc ${escapeHtml(formatTimeVN(plan.approval.at))}</div>` : ''}`,
+      { bar, plain: true, right, nonce }
     );
   });
 
@@ -310,7 +332,7 @@ ${plan.notes?.length ? `<details class="panel"><summary>Mặc định đã áp t
     const id = req.params.id;
     const back = `/approve/${encodeURIComponent(id)}`;
     const fail = (status, title, msg) =>
-      send(res, status, title, `<section class="panel"><h1>${escapeHtml(title)}</h1><div class="alert bad">${escapeHtml(redact(msg))}</div><a href="${back}">← Quay lại plan</a></section>`, { on: 'approve' });
+      send(res, status, title, `<section class="panel"><h1>${escapeHtml(title)}</h1><div class="alert bad">${escapeHtml(redact(msg))}</div><a href="${back}">← Quay lại plan</a></section>`);
     if (!checkCsrf(cfg, req.userEmail, `approve:${id}`, req.body.csrf)) return fail(403, 'Phiên duyệt không hợp lệ', 'Tải lại trang và thử lại.');
     const decision = req.body.decision;
     try {
@@ -361,12 +383,12 @@ ${h.on
 <button class="danger" name="action" value="on_and_pause">Bật dừng + tắt mọi ad ${escapeHtml(cfg.namePrefix)} đang chạy</button></div>`}
 </form></section>
 <p class="muted">Dừng mạnh hơn: tắt service Cloud Run, hoặc disable version của secret token Meta trên Console. Đăng nhập: ${escapeHtml(req.userEmail)}</p>`,
-      { on: 'halt' }
+      {}
     );
   });
 
   r.post('/halt', requireUser, async (req, res) => {
-    if (!checkCsrf(cfg, req.userEmail, 'halt', req.body.csrf)) return send(res, 403, 'Từ chối', '<section class="panel"><h1>Phiên không hợp lệ</h1><p>Tải lại trang và thử lại.</p></section>', { on: 'halt' });
+    if (!checkCsrf(cfg, req.userEmail, 'halt', req.body.csrf)) return send(res, 403, 'Từ chối', '<section class="panel"><h1>Phiên không hợp lệ</h1><p>Tải lại trang và thử lại.</p></section>');
     const by = req.userEmail;
     const reason = String(req.body.reason || '').slice(0, 200);
     try {
@@ -387,7 +409,7 @@ ${h.on
       }
       throw new Error('Thao tác không hợp lệ.');
     } catch (e) {
-      return send(res, 500, 'Lỗi', `<section class="panel"><h1>Lỗi</h1><div class="alert bad">${escapeHtml(redact(e.message))}</div><a href="/halt">← Quay lại</a></section>`, { on: 'halt' });
+      return send(res, 500, 'Lỗi', `<section class="panel"><h1>Lỗi</h1><div class="alert bad">${escapeHtml(redact(e.message))}</div><a href="/halt">← Quay lại</a></section>`);
     }
   });
 
