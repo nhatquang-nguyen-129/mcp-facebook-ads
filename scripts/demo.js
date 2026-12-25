@@ -139,6 +139,12 @@ async function seed(store, client) {
   const created = [];
   // 1. Chờ duyệt: chưa có camp của tháng => tạo campaign + ad set + creative + ad
   created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_NUTRITION, dailyBudget: 400_000 })));
+  // 1b. Chờ duyệt: như trên nhưng có dòng ngân sách trong sheet (dữ liệu giả; tool đọc sheet thật chưa có)
+  const withBudget = await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_NUTRITION, dailyBudget: 400_000 });
+  withBudget.warnings = withBudget.warnings.filter((w) => !/bảng ngân sách/.test(w));
+  withBudget.budget = { name: CAMP_NUTRITION, initial: 12_000_000, adjusted: -2_000_000, additional: 1_500_000, total: 11_500_000 };
+  withBudget.description += ' · có dòng ngân sách (demo)';
+  created.push(await save(withBudget));
   // 2. Chờ duyệt: camp của tháng đã có => chỉ thêm ad set + ad, có ngày kết thúc
   const end = `${start.y}-${String(start.m).padStart(2, '0')}-${String(new Date(start.y, start.m, 0).getDate()).padStart(2, '0')}`;
   created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, endDate: end })));
