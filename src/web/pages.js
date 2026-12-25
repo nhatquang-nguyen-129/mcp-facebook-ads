@@ -100,11 +100,13 @@ h1{font-size:20px;font-weight:700;margin:8px 0 6px;line-height:1.3;overflow-wrap
 .lvl-campaign{background:#e7f0fd;color:#0b5cc5}.lvl-adset{background:#efe7fd;color:#6b3fc1}.lvl-creative{background:#e6f6f4;color:#0f766e}.lvl-ad{background:#fdf0e6;color:#b4530b}.lvl-other{background:var(--gray-bg);color:var(--muted)}
 .act{font-weight:600;font-size:13px}.n{margin-left:auto;color:var(--muted);font-size:12px}
 .op-name{font-weight:600;overflow-wrap:anywhere}.id{color:var(--muted);font-weight:400;font-size:12px}
-.op-c{margin-top:6px;font-size:15px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px}
-.field{color:var(--muted);font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--gray-bg);padding:1px 6px;border-radius:4px}
 .old{color:var(--muted);text-decoration:line-through}.arrow{color:var(--muted)}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.tag{font-size:12px;background:var(--gray-bg);color:#444950;border-radius:4px;padding:2px 8px}
+.f{margin-top:12px}.fl{font-size:13px;font-weight:700;margin-bottom:4px}
+.fv{background:var(--gray-bg);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font-size:15px;overflow-wrap:anywhere;color:#444950}
+.fv.chg{background:#fff;border-color:var(--blue);display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;color:var(--text)}
+.fid{margin-top:8px;font-size:12px;color:var(--muted)}.op-note{margin-top:8px;font-size:13px;color:var(--muted)}
+.stt{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#444950}.stt i{width:8px;height:8px;border-radius:50%;background:#8a8d91}.stt-on i{background:var(--green)}
+.force{font-size:12px;font-weight:700;color:var(--red);background:var(--red-bg);padding:2px 6px;border-radius:4px}
 details.panel summary{cursor:pointer;font-weight:600;font-size:14px}details.panel ul{margin:10px 0 0;padding-left:18px}details.panel li{margin:4px 0;font-size:14px;color:#444950}
 .row{display:block;color:inherit}.row:hover{text-decoration:none;border-color:#b0b3b8}
 .row .op-name{margin:6px 0 4px}
@@ -143,8 +145,7 @@ main{padding:8px 0 16px}
 .panel{border-radius:0;border-left:0;border-right:0;padding:14px 12px;margin-bottom:8px}
 h1{font-size:18px}
 .op{padding:12px 10px}
-.op-c{font-size:16px}
-.tag{font-size:13px;padding:3px 8px}
+.fv{font-size:16px}
 .chip{font-size:13px;padding:4px 10px}
 .kv{grid-template-columns:1fr;gap:2px}.kv span{margin-top:6px}
 .row{min-height:64px}

@@ -146,6 +146,12 @@ describe('plan_post_ads', () => {
     const html = planHtmlSections(plan);
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?Tạo mới \(1\)/);
     assert.match(html.split('sec-ad"')[1], /Tạo mới \(2\)[\s\S]*lvl-creative[\s\S]*lvl-ad"/);
+    assert.match(html, /lvl-campaign">Campaign<\/span><span class="stt stt-off"><i><\/i>Paused<\/span>/);
+    assert.match(html, /<div class="fl">Mục tiêu chiến dịch<\/div><div class="fv">Engagement<\/div>/);
+    assert.match(html, /<div class="fl">Vị trí<\/div><div class="fv">NAT: Hanoi, Haiphong, Bắc Ninh/);
+    assert.match(html, /<div class="fl">Campaign<\/div><div class="fv">Campaign mới ở trên<\/div>/);
+    assert.match(html, /<div class="fl">Kết thúc<\/div><div class="fv">Không có ngày kết thúc<\/div>/);
+    assert.doesNotMatch(html, /class="tag"|OUTCOME_ENGAGEMENT|POST_ENGAGEMENT/);
   });
 
   test('đã có đúng 1 campaign trùng tên (kể cả đang tắt): chỉ thêm ad set + ad vào camp đó', async () => {

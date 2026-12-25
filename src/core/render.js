@@ -110,23 +110,126 @@ export function splitObject(object) {
   return { level: null, cls: 'other', name: s, id: null };
 }
 
-/** Một thẻ cho một thao tác: tên, thay đổi (cũ → mới), ghi chú tách thành thẻ nhỏ. */
-function opCard(r, o) {
-  const hasOld = !(r.old === '—' || r.old === undefined || r.old === null || r.old === '');
-  const field = r.field && r.field !== '—' ? `<span class="field">${escapeHtml(r.field)}</span>` : '';
-  const value = r.new && r.new !== '—' ? (hasOld ? `<span class="old">${escapeHtml(r.old)}</span><span class="arrow">→</span><b>${escapeHtml(r.new)}</b>` : `<b>${escapeHtml(r.new)}</b>`) : '';
-  const tags = r.note
-    ? String(r.note)
-        .split(' · ')
-        .filter(Boolean)
-        .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
-        .join('')
-    : '';
+// ---------- thẻ kiểu Ads Manager: mỗi trường một nhãn và một ô giá trị ----------
+
+// Tên gọi giống Ads Manager. Giá trị lạ thì hiện nguyên mã của Meta.
+const OBJECTIVE = { OUTCOME_ENGAGEMENT: 'Engagement', OUTCOME_AWARENESS: 'Awareness', OUTCOME_TRAFFIC: 'Traffic', OUTCOME_LEADS: 'Leads', OUTCOME_SALES: 'Sales', OUTCOME_APP_PROMOTION: 'App promotion' };
+const OPTIMIZATION = { POST_ENGAGEMENT: 'Tương tác với bài viết', REACH: 'Số người tiếp cận', IMPRESSIONS: 'Lượt hiển thị', LINK_CLICKS: 'Lượt click vào liên kết', THRUPLAY: 'ThruPlay', LANDING_PAGE_VIEWS: 'Lượt xem trang đích' };
+const BILLING = { IMPRESSIONS: 'Lượt hiển thị', LINK_CLICKS: 'Lượt click vào liên kết', THRUPLAY: 'ThruPlay' };
+const BID = { LOWEST_COST_WITHOUT_CAP: 'Số lượng cao nhất (không giới hạn giá thầu)', LOWEST_COST_WITH_BID_CAP: 'Giới hạn giá thầu', COST_CAP: 'Giới hạn chi phí' };
+const DESTINATION = { ON_POST: 'Trên quảng cáo (bài viết)', WEBSITE: 'Trang web', MESSENGER: 'Messenger' };
+const BUYING = { AUCTION: 'Đấu giá', RESERVED: 'Đặt trước' };
+const LEVEL_NAME = { campaign: 'Tên campaign', adset: 'Tên ad set', creative: 'Tên creative', ad: 'Tên ad', other: 'Tên' };
+
+const label = (map, v) => (v === undefined || v === null || v === '' ? '—' : map[v] ?? String(v));
+const statusOf = (v) => (v === 'ACTIVE' ? 'Active' : v === 'PAUSED' ? 'Paused' : v ? String(v) : null);
+
+/** Chấm trạng thái: xanh = Active, xám = Paused (và trạng thái khác). */
+function statusDot(v) {
+  const t = statusOf(v);
+  return t ? `<span class="stt ${v === 'ACTIVE' ? 'stt-on' : 'stt-off'}"><i></i>${escapeHtml(t)}</span>` : '';
+}
+
+function timeOr(v, empty) {
+  return v ? formatTimeVN(v) : empty;
+}
+
+function genders(g) {
+  if (!Array.isArray(g) || !g.length || g.length === 2) return 'Tất cả';
+  return g[0] === 2 ? 'Nữ' : 'Nam';
+}
+
+function frequency(specs) {
+  const f = Array.isArray(specs) ? specs[0] : null;
+  return f ? `Tối đa ${f.max_frequency} lần / ${f.interval_days} ngày` : null;
+}
+
+function parentText(v, refText, plan) {
+  if (typeof v !== 'string') return null;
+  if (v.startsWith('$ref:')) return refText;
+  if (plan.parent_campaign && plan.parent_campaign.id === v) return `${plan.parent_campaign.name ?? ''} (ID ${v})`;
+  return `ID ${v}`;
+}
+
+/** Các trường của đối tượng TẠO MỚI, dựng từ chính tham số sẽ gửi Meta. */
+function createFields(cls, p, op, plan) {
+  const out = [[LEVEL_NAME[cls] ?? 'Tên', p.name]];
+  if (cls === 'campaign') {
+    out.push(['Mục tiêu chiến dịch', label(OBJECTIVE, p.objective)]);
+    if (p.buying_type) out.push(['Loại mua', label(BUYING, p.buying_type)]);
+    out.push(['Ngân sách', p.daily_budget ? `${formatVnd(Number(p.daily_budget))} / ngày (ở campaign)` : 'Đặt ở từng ad set (không dùng ngân sách campaign)']);
+    out.push(['Giới hạn chi tiêu campaign', p.spend_cap ? formatVnd(Number(p.spend_cap)) : 'Không đặt']);
+    if (Array.isArray(p.special_ad_categories)) out.push(['Danh mục quảng cáo đặc biệt', p.special_ad_categories.length ? p.special_ad_categories.join(', ') : 'Không']);
+  } else if (cls === 'adset') {
+    const t = p.targeting ?? {};
+    out.push(['Campaign', parentText(p.campaign_id, 'Campaign mới ở trên', plan)]);
+    if (p.daily_budget) out.push(['Ngân sách ngày', formatVnd(Number(p.daily_budget))]);
+    if (p.lifetime_budget) out.push(['Ngân sách trọn đời', formatVnd(Number(p.lifetime_budget))]);
+    out.push(['Bắt đầu', timeOr(p.start_time, 'Ngay khi bật')]);
+    out.push(['Kết thúc', timeOr(p.end_time, 'Không có ngày kết thúc')]);
+    if (p.optimization_goal) out.push(['Mục tiêu hiệu quả', label(OPTIMIZATION, p.optimization_goal)]);
+    if (p.destination_type) out.push(['Nơi diễn ra tương tác', label(DESTINATION, p.destination_type)]);
+    if (p.billing_event) out.push(['Tính phí theo', label(BILLING, p.billing_event)]);
+    if (p.bid_strategy) out.push(['Chiến lược giá thầu', label(BID, p.bid_strategy)]);
+    const fq = frequency(p.frequency_control_specs);
+    if (fq) out.push(['Giới hạn tần suất', fq]);
+    const regions = t.geo_locations?.regions;
+    if (op.display?.locations) out.push(['Vị trí', op.display.locations]);
+    else if (regions) out.push(['Vị trí', `${regions.length} tỉnh / thành`]);
+    if (t.age_min || t.age_max) out.push(['Độ tuổi', `${t.age_min ?? 18} – ${t.age_max ?? '65+'}`]);
+    out.push(['Giới tính', genders(t.genders)]);
+    if (t.targeting_automation) out.push(['Advantage+ audience', t.targeting_automation.advantage_audience ? 'Bật' : 'Tắt']);
+  } else if (cls === 'creative') {
+    if (p.object_story_id) out.push(['Bài viết', `Dùng bài có sẵn · ${p.object_story_id}`]);
+    out.push(['Instagram', p.instagram_user_id ? `Tài khoản Instagram của Page (ID ${p.instagram_user_id})` : 'Dùng Page Facebook']);
+    if (p.url_tags) out.push(['Tham số URL', p.url_tags]);
+    if (p.contextual_multi_ads) out.push(['Quảng cáo nhiều nhà quảng cáo', p.contextual_multi_ads.enroll_status === 'OPT_OUT' ? 'Tắt' : 'Bật']);
+  } else if (cls === 'ad') {
+    out.push(['Ad set', parentText(p.adset_id, 'Ad set mới ở trên', plan)]);
+    out.push(['Creative', parentText(p.creative?.creative_id, 'Creative ở trên', plan)]);
+    out.push(['Theo dõi chuyển đổi', p.tracking_specs ? 'Có (mặc định của tài khoản)' : 'Không gửi']);
+  }
+  return out.filter(([, v]) => v !== null && v !== undefined).map(([l, v]) => ({ label: l, value: v }));
+}
+
+const UPDATE_LABEL = { status: 'Trạng thái', daily_budget: 'Ngân sách ngày', lifetime_budget: 'Ngân sách trọn đời', name: 'Tên', end_time: 'Kết thúc', start_time: 'Bắt đầu' };
+
+/** Các trường của đối tượng ĐIỀU CHỈNH: tên (không đổi) rồi từng trường cũ → mới. */
+function updateFields(cls, op) {
+  const t = op.target ?? {};
+  const out = [{ label: LEVEL_NAME[cls] ?? 'Tên', value: t.name ?? op.summary?.object ?? '' }];
+  for (const [k, v] of Object.entries(op.params ?? {})) {
+    let old = t[k];
+    let nw = v;
+    if (k === 'status') [old, nw] = [statusOf(old) ?? '—', statusOf(nw)];
+    else if (k === 'daily_budget' || k === 'lifetime_budget') {
+      const o = Number(old || 0);
+      const n = Number(nw);
+      const pct = o ? ` (${n >= o ? '+' : ''}${(((n - o) / o) * 100).toFixed(1).replace('.', ',')}%)` : '';
+      [old, nw] = [o ? formatVnd(o) : '—', formatVnd(n) + pct];
+    } else if (k === 'end_time' || k === 'start_time') [old, nw] = [timeOr(old, '—'), timeOr(nw, '—')];
+    out.push({ label: UPDATE_LABEL[k] ?? k, old: old ?? '—', value: nw });
+  }
+  return out;
+}
+
+function fieldHtml(f) {
+  const v = f.old !== undefined
+    ? `<span class="old">${escapeHtml(f.old)}</span><span class="arrow">→</span><b>${escapeHtml(f.value)}</b>`
+    : escapeHtml(f.value);
+  return `<div class="f"><div class="fl">${escapeHtml(f.label)}</div><div class="fv${f.old !== undefined ? ' chg' : ''}">${v}</div></div>`;
+}
+
+/** Một thẻ cho một thao tác: nhãn cấp + chấm trạng thái, rồi các trường như form của Ads Manager. */
+function opCard(op, n, o, isCreate, plan) {
+  const cls = o.cls;
+  const status = isCreate ? op.params?.status : op.params?.status ?? op.target?.status;
+  const fields = isCreate ? createFields(cls, op.params ?? {}, op, plan) : updateFields(cls, op);
+  const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
+  const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h"><span class="lvl lvl-${o.cls}">${escapeHtml(o.level ?? 'Đối tượng')}</span><span class="act">${escapeHtml(r.action ?? '')}</span><span class="n">#${r.n}</span></div>
-<div class="op-name">${escapeHtml(o.name)}${o.id ? ` <span class="id">ID ${escapeHtml(o.id)}</span>` : ''}</div>
-${field || value ? `<div class="op-c">${field}${value}</div>` : ''}
-${tags ? `<div class="tags">${tags}</div>` : ''}</div>`;
+<div class="op-h"><span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Đối tượng')}</span>${statusDot(status)}${!isCreate ? `<span class="act">${escapeHtml(op.summary?.action ?? '')}</span>` : ''}${op.force ? '<span class="force">FORCE</span>' : ''}<span class="n">#${n}</span></div>
+${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 
 /**
@@ -162,18 +265,18 @@ export const SECTIONS = [
 /** Gom thao tác theo phần (Campaign / Ad set / Ad), trong mỗi phần tách Tạo mới và Điều chỉnh. Thao tác không rõ cấp nằm ở "other". */
 export function planSections(plan) {
   const out = Object.fromEntries([...SECTIONS.map((s) => [s.key, { create: [], update: [] }]), ['other', { create: [], update: [] }]]);
-  for (const r of rows(plan)) {
+  rows(plan).forEach((r, i) => {
     const o = splitObject(r.object);
     const sec = SECTIONS.find((s) => s.levels.includes(o.cls))?.key ?? 'other';
-    out[sec][r.action === 'Tạo' ? 'create' : 'update'].push({ r, o });
-  }
+    out[sec][r.action === 'Tạo' ? 'create' : 'update'].push({ r, o, op: plan.ops[i] });
+  });
   return out;
 }
 
 /** HTML ba phần cho trang duyệt; phần không có thao tác ghi "Không thay đổi". */
 export function planHtmlSections(plan) {
   const g = planSections(plan);
-  const group = (label, items) => (items.length ? `<h3 class="grp">${label} (${items.length})</h3>${items.map(({ r, o }) => opCard(r, o)).join('')}` : '');
+  const group = (title, items, isCreate) => (items.length ? `<h3 class="grp">${title} (${items.length})</h3>${items.map(({ r, o, op }) => opCard(op, r.n, o, isCreate, plan)).join('')}` : '');
   const parent = plan.parent_campaign;
   const sec = (key, title) => {
     const { create, update } = g[key];
@@ -183,7 +286,7 @@ export function planHtmlSections(plan) {
       empty = `<div class="none">Không thay đổi · ad set mới thêm vào campaign có sẵn: <b>${escapeHtml(parent.name ?? '')}</b> <span class="id">ID ${escapeHtml(parent.id)}</span></div>`;
     }
     return `<section class="panel sec sec-${key}"><h2><span class="lvl lvl-${key}">${escapeHtml(title)}</span>${n ? `<span class="cnt">${n} thay đổi</span>` : ''}</h2>
-${n ? group('Tạo mới', create) + group('Điều chỉnh', update) : empty}</section>`;
+${n ? group('Tạo mới', create, true) + group('Điều chỉnh', update, false) : empty}</section>`;
   };
   const other = g.other.create.length + g.other.update.length;
   return SECTIONS.map((s) => sec(s.key, s.title)).join('') + (other ? sec('other', 'Khác') : '');

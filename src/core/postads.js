@@ -217,6 +217,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ...(endTime ? { end_time: endTime } : {}),
       status: 'PAUSED',
     },
+    display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}` }, // chỉ để trang duyệt hiện tên tỉnh, không gửi Meta
     force: false,
   });
   ops.push({
