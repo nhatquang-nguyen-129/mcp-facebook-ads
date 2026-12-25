@@ -139,11 +139,15 @@ describe('plan_post_ads', () => {
     assert.equal(plan.parent_campaign, undefined);
     assert.equal(plan.page.id, '999888');
     const info = planHtmlInfo(plan, { id: '42', name: 'TK <x>' });
-    assert.match(info, /info-page[\s\S]*999888/);
+    // phần đầu chỉ còn tài khoản quảng cáo: Page đã nằm ở thẻ Ad, ngân sách nằm trong khung campaign
     assert.match(info, /TK &lt;x&gt;[\s\S]*act_42/);
-    assert.match(info, /No budget found in the budget sheet/);
+    assert.doesNotMatch(info, /info-page|info-budget|999888/);
     // trang duyệt: Campaign / Ad set / Ad đều là Tạo mới, creative nằm trong phần Ad
     const html = planHtmlSections(plan);
+    // ngân sách ngay dưới thẻ campaign, trước ad set
+    assert.match(html.split('sec-adset"')[0], /sec-campaign"[\s\S]*<h3 class="grp">New<\/h3>[\s\S]*op-budget[\s\S]*No budget found in the budget sheet/);
+    assert.doesNotMatch(html, /info-budget/);
+    assert.match(html.split('sec-ad"')[1], /Facebook Page[\s\S]*999888/);
     for (const k of ['campaign', 'adset']) assert.match(html.split(`sec-${k}"`)[1], /^[\s\S]*?1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">New<\/h3>/);
     // creative gộp vào thẻ ad; thứ tự trường như Ads Manager
     const adPart = html.split('sec-ad"')[1];

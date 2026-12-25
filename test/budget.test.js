@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseBudgetSheet, loadBudgetSheet, createBudgetLookup, attachBudgets } from '../src/budget.js';
 import { buildSetBudgetPlan } from '../src/core/plans.js';
-import { planHtmlInfo, planMarkdown } from '../src/core/render.js';
+import { planHtmlInfo, planHtmlSections, planMarkdown } from '../src/core/render.js';
 import { PATHS } from '../src/config.js';
 import { testConfig, fakeClient, CAT } from './helpers.js';
 
@@ -91,7 +91,11 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     await attachBudgets(plan, lookup, { now: NOW });
     assert.equal(plan.budgets.length, 1);
     assert.equal(plan.budgets[0].total, 11500000);
-    const html = planHtmlInfo(plan, { id: '1', name: 'x' });
+    assert.doesNotMatch(planHtmlInfo(plan, { id: '1', name: 'x' }), /Total/);
+    // ngân sách nằm trong khung campaign (đã có), ngay dưới thẻ campaign và trước ad set
+    const html = planHtmlSections(plan);
+    assert.match(html, /sec-campaign"[\s\S]*Already exists[\s\S]*op-budget[\s\S]*m122026 · row 2[\s\S]*sec-adset"/);
+    assert.doesNotMatch(html, /info-budget/);
     assert.match(html, /<span>Total<\/span><b>11\.500\.000 ₫<\/b>/);
     assert.match(html, /<span>Spent this month<\/span><b>4\.000\.000 ₫<\/b>[\s\S]*<span>Remaining<\/span><b class="">7\.500\.000 ₫<\/b>/);
     assert.match(html, /<span>Adjusted<\/span><b>-2\.000\.000 ₫<\/b>/);
@@ -103,6 +107,6 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     const plan = await buildSetBudgetPlan(fakeClient(cfg), cfg, '555', '1.100.000');
     await attachBudgets(plan, null);
     assert.equal(plan.budgets[0].found, false);
-    assert.match(planHtmlInfo(plan, null), /No budget found in the budget sheet \(the budget sheet could not be read\)/);
+    assert.match(planHtmlSections(plan), /op-budget[\s\S]*No budget found in the budget sheet \(the budget sheet could not be read\)/);
   });
 });

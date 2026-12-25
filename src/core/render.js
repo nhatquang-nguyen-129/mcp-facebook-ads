@@ -291,17 +291,19 @@ function budgetsOf(plan) {
   return plan.budget ? [{ found: true, campaign: plan.budget.name, ...plan.budget }] : [];
 }
 
-function budgetHtml(b, many) {
+/** Ngân sách từ sheet của một campaign: thẻ nằm ngay dưới thẻ campaign. withName khi không gắn được vào campaign nào. */
+function budgetHtml(b, withName = false) {
   const vnd = (v) => escapeHtml(formatVnd(v));
-  const head = many ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
-  if (!b.found) return `${head}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>`;
+  const head = `<div class="op-h"><span class="sl">Budget sheet</span>${b.found ? `<span class="bsrc">${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</span>` : ''}</div>`;
+  const name = withName ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
+  if (!b.found) return `<div class="op op-budget">${head}${name}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div></div>`;
   const signed = (v) => (v > 0 ? `+${formatVnd(v)}` : formatVnd(v));
-  return `${head}<div class="kv">${many ? '' : `<span>Budget row</span><b>${escapeHtml(b.campaign ?? '')}</b>`}
-<span>Sheet</span><b>${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</b>
+  const na = (v, f) => (v === null || v === undefined ? 'Unavailable' : f(v));
+  return `<div class="op op-budget">${head}${name}<div class="kv">
 <span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${escapeHtml(signed(b.adjusted))}</b><span>Additional</span><b>${vnd(b.additional)}</b>
 <span>Total</span><b>${vnd(b.total)}</b>
-<span>Spent this month</span><b>${b.spent === null || b.spent === undefined ? 'Unavailable' : vnd(b.spent)}</b>
-<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${b.remaining === null || b.remaining === undefined ? 'Unavailable' : vnd(b.remaining)}</b></div>`;
+<span>Spent this month</span><b>${na(b.spent, vnd)}</b>
+<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining, vnd)}</b></div></div>`;
 }
 
 /** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */
@@ -312,23 +314,15 @@ export function budgetMarkdown(b) {
 }
 
 /**
- * Phần đầu chung của mọi link duyệt: 1) ngân sách từ sheet, 2) tài khoản quảng cáo, 3) Page.
+ * Phần đầu chung của mọi link duyệt (dưới Summary): tài khoản quảng cáo.
  * account = { name, id } do trang duyệt đọc lúc mở (ID tài khoản chỉ hiện trên trang đã đăng nhập, không vào markdown cho Claude).
- * plan.budget: chưa có tool đọc sheet nên hiện luôn null => cảnh báo nhẹ. Khi có, dạng { name, initial, adjusted, additional, total }.
+ * Ngân sách nằm trong khung từng campaign (planHtmlSections); Page nằm ở thẻ Ad.
  */
 export function planHtmlInfo(plan, account) {
-  const list = budgetsOf(plan);
-  const many = list.length > 1;
-  const budget = list.length ? list.map((b) => budgetHtml(b, many)).join('') : '<div class="soft">No budget found in the budget sheet.</div>';
   const acct = account?.id
     ? `<div class="kv"><span>Name</span><b>${escapeHtml(account.name ?? '(name unavailable)')}</b><span>ID</span><code>act_${escapeHtml(account.id)}</code></div>`
     : '<div class="soft">Could not load the ad account.</div>';
-  const pg = plan.page?.id
-    ? `<div class="kv"><span>Name</span><b>${escapeHtml(plan.page.name ?? '(name unavailable)')}</b><span>ID</span><code>${escapeHtml(plan.page.id)}</code></div>`
-    : '<div class="none">No new post in this plan.</div>';
-  return `<section class="panel info info-budget"><h2>Budget</h2>${budget}</section>
-<section class="panel info info-account"><h2>Ad account</h2>${acct}</section>
-<section class="panel info info-page"><h2>Page</h2>${pg}</section>`;
+  return `<section class="panel info info-account"><h2>Ad account</h2>${acct}</section>`;
 }
 
 /** Ba phần cố định của trang duyệt. Creative đi cùng phần Ad vì nó chỉ là bài gắn vào ad. */
@@ -449,10 +443,23 @@ export function planHtmlSections(plan) {
   };
   const adsetBlock = (node) =>
     `<details class="lvb lvb-adset sec-adset" open>${levelHead('adset', 'Ad set', node.item ? 1 : 0, nodeName(node))}${node.item ? one(node.item) : existingCard('adset', node.existing, null, plan)}${adBlock(node)}</details>`;
+  // Ngân sách từ sheet gắn vào campaign cùng tên, ngay dưới thẻ campaign. Không gắn được thì hiện riêng ở đầu.
+  const budgets = budgetsOf(plan);
+  const used = new Set();
+  const budgetFor = (c) => {
+    const names = [nodeName(c), c.existing?.name].filter(Boolean);
+    const b = budgets.find((x) => !used.has(x) && names.includes(x.campaign));
+    if (!b) return '';
+    used.add(b);
+    return budgetHtml(b);
+  };
   const campBlock = (c) =>
-    `<details class="panel tree sec-campaign" open>${levelHead('campaign', 'Campaign', c.item ? 1 : 0, nodeName(c))}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${c.adsets.map(adsetBlock).join('')}</details>`;
+    `<details class="panel tree sec-campaign" open>${levelHead('campaign', 'Campaign', c.item ? 1 : 0, nodeName(c))}${c.item ? one(c.item) : existingCard('campaign', c.existing, c.adsets.some((x) => x.item?.isCreate) ? 'new ad sets go into this campaign' : null, plan)}${budgetFor(c)}${c.adsets.map(adsetBlock).join('')}</details>`;
+  const camps = t.campaigns.map(campBlock).join('');
   const other = t.other.length ? `<details class="panel tree sec-other" open>${levelHead('other', 'Other', t.other.length)}${t.other.map(card).join('')}</details>` : '';
-  return t.campaigns.map(campBlock).join('') + other;
+  const loose = budgets.filter((b) => !used.has(b));
+  const looseHtml = loose.length ? `<section class="panel info info-budget"><h2>Budget</h2>${loose.map((b) => budgetHtml(b, true)).join('')}</section>` : '';
+  return looseHtml + camps + other;
 }
 
 // Trạng thái plan trên trang duyệt (tiếng Anh như Ads Manager).

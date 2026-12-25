@@ -204,12 +204,12 @@ describe('Luồng plan → duyệt → apply qua HTTP', () => {
     assert.match(list, /rel="manifest"/);
     const detail = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
     assert.match(detail, /class="bar"/);
-    // phần đầu chung: Ngân sách → Tài khoản quảng cáo → Page, rồi Campaign / Ad set / Ad
+    // phần đầu chung chỉ còn Tài khoản quảng cáo, rồi Campaign / Ad set / Ad; ngân sách nằm trong khung campaign, không còn phần Page
     const order = [...detail.matchAll(/class="(?:panel info info|panel tree sec|lvb lvb-\w+ sec)-(\w+)"/g)].map((m) => m[1]);
-    assert.deepEqual(order, ['summary', 'budget', 'account', 'page', 'campaign']);
-    assert.match(detail, /No budget found in the budget sheet/);
+    assert.deepEqual(order, ['summary', 'account', 'campaign']);
+    assert.match(detail, /sec-campaign"[\s\S]*op-budget[\s\S]*No budget found in the budget sheet/);
     assert.match(detail, new RegExp(`act_${cfg.accountId}`));
-    assert.match(detail, /No new post in this plan/);
+    assert.doesNotMatch(detail, /info-page|No new post in this plan/);
     // không còn phần đầu (dải môi trường, dòng tài khoản, tiêu đề plan) và link Dừng khẩn cấp; đồng hồ đếm ngược thay vào
     assert.doesNotMatch(detail, /class="envbar"|class="ctx"|href="\/halt"/);
     assert.match(detail, /id="cd" class="cd" data-exp="[^"]+">Expires in 0[45]:\d\d</);
