@@ -27,7 +27,7 @@ const vnText = (ms) => {
  *  - Post ở mức chuẩn mà tụt xa: gợi ý mức đuổi theo S18 (tăng quá bước 20% cần người dùng yêu cầu force).
  *  - Post có ngày dừng: dự kiến tới ngày dừng có qua short_target không.
  */
-export function reviewAdsets(s, { adsets, now }) {
+export function reviewAdsets(s, { adsets, now, cap = null }) {
   const today = vnDay(now);
   const last = new Date(Date.UTC(today.y, today.m, 0)).getUTCDate();
   const daysLeft = last - today.d + 1; // tính cả hôm nay
@@ -51,10 +51,16 @@ export function reviewAdsets(s, { adsets, now }) {
       const end = vnDay(Date.parse(a.end_time));
       const left = end.y === today.y && end.m === today.m ? Math.max(0, end.d - today.d + 1) : daysLeft;
       const projected = a.spent + d * left;
-      if (projected >= s.shortTarget) return { ...out, kind: 'ok', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)} đến ngày dừng, qua mức ${formatVnd(s.shortTarget)}. Giữ.` };
-      const need = left > 0 ? Math.min(s.max, ceilTo((s.shortTarget - a.spent) / left, s.shortRound)) : null;
-      if (!need || need <= d) return { ...out, kind: 'warn', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, không đạt ${formatVnd(s.shortTarget)} và không còn tăng được trong mức ${formatVnd(s.max)}.` };
-      return { ...out, kind: 'raise', amount: need, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, chưa qua ${formatVnd(s.shortTarget)}. Gợi ý ${formatVnd(need)}/ngày cho ${left} ngày còn lại.` };
+      const want = `${formatVnd(s.shortTarget)}–${formatVnd(s.shortMaxTotal)}`;
+      if (projected > s.shortMaxTotal && d > s.base && left > 0) {
+        // Chi quá tay: hạ để tổng về gần shortTarget (không dưới mức chuẩn).
+        const amount = Math.max(s.base, ceilTo(Math.max(0, s.shortTarget - a.spent) / left, s.shortRound));
+        if (amount < d) return { ...out, kind: 'lower', amount, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, vượt mức mong muốn ${want}. Gợi ý hạ còn ${formatVnd(amount)}/ngày cho ${left} ngày còn lại.` };
+      }
+      if (projected >= s.shortTarget) return { ...out, kind: 'ok', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)} đến ngày dừng (mong muốn ${want}). Giữ.` };
+      const need = left > 0 ? Math.min(cap ?? Infinity, ceilTo((s.shortTarget - a.spent) / left, s.shortRound)) : null;
+      if (!need || need <= d) return { ...out, kind: 'warn', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, không đạt ${formatVnd(s.shortTarget)} và không còn tăng được trong trần ngân sách ngày.` };
+      return { ...out, kind: 'raise', amount: need, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, chưa qua ${formatVnd(s.shortTarget)}. Gợi ý ${formatVnd(need)}/ngày cho ${left} ngày còn lại (post có ngày dừng được vượt ${formatVnd(s.max)}).` };
     }
     if (reference === null) return { ...out, kind: 'ok', advice: 'Chưa có post để so.' };
     const gap = reference - a.spent; // dương: còn thiếu so với mức chung
@@ -97,7 +103,7 @@ export async function reviewCampaignSpend(client, cfg, store, campaignId, { now 
     const lastAgentChange = store && typeof store.lastBudgetChange === 'function' ? await store.lastBudgetChange(String(a.id)) : null;
     adsets.push({ ...a, id: String(a.id), spent: spend.get(String(a.id)) ?? 0, lastAgentChange });
   }
-  return { campaign: { id: String(t.id), name: t.name, status: t.status, effective_status: t.effective_status }, since, until, ...reviewAdsets(s, { adsets, now }) };
+  return { campaign: { id: String(t.id), name: t.name, status: t.status, effective_status: t.effective_status }, since, until, ...reviewAdsets(s, { adsets, now, cap: cfg.maxDailyBudget }) };
 }
 
 const KIND = { lower: '⬇ Hạ', raise: '⬆ Tăng', ok: '✓ Giữ', warn: '⚠', skip: '–' };

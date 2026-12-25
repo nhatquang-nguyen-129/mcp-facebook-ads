@@ -139,7 +139,7 @@ async function findCampaigns(client, cfg, name) {
 }
 
 /**
- * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, now? }
+ * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, lastDayConfirmed?, now? }
  * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
  * trackByUser: true khi người dùng nói rõ track (không nhắc gợi ý HeroSKU…).
  * advantageAudience: true/false theo yêu cầu người dùng, bỏ trống => mặc định của rule (tắt).
@@ -266,6 +266,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (sg) {
       const startDay = start.startTime ? Number(start.startTime.slice(8, 10)) : vnParts(now).d;
       const endDay = endTime ? Number(String(opts.endDate).slice(8, 10)) : null;
+      // Bài có ngày dừng mà chỉ còn chạy đúng ngày cuối: thường không set, phải hỏi người dùng (adset.md S18 c).
+      if (endDay && endDay === startDay && sg.shortConfirmLastDay && opts.lastDayConfirmed !== true) {
+        throw new Error(`Bài có ngày dừng ${opts.endDate} nhưng ad set chỉ còn chạy đúng ngày cuối${start.startTime ? ` (lập plan sau ${pa.lateStartHour}:00 nên bắt đầu 00:00 hôm sau)` : ''}: thường không set bài này (S18 c). Hỏi người dùng có chắc chắn set không, DỪNG chờ câu trả lời; người dùng đồng ý rõ ràng thì gọi lại với last_day_confirmed = true.`);
+      }
       let running = null;
       if (existing && !endDay) {
         try {
@@ -281,7 +285,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       const base = formatVnd(sg.base);
       const why =
         suggestion.kind === 'short'
-          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, từ ${base} đến ${formatVnd(sg.max)}; dự kiến ${formatVnd(suggestion.total)}${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)}`}`
+          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì chạm trần ngân sách ngày của tài khoản`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
           : suggestion.kind === 'base'
           ? `mức chuẩn, không có khoảng cách cần đuổi`
           : `${suggestion.posts ? `${suggestion.posts} post đang chạy trong camp đã chi trung bình ${formatVnd(suggestion.gap)}` : `camp chưa có post nào đang chạy: coi như đuổi một post chạy ${base}/ngày từ đầu tháng (${formatVnd(suggestion.gap)})`}; ${base} + ${formatVnd(suggestion.gap)} ÷ ${suggestion.window} ngày, làm tròn lên ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}; ${
@@ -292,7 +296,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       if (userDaily === null) notes.push(`Ngân sách ngày gợi ý ${formatVnd(daily)} (adset.md S18): ${why}.`);
       else if (userDaily !== suggestion.amount) notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}; gợi ý theo S18 là ${formatVnd(suggestion.amount)} (${why}).`);
       else notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}, trùng gợi ý S18 (${why}).`);
-      if (userDaily !== null && userDaily > sg.max) warnings.push(`Ngân sách ngày ${formatVnd(userDaily)} vượt mức ${formatVnd(sg.max)} của S18/S19: chỉ đặt khi người dùng yêu cầu rõ.`);
+      if (userDaily !== null && suggestion.kind !== 'short' && userDaily > sg.max) warnings.push(`Ngân sách ngày ${formatVnd(userDaily)} vượt mức ${formatVnd(sg.max)} của S18/S19: chỉ đặt khi người dùng yêu cầu rõ.`);
+      if (userDaily !== null && suggestion.kind === 'short' && userDaily * suggestion.days > sg.shortMaxTotal) warnings.push(`Post có ngày dừng: ${formatVnd(userDaily)} × ${suggestion.days} ngày = ${formatVnd(userDaily * suggestion.days)}, vượt mức mong muốn ${formatVnd(sg.shortMaxTotal)} (S18 c).`);
+      if (userDaily === null && suggestion.kind === 'short' && suggestion.over) warnings.push(`Post có ngày dừng chạy ${suggestion.days} ngày: giữ sàn ${base}/ngày nên dự kiến ${formatVnd(suggestion.total)}, vượt mức mong muốn ${formatVnd(sg.shortMaxTotal)} (S18 c).`);
     }
   }
 

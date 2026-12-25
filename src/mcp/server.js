@@ -229,6 +229,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
         'Tool tự tìm dòng ngân sách (có thể xem trước bằng read_budget). Không tìm được dòng: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id. ' +
+        'Bài có ngày dừng mà chỉ còn chạy đúng ngày cuối: tool dừng, hỏi người dùng có chắc chắn set không, chỉ đặt last_day_confirmed = true khi người dùng đồng ý rõ ràng. ' +
         'Page tỉnh (C28, mọi Page không phải Page chính): người dùng phải nói tên Page cụ thể, chỉ nói "page tỉnh" thì hỏi Page nào; camp track Local của đúng tỉnh, 1 camp mỗi loại mỗi tháng, ad set location = mã tỉnh của Page (ví dụ HPG). ' +
         'Phiên livestream (C27): truyền live; luôn tạo camp mới 1-1-1 kể cả khi đã có camp live trùng tên, ngân sách trọn đời kèm giờ kết thúc, chạy ngay, không spend_cap. ' +
         'Tên camp live: Engage|…|ThruPlay|<track>|<pillar>|Livestream; ad set ghi format Live (ví dụ NAT|All|2244|Broad|Live|PRM|Catalog|PWD|Mixed), không ghi Video hay Post. Người dùng không nêu giờ kết thúc hoặc ngân sách thì PHẢI hỏi, không tự đoán. ' +
@@ -255,6 +256,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set. Chỉ truyền khi người dùng nêu số; bỏ trống thì tool gợi ý theo rule (S18: đuổi số đã chi của các post đang chạy trong camp, tối đa 400.000)'),
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
         no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
+        last_day_confirmed: z.boolean().optional().describe('Bài có ngày dừng chỉ còn chạy đúng ngày cuối: người dùng đã đồng ý rõ ràng vẫn set'),
         live: z
           .object({
             lifetime_budget_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ngân sách trọn đời của ad set live, người dùng nêu'),
@@ -280,6 +282,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         dailyBudget: a.daily_budget_vnd,
         endDate: a.end_date,
         noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
+        lastDayConfirmed: a.last_day_confirmed === true,
         live: a.live ? { lifetimeBudget: a.live.lifetime_budget_vnd, endTime: a.live.end_time } : undefined,
         budgetLookup: budget,
       });

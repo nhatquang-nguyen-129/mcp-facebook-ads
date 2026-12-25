@@ -27,7 +27,7 @@ const DEC = { y: 2026, m: 12, cap: 2_000_000 };
 
 describe('post-ads.json budget_suggestion', () => {
   test('bản trong rules: chuẩn 100.000, tối đa 400.000, làm tròn 50.000, đuổi 7 ngày, post ngắn 1.000.000, chặn 48 giờ', () => {
-    assert.deepEqual({ ...S }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortRound: 10_000, minChangeHours: 48 });
+    assert.deepEqual({ ...S }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48 });
   });
   test('từ chối cấu hình sai; không khai báo thì null', () => {
     assert.throws(() => postAds((j) => { j.budget_suggestion.max = 50_000; }), /max/);
@@ -70,12 +70,24 @@ describe('suggestDailyBudget (S18)', () => {
   test('không vượt trần ngân sách ngày của tài khoản', () => {
     assert.equal(suggestDailyBudget(S, { ...DEC, cap: 200_000, startDay: 25, running: [2_400_000] }).amount, 200_000);
   });
-  test('post có ngày dừng: 1.000.000 ÷ số ngày, làm tròn lên 10.000, từ 100.000 đến 400.000', () => {
+  test('post có ngày dừng: 1.000.000 ÷ số ngày, làm tròn lên 10.000, sàn 100.000, được vượt 400.000 (chỉ trần tài khoản)', () => {
     assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 12 }).amount, 340_000); // 3 ngày: 333.333 → 340.000
-    assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 29 }).amount, 100_000); // 20 ngày: 50.000 → sàn 100.000
+    const two = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 11 });
+    assert.equal(two.amount, 500_000); // 2 ngày: vượt 400.000 được
+    assert.equal(two.over, false);
     const one = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 10 });
-    assert.equal(one.amount, 400_000);
-    assert.equal(one.reached, false);
+    assert.equal(one.amount, 1_000_000);
+    assert.equal(one.reached, true);
+    const capped = suggestDailyBudget(S, { ...DEC, cap: 800_000, startDay: 10, endDay: 10 });
+    assert.equal(capped.amount, 800_000);
+    assert.equal(capped.reached, false);
+  });
+  test('post có ngày dừng kéo dài: giữ sàn 100.000, tổng vượt 1.500.000 thì đánh dấu (người dùng chốt 2026-12-25)', () => {
+    const r = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 29 }); // 20 ngày
+    assert.equal(r.amount, 100_000);
+    assert.equal(r.total, 2_000_000);
+    assert.equal(r.over, true);
+    assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 24 }).over, false); // 15 ngày = 1.500.000
   });
 });
 
@@ -136,6 +148,36 @@ describe('plan_post_ads dùng gợi ý', () => {
     const plan = await build({}, { failInsights: true });
     assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '250000'); // 100k × 10 ngày ÷ 7 → 242k → 250k
     assert.ok(plan.warnings.some((w) => /Không đọc được số đã chi/.test(w)));
+  });
+});
+
+describe('plan_post_ads: bài có ngày dừng', () => {
+  const ADSET = 'NAT|All|2244|Broad|Post|PRM|Announcement|Other|HotDeal';
+  const POST = { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'photo' }] } };
+  const cfg = () => testConfig({ allowCreate: true, postAds: postAds() });
+  const cl = () => ({ async get() { return POST; }, async getAll() { return []; } });
+  const build = (over) => buildPostAdsPlan(cl(), cfg(), { post: '999888_1', campaignName: CAT, adsetName: ADSET, noBudgetRowConfirmed: true, ...over });
+  test('chỉ còn chạy đúng ngày cuối: dừng, hỏi người dùng; xác nhận rồi thì đặt đủ 1.000.000 trong ngày', async () => {
+    const day = Date.parse('2026-12-20T03:00:00Z'); // 10:00 ngày 20
+    await assert.rejects(build({ now: day, endDate: '2026-12-20' }), /chỉ còn chạy đúng ngày cuối.*last_day_confirmed/);
+    const late = Date.parse('2026-12-19T14:00:00Z'); // 21:00 ngày 19 → chạy từ 00:00 ngày 20
+    await assert.rejects(build({ now: late, endDate: '2026-12-20' }), /sau 20:00/);
+    const plan = await build({ now: day, endDate: '2026-12-20', lastDayConfirmed: true });
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '1000000');
+  });
+  test('2 ngày: 500.000/ngày, không cảnh báo vượt 400.000', async () => {
+    const plan = await build({ now: Date.parse('2026-12-20T03:00:00Z'), endDate: '2026-12-21' });
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '500000');
+    assert.ok(!plan.warnings.some((w) => /400\.000/.test(w)), plan.warnings.join('\n'));
+  });
+  test('kéo dài 20 ngày: sàn 100.000, cảnh báo tổng vượt 1.500.000', async () => {
+    const plan = await build({ now: Date.parse('2026-12-10T03:00:00Z'), endDate: '2026-12-29' });
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '100000');
+    assert.ok(plan.warnings.some((w) => /2\.000\.000 ₫, vượt mức mong muốn 1\.500\.000 ₫/.test(w)), plan.warnings.join('\n'));
+  });
+  test('người dùng nêu số làm tổng vượt 1.500.000: cảnh báo', async () => {
+    const plan = await build({ now: Date.parse('2026-12-20T03:00:00Z'), endDate: '2026-12-22', dailyBudget: 600_000 });
+    assert.ok(plan.warnings.some((w) => /600\.000 ₫ × 3 ngày = 1\.800\.000 ₫/.test(w)));
   });
 });
 

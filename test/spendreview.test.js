@@ -5,7 +5,7 @@ import { reviewAdsets, reviewCampaignSpend, spendReviewMarkdown } from '../src/c
 import { createMemoryStore } from '../src/store/memory.js';
 import { testConfig, CAT } from './helpers.js';
 
-const S = { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortRound: 10_000, minChangeHours: 48 };
+const S = { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48 };
 const NOW = Date.parse('2026-12-20T03:00:00Z'); // 10:00 ngày 20 giờ VN, còn 12 ngày
 const OLD = '2026-12-01T00:00:00+0700';
 const a = (id, daily, spent, over = {}) => ({ id, name: `as${id}`, effective_status: 'ACTIVE', daily_budget: String(daily), spent, created_time: OLD, ...over });
@@ -51,6 +51,16 @@ describe('reviewAdsets', () => {
     const low = reviewAdsets(S, { adsets: [a('5', 100_000, 400_000, { end_time: '2026-12-22T23:59:00+0700' })], now: NOW });
     assert.equal(row(low, '5').kind, 'raise');
     assert.equal(row(low, '5').amount, 200_000); // (1tr − 400k) ÷ 3 = 200k
+  });
+  test('post có ngày dừng chi quá tay (dự kiến vượt 1.500.000): gợi ý hạ để tổng về gần 1.000.000', () => {
+    const r = reviewAdsets(S, { adsets: [a('5', 500_000, 600_000, { end_time: '2026-12-22T23:59:00+0700' })], now: NOW });
+    const x = row(r, '5'); // 600k + 500k × 3 = 2,1tr
+    assert.equal(x.kind, 'lower');
+    assert.equal(x.amount, 140_000); // (1tr − 600k) ÷ 3 = 133.333 → 140.000
+  });
+  test('post có ngày dừng thiếu nhiều: gợi ý được vượt 400.000', () => {
+    const r = reviewAdsets(S, { adsets: [a('5', 100_000, 100_000, { end_time: '2026-12-21T23:59:00+0700' })], now: NOW, cap: 2_000_000 });
+    assert.equal(row(r, '5').amount, 450_000); // (1tr − 100k) ÷ 2 ngày
   });
   test('ad set tắt và ad set Livestream (trọn đời) bỏ qua', () => {
     const r = reviewAdsets(S, { adsets: [a('6', 100_000, 0, { effective_status: 'PAUSED' }), { id: '7', name: 'live', effective_status: 'ACTIVE', lifetime_budget: '5000000', spent: 100_000 }], now: NOW });

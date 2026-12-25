@@ -135,11 +135,13 @@ export function parsePostAds(json) {
   let budgetSuggestion = null;
   if (json.budget_suggestion !== undefined) {
     const b = obj(json.budget_suggestion, 'budget_suggestion');
-    for (const k of ['max', 'round', 'catch_up_days', 'short_target', 'short_round', 'min_change_hours']) {
+    for (const k of ['max', 'round', 'catch_up_days', 'short_target', 'short_max_total', 'short_round', 'min_change_hours']) {
       if (!Number.isSafeInteger(b[k]) || b[k] <= 0) bad(`budget_suggestion.${k} phải là số nguyên dương.`);
     }
     if (b.max < budget) bad('budget_suggestion.max phải ≥ default_daily_budget.');
-    budgetSuggestion = Object.freeze({ base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortRound: b.short_round, minChangeHours: b.min_change_hours });
+    if (b.short_max_total < b.short_target) bad('budget_suggestion.short_max_total phải ≥ short_target.');
+    if (b.short_confirm_last_day !== undefined && typeof b.short_confirm_last_day !== 'boolean') bad('budget_suggestion.short_confirm_last_day phải là true hoặc false.');
+    budgetSuggestion = Object.freeze({ base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortMaxTotal: b.short_max_total, shortRound: b.short_round, shortConfirmLastDay: b.short_confirm_last_day === true, minChangeHours: b.min_change_hours });
   }
   const late = json.late_start_hour;
   if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
