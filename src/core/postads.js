@@ -203,6 +203,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const outside = regions.filter((r) => !campaignRegions.includes(r));
   if (outside.length) throw new Error(`Location ${locCode} của ad set vượt ra ngoài vùng ${cParts[cn.region]} của campaign.`);
   const provinces = regions.flatMap((r) => pa.provinces[r]);
+  // S11: mặc định location = region của campaign; người dùng cho bài chạy hẹp hơn (ví dụ camp NAT, bài chạy NOR) thì ad set theo người dùng.
+  const narrower = locCode !== cParts[cn.region];
   const noKey = provinces.filter((p) => !p.key).map((p) => p.name);
   if (noKey.length) {
     throw new Error(`Chưa có mã tỉnh của Meta cho: ${noKey.join(', ')}. Tra bằng search_locations, người dùng xác nhận rồi điền vào post-ads.json (provinces). Không chọn cả nước thay thế.`);
@@ -323,6 +325,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   };
   notes.push(`Advantage+ audience: ${audienceOn ? 'bật' : 'tắt'}${opts.advantageAudience === undefined ? ' (mặc định của rule)' : ' (theo yêu cầu)'}.`);
   notes.push(Object.keys(manual).length ? `Placement thủ công theo yêu cầu (tắt Advantage+ placements): ${placementText(manual)}.` : `Advantage+ placements: bật${opts.placements ? '' : ' (mặc định của rule)'}.`);
+  if (narrower) notes.push(`Vị trí: ad set chạy ${locCode} (${provinces.length} tỉnh), hẹp hơn region ${cParts[cn.region]} của campaign, theo yêu cầu người dùng (adset.md S11).`);
+  else notes.push(`Vị trí: ad set chạy đủ region ${locCode} của campaign (${provinces.length} tỉnh, mặc định S11).`);
   if (live) notes.push(`Livestream: chạy ngay khi bật (bỏ qua giờ cắt ${pa.lateStartHour}:00), kết thúc ${liveEnd.text} (giờ VN), ngân sách trọn đời ${formatVnd(lifetime)}.`);
   else if (endTime) notes.push(`Ngày kết thúc theo yêu cầu: ad set dừng lúc 23:59 ngày ${opts.endDate} (giờ VN).`);
   else notes.push('Không có ngày kết thúc (end_time): mặc định cho bài AWO và PRM không nêu ngày kết thúc. Camp chỉ chạy trong tháng, cuối tháng tắt qua plan.');

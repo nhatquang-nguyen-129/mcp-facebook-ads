@@ -109,6 +109,21 @@ describe('giờ bắt đầu (lịch chạy, giờ VN)', () => {
 });
 
 describe('plan_post_ads', () => {
+  test('location của ad set theo yêu cầu người dùng, không theo region của campaign (S11)', async () => {
+    // camp NAT, bài chạy NOR: ad set chỉ chọn 9 tỉnh miền Bắc
+    const plan = await build(setup(), { adsetName: ADSET.replace(/^NAT/, 'NOR') });
+    const as = plan.ops.find((o) => o.ref === 'adset').params;
+    assert.equal(as.targeting.geo_locations.regions.length, 9);
+    assert.ok(plan.notes.some((n) => /ad set chạy NOR \(9 tỉnh\), hẹp hơn region NAT/.test(n)));
+    // mặc định: location trùng region
+    const def = await build(setup());
+    assert.ok(def.notes.some((n) => /chạy đủ region NAT/.test(n)));
+    // vượt ra ngoài region của camp thì từ chối
+    const NOR_CAMP = CAT.replace('|NAT|', '|NOR|');
+    await assert.rejects(build(setup(), { campaignName: NOR_CAMP, adsetName: ADSET.replace(/^NAT/, 'SOU') }), /vượt ra ngoài vùng NOR/);
+    await assert.rejects(build(setup(), { campaignName: NOR_CAMP }), /vượt ra ngoài vùng NOR/);
+  });
+
   test('chưa có campaign: tạo campaign + ad set + creative + ad, tất cả PAUSED', async () => {
     const plan = await build(setup());
     assert.deepEqual(plan.ops.map((o) => o.path.split('/').pop()), ['campaigns', 'adsets', 'adcreatives', 'ads']);

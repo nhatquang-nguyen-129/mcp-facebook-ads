@@ -219,7 +219,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
         campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
-        adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn'),
+        adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy miền khác nằm trong region (ví dụ camp NAT, bài chạy NOR) thì ghi location theo người dùng, không theo camp'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
         advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
         placements: z
