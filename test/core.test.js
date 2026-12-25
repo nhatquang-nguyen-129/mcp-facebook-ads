@@ -233,7 +233,7 @@ describe('Apply: tạo ad đối chiếu Page của bài với track của camp 
       ...base,
       action: 'create-post-ad',
       ops: [
-        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000' }, force: false },
+        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000', targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } } }, force: false },
         { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId, url_tags: cfg.adDefaults.urlTags, contextual_multi_ads: { enroll_status: 'OPT_OUT' } }, force: false },
         { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' }, tracking_specs: cfg.adDefaults.trackingSpecs }, force: false },
       ],

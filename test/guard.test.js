@@ -18,6 +18,7 @@ const update = (params, target = adset(), force = false) =>
   assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params, force }, ctx(target));
 const create = (edge, params) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, ctx());
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
+const TGT = { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } };
 const LINK_OK = { campaignName: CAT, objectStoryId: '999888_1' };
 // Creative hợp lệ tối thiểu theo Use existing post: bài có sẵn + url_tags cố định + tắt multi-advertiser ads.
 const CR = (over = {}) => ({ name: '[AI] Ad', object_story_id: '999888_1', url_tags: URL_TAGS, contextual_multi_ads: { enroll_status: 'OPT_OUT' }, ...over });
@@ -48,16 +49,16 @@ describe('VND: tiền tệ không thập phân, không nhân 100', () => {
   });
   test('guard so trần bằng VNĐ thô: 500.000 ₫ hợp lệ, không bị hiểu thành 50.000.000', () => {
     assert.doesNotThrow(() =>
-      create('adsets', { name: '[AI] a', status: 'PAUSED', daily_budget: '500000', campaign_id: '$ref:b1.campaign' })
+      create('adsets', { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: '500000', campaign_id: '$ref:b1.campaign' })
     );
     // nếu code nhân 100 thì 20.000 ₫ thành 2.000.000 và vẫn qua — kiểm tra chiều ngược: 2.000.000 đúng trần thì qua
-    assert.doesNotThrow(() => create('adsets', { name: '[AI] a', status: 'PAUSED', daily_budget: 2_000_000 }));
+    assert.doesNotThrow(() => create('adsets', { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 2_000_000 }));
   });
 });
 
 describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   test('tạo mới vượt trần bị chặn', () => {
-    rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', daily_budget: 2_000_001 }), 'BUDGET_CAP');
+    rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 2_000_001 }), 'BUDGET_CAP');
   });
   test('cập nhật vượt trần bị chặn kể cả --force', () => {
     const t = adset({ daily_budget: '1900000' });
@@ -139,7 +140,7 @@ describe('Endpoint cấm', () => {
     rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'PAUSED' } }, ctx(undefined)), 'TARGET_UNKNOWN');
   });
   test('4 edge tạo mới hợp lệ được phép', () => {
-    for (const edge of ['campaigns', 'adsets']) assert.doesNotThrow(() => create(edge, { name: 'x', status: 'PAUSED' }));
+    for (const edge of ['campaigns', 'adsets']) assert.doesNotThrow(() => create(edge, { name: 'x', status: 'PAUSED', ...(edge === 'adsets' ? { targeting: TGT } : {}) }));
     assert.doesNotThrow(() => createAd(AD_OK));
     assert.doesNotThrow(() => create('adcreatives', CR({ name: '[AI] Ad', object_story_id: '999888_2' })));
   });
@@ -156,7 +157,7 @@ describe('Field cấm', () => {
   test('field hợp lệ được phép', () => {
     assert.doesNotThrow(() => update({ status: 'ACTIVE' }));
     assert.doesNotThrow(() => update({ name: '[AI] Q1 v2' }));
-    assert.doesNotThrow(() => update({ targeting: { age_min: 25 } }));
+    assert.doesNotThrow(() => update({ targeting: { age_min: 25, targeting_automation: { advantage_audience: 0 } } }));
     assert.doesNotThrow(() => update({ end_time: '2026-12-31T23:59:00+0700' }));
   });
   test('end_time trong quá khứ bị chặn', () => rejects(() => update({ end_time: '2020-01-01T00:00:00+0700' }), 'INVALID_TIME'));
@@ -178,8 +179,21 @@ describe('Field cấm', () => {
   });
   test('tạo mới có field thanh toán bị chặn; spend_cap chỉ được ở campaign', () => {
     rejects(() => create('campaigns', { name: '[AI] c', status: 'PAUSED', funding_source: '1' }), 'FORBIDDEN_FIELD');
-    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', spend_cap: '5000000' }), 'FORBIDDEN_FIELD');
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', targeting: TGT, daily_budget: '100000', spend_cap: '5000000' }), 'FORBIDDEN_FIELD');
     assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED', spend_cap: '5000000' }));
+  });
+
+  describe('Advantage+ audience luôn tắt (S7)', () => {
+    test('tạo ad set thiếu targeting, thiếu advantage_audience hoặc bật => chặn', () => {
+      rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000' }), 'INVALID_PARAMS');
+      rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { geo_locations: { countries: ['VN'] } } }), 'ADVANTAGE_AUDIENCE');
+      rejects(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: { ...TGT, targeting_automation: { advantage_audience: 1 } } }), 'ADVANTAGE_AUDIENCE');
+      assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', daily_budget: '100000', targeting: JSON.stringify(TGT) }));
+    });
+    test('sửa targeting cũng phải giữ advantage_audience = 0', () => {
+      rejects(() => update({ targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 1 } } }), 'ADVANTAGE_AUDIENCE');
+      assert.doesNotThrow(() => update({ targeting: TGT }));
+    });
   });
 
   describe('Campaign spending limit (C6, C19, C22)', () => {
@@ -218,7 +232,7 @@ describe('Field cấm', () => {
   });
   test('tạo campaign / ad set / creative không bắt tiền tố', () => {
     assert.doesNotThrow(() => create('campaigns', { name: 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot', status: 'PAUSED' }));
-    assert.doesNotThrow(() => create('adsets', { name: 'NAT|Catalog', status: 'PAUSED' }));
+    assert.doesNotThrow(() => create('adsets', { name: 'NAT|Catalog', status: 'PAUSED', targeting: TGT }));
     assert.doesNotThrow(() => create('adcreatives', CR({ name: 'Bỉm tháng 12', object_story_id: '777666_2' })));
   });
 });
@@ -358,7 +372,7 @@ describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', 
   test('campaign không có ngân sách, ad set không dùng lifetime_budget', () => {
     rejects(() => create('campaigns', { name: CAT, status: 'PAUSED', daily_budget: '500000' }), 'BUDGET_LEVEL');
     rejects(() => create('campaigns', { name: CAT, status: 'PAUSED', lifetime_budget: '500000' }), 'BUDGET_LEVEL');
-    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', lifetime_budget: 1_000_000 }), 'BUDGET_LEVEL');
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', targeting: TGT, lifetime_budget: 1_000_000 }), 'BUDGET_LEVEL');
     assert.doesNotThrow(() => create('campaigns', { name: CAT, status: 'PAUSED' }));
   });
   test('tạo campaign chỉ trong track được phép', () => {
@@ -372,8 +386,8 @@ describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', 
     rejects(() => createIn(cfg, 'ads', AD_OK, { campaignName: 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot', objectStoryId: '999888_1' }), 'OUT_OF_SCOPE');
   });
   test('ad set tạo mới có end_time thì phải ở tương lai', () => {
-    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', end_time: new Date(NOW - 1000).toISOString() }), 'INVALID_TIME');
-    assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', end_time: new Date(NOW + 86_400_000).toISOString() }));
+    rejects(() => create('adsets', { name: 'a', status: 'PAUSED', targeting: TGT, end_time: new Date(NOW - 1000).toISOString() }), 'INVALID_TIME');
+    assert.doesNotThrow(() => create('adsets', { name: 'a', status: 'PAUSED', targeting: TGT, end_time: new Date(NOW + 86_400_000).toISOString() }));
   });
   test('giai đoạn chưa mở tạo mới vẫn chặn', () => {
     rejects(() => createIn({ ...SCOPED, scope: { tracks: ['Category'], fields: null, create: false } }, 'campaigns', { name: CAT, status: 'PAUSED' }), 'OUT_OF_SCOPE');

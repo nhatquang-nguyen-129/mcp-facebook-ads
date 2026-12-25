@@ -260,6 +260,18 @@ function checkSpendCap(value, cfg, where) {
   }
 }
 
+/**
+ * Advantage+ audience luôn tắt (adset.md S7): targeting của ad set phải ghi rõ targeting_automation.advantage_audience = 0.
+ * Thiếu thì Meta có thể tự bật theo mặc định nên cũng chặn. Advantage+ chỉ dùng cho placement (S9: không gửi danh sách placement).
+ */
+function checkAdvantageAudience(targeting, where) {
+  const t = typeof targeting === 'string' ? safeJson(targeting) : targeting;
+  if (!t || typeof t !== 'object' || Array.isArray(t)) fail('INVALID_PARAMS', `${where}: cần targeting (object JSON).`);
+  if (t.targeting_automation?.advantage_audience !== 0) {
+    fail('ADVANTAGE_AUDIENCE', `${where}: Advantage+ audience phải tắt, gửi targeting.targeting_automation.advantage_audience = 0 (adset.md S7). Nhận: ${JSON.stringify(t.targeting_automation ?? null)}.`);
+  }
+}
+
 function checkGuardConfig(cfg) {
   if (!cfg || !Number.isSafeInteger(cfg.maxDailyBudget) || cfg.maxDailyBudget <= 0) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
   if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
@@ -312,6 +324,7 @@ export function assertWriteAllowed(req, ctx) {
       for (const f of BUDGET_FIELDS) if (f in params) fail('BUDGET_LEVEL', `Tạo campaign: không đặt ${f} ở campaign, ngân sách là ngân sách ngày ở ad set.`);
     }
     if (ep.edge === 'adsets' && 'lifetime_budget' in params) fail('BUDGET_LEVEL', 'Tạo ad set: không dùng lifetime_budget, chỉ daily_budget.');
+    if (ep.edge === 'adsets') checkAdvantageAudience(params.targeting, 'Tạo ad set');
     if (ep.edge === 'adsets' && 'end_time' in params) {
       const t = parseTime(params.end_time, 'end_time');
       if (t === null || t <= now) fail('INVALID_TIME', 'Tạo ad set: end_time phải là thời điểm trong tương lai.');
@@ -396,6 +409,8 @@ export function assertWriteAllowed(req, ctx) {
   if ('targeting' in params) {
     const t = typeof params.targeting === 'string' ? safeJson(params.targeting) : params.targeting;
     if (!t || typeof t !== 'object' || Array.isArray(t)) fail('INVALID_PARAMS', 'targeting phải là object JSON.');
+    if (target.type !== 'adset') fail('FORBIDDEN_FIELD', `targeting chỉ có ở ad set (nhận ${target.type}).`);
+    checkAdvantageAudience(t, `Ad set ${target.id}`);
   }
   return { kind: 'update', objectId: ep.objectId, type: target.type };
 }

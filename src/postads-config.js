@@ -115,7 +115,8 @@ export function parsePostAds(json) {
   const late = json.late_start_hour;
   if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
   if (typeof json.country_code !== 'string' || !/^[A-Z]{2}$/.test(json.country_code)) bad('country_code phải là mã quốc gia 2 chữ in hoa.');
-  if (json.advantage_audience !== 0 && json.advantage_audience !== 1) bad('advantage_audience phải là 0 hoặc 1.');
+  // Advantage+ audience luôn tắt (adset.md S7); guard cũng chặn nếu gửi khác 0.
+  if (json.advantage_audience !== 0) bad('advantage_audience phải là 0 (Advantage+ audience luôn tắt, chỉ dùng Advantage+ cho placement).');
 
   return Object.freeze({
     campaignName: Object.freeze(campaignName),
