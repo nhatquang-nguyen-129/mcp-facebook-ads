@@ -8,19 +8,19 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
 import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, pageInstagramRequiredForGuard, loadAdDefaults, loadAccount } from './pages.js';
 import { loadPostAds } from './postads-config.js';
+import { loadAgent } from './agent-config.js';
 import { loadBudgetSheet } from './budget.js';
 import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
   root: ROOT,
-  templates: join(ROOT, 'templates'),
   rules: join(ROOT, 'rules'),
 };
 
@@ -91,18 +91,53 @@ export function loadLogo(rulesDir) {
   return buf;
 }
 
-export function policyVersion(rulesDir) {
+/**
+ * Phiên bản bộ rule: version code + băm toàn bộ file trong thư mục rule của service. Đường dẫn băm tính từ gốc rules/
+ * (gồm cả {COMPANY}/{DEPARTMENT}), nên hai business có nội dung rule giống hệt nhau vẫn ra phiên bản khác nhau.
+ */
+export function policyVersion(rulesDir, rulesRoot = PATHS.rules) {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const h = createHash('sha256');
   const walk = (d) => {
     for (const name of readdirSync(d).sort()) {
       const p = join(d, name);
       if (statSync(p).isDirectory()) walk(p);
-      else h.update(relative(rulesDir, p)).update('\0').update(readFileSync(p)).update('\0');
+      else h.update(relative(rulesRoot, p).split(sep).join('/')).update('\0').update(readFileSync(p)).update('\0');
     }
   };
   walk(rulesDir);
   return `${pkg.version}+${h.digest('hex').slice(0, 12)}`;
+}
+
+/**
+ * Rule chỉ lấy từ đúng rules/{COMPANY}/{DEPARTMENT} (và accounts/{ACCOUNT}) theo biến môi trường của service.
+ * Không có thư mục thì từ chối khởi động: không có rule mặc định, không mượn rule của business hay phòng ban khác.
+ */
+export function assertRuleDirs(rules, dep) {
+  const label = deploymentLabel(dep);
+  if (!existsSync(rules.dir) || !statSync(rules.dir).isDirectory()) {
+    throw new Error(`Không có thư mục rule rules/${dep.company}/${dep.department} cho ${label}. Từ chối khởi động (không dùng rule của business khác).`);
+  }
+  if (!existsSync(rules.accountDir) || !statSync(rules.accountDir).isDirectory()) {
+    throw new Error(`Không có thư mục rule rules/${dep.company}/${dep.department}/accounts/${dep.account} cho ${label}. Từ chối khởi động.`);
+  }
+}
+
+/**
+ * Trần tiền từ biến môi trường: không đặt => def; 0 => null (không giới hạn); số nguyên dương => trần (VNĐ, chấp nhận dấu chấm ngàn).
+ */
+function capEnv(v, def, name) {
+  if (v === undefined || v === '') return def;
+  const s = String(v).replace(/\./g, '');
+  if (!/^\d+$/.test(s)) throw new Error(`${name} phải là số nguyên không âm (0 = không giới hạn).`);
+  return Number(s) === 0 ? null : Number(s);
+}
+
+const MAX_SESSION_DAYS = 90;
+function sessionDays(v) {
+  const d = intEnv(v, 30, 'SESSION_TTL_DAYS');
+  if (d > MAX_SESSION_DAYS) throw new Error(`SESSION_TTL_DAYS tối đa ${MAX_SESSION_DAYS}.`);
+  return d;
 }
 
 function intEnv(v, def, name) {
@@ -119,6 +154,7 @@ function intEnv(v, def, name) {
 export function buildConfig(secrets, env = process.env, { pages, adDefaults, account } = {}) {
   const deployment = checkEnvironment(env);
   const rules = rulePaths(PATHS.rules, deployment);
+  assertRuleDirs(rules, deployment);
   const acct = account ?? loadAccount(rules.accountDir);
   const token = (secrets.META_ACCESS_TOKEN || '').trim();
   if (!token) throw new Error('Secret token Meta trống (con người tự thêm trên Secret Manager).');
@@ -152,22 +188,26 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     accountLabel: acct.label,
     allowActivate: acct.allowActivate,
     allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
+    createStatus: acct.createStatus === 'ACTIVE' && acct.allowActivate === true ? 'ACTIVE' : 'PAUSED', // account.json create_status
     accountTracks: acct.tracks ?? null, // account.json tracks; thiếu => track mặc định của guard
     rules,
     logo: loadLogo(rules.dir), // brand/logo.png của business, hiện trên trang duyệt; thiếu => biểu tượng mặc định
     budgetSheet: loadBudgetSheet(rules.dir), // budget-sheet.json của business; thiếu => không đọc file ngân sách
     postAds: loadPostAds(rules.dir), // post-ads.json của business; thiếu => null, chưa lập plan chạy bài được
+    agent: loadAgent(rules.dir), // agent.json của business: hướng dẫn, mô tả tool thêm, mã rule trong thông báo; thiếu => rỗng
     pages: pages ?? loadPages(rules.accountDir),
     adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),
     budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
     apiVersion,
-    maxDailyBudget: intEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'),
+    maxDailyBudget: capEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'), // trần ngân sách ngày; 0 => không giới hạn (null)
     maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
+    maxLifetimeBudget: capEnv(env.META_MAX_LIFETIME_BUDGET, null, 'META_MAX_LIFETIME_BUDGET'), // trần ngân sách trọn đời (Livestream); không đặt hoặc 0 => không giới hạn (null)
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,
     allowedEmails,
     planTtlMinutes: intEnv(env.PLAN_TTL_MINUTES, 5, 'PLAN_TTL_MINUTES'), // link duyệt chỉ dùng được trong số phút này kể từ lúc lập plan
     maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
+    sessionTtlDays: sessionDays(env.SESSION_TTL_DAYS), // số ngày đăng nhập trang duyệt còn hiệu lực
     policyVersion: policyVersion(rules.dir),
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
     googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
@@ -181,6 +221,7 @@ export function guardConfig(cfg) {
     accountId: cfg.accountId,
     maxDailyBudget: cfg.maxDailyBudget,
     maxStepPct: cfg.maxStepPct,
+    maxLifetimeBudget: cfg.maxLifetimeBudget ?? null,
     namePrefix: cfg.namePrefix,
     pageIds: configuredPages(cfg.pages).map((p) => p.id),
     pagesByTrack: pagesByTrackForGuard(cfg.pages),
@@ -191,10 +232,17 @@ export function guardConfig(cfg) {
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
+    createActive: cfg.createStatus === 'ACTIVE' && cfg.allowActivate === true, // account.json create_status ACTIVE: cho tạo campaign / ad set / ad ở ACTIVE
     minSpendCap: cfg.budgetSheet?.minSpendCap ?? null, // budget-sheet.json min_spend_cap (C22)
     liveOptimizationGoal: cfg.postAds?.live?.optimizationGoal ?? null, // post-ads.json live: chỉ ad set live được dùng lifetime_budget (C27)
     scope: scopeFor(cfg),
   };
+}
+
+/** Cấu trúc tên campaign của business (post-ads.json campaign_name) cho guard và các bước đọc track / pillar; không có => null. */
+export function campaignNameShape(cfg) {
+  const cn = cfg.postAds?.campaignName;
+  return cn ? Object.freeze({ segments: cn.segments, track: cn.track, pillar: cn.pillar, legacySuffix: cn.legacySuffix ?? null }) : null;
 }
 
 /**
@@ -204,7 +252,9 @@ export function guardConfig(cfg) {
  */
 function scopeFor(cfg) {
   let base = cfg.scope ?? AGENT_SCOPE;
-  // account.json tracks thay danh sách track (ví dụ test: Category + HeroSKU); field được sửa giữ nguyên.
+  // Cấu trúc tên campaign lấy từ rule của business; scope truyền sẵn (test) mà có name thì giữ.
+  if (!base.name) base = Object.freeze({ ...base, name: campaignNameShape(cfg) });
+  // account.json tracks là danh sách track agent được làm; không khai báo => không track nào. Field được sửa giữ nguyên.
   if (Array.isArray(cfg.accountTracks) && base.tracks !== null) base = Object.freeze({ ...base, tracks: cfg.accountTracks });
   if (cfg.allowCreate !== true || base.create) return base;
   const fields = base.fields === null ? null : Object.freeze({ ...base.fields, campaign: Object.freeze([...new Set([...(base.fields.campaign ?? []), 'spend_cap'])]) });

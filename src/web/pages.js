@@ -15,13 +15,15 @@ import { redact } from '../redact.js';
 
 export const SESSION_COOKIE = 'mfa_session';
 // Phiên dài để mở link duyệt trên điện thoại không phải đăng nhập lại. Mỗi lần duyệt vẫn cần CSRF + hash của plan.
-export const SESSION_TTL_SEC = 30 * 24 * 3600;
+// Số ngày theo SESSION_TTL_DAYS (mặc định 30). Kiểm tra theo lúc đăng nhập (iat), nên hạ số ngày là phiên cũ hết hạn theo ngay.
+export const DEFAULT_SESSION_DAYS = 30;
+const sessionTtlSec = (cfg) => (cfg.sessionTtlDays ?? DEFAULT_SESSION_DAYS) * 24 * 3600;
 // Đủ dài để mở trang rồi bấm duyệt trong thời hạn của plan (mặc định 5 phút).
 const CSRF_TTL_SEC = 6 * 3600;
 
 export function sessionCookie(cfg, email) {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SEC;
-  return signToken({ typ: 'session', sub: email, exp }, cfg.signingKey);
+  const iat = Math.floor(Date.now() / 1000);
+  return signToken({ typ: 'session', sub: email, iat, exp: iat + sessionTtlSec(cfg) }, cfg.signingKey);
 }
 
 function readCookie(req, name) {
@@ -35,12 +37,13 @@ function readCookie(req, name) {
 
 export function setSessionCookie(res, cfg, email) {
   const secure = cfg.publicUrl.startsWith('https://') ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionCookie(cfg, email))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_SEC}${secure}`);
+  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(sessionCookie(cfg, email))}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sessionTtlSec(cfg)}${secure}`);
 }
 
 function currentUser(req, cfg) {
   const p = verifyToken(readCookie(req, SESSION_COOKIE), cfg.signingKey, { typ: 'session' });
-  return p && cfg.allowedEmails.includes(p.sub) ? p.sub : null;
+  if (!p || !Number.isInteger(p.iat) || Math.floor(Date.now() / 1000) - p.iat > sessionTtlSec(cfg)) return null;
+  return cfg.allowedEmails.includes(p.sub) ? p.sub : null;
 }
 
 function csrfToken(cfg, email, action) {

@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { assertWriteAllowed, campaignTrack, AGENT_SCOPE, GuardError } from '../src/guard/index.js';
 import { guardConfig } from '../src/config.js';
 import { createClient } from '../src/meta.js';
+import { TEST_POSTADS, TEST_NAME_SHAPE } from './helpers.js';
 
-const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true });
+const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'], postAds: TEST_POSTADS });
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
 const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
 const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });
@@ -14,11 +15,26 @@ const update = (target, params, extra = {}) => assertWriteAllowed({ method: 'POS
 const rejects = (fn, code = 'OUT_OF_SCOPE') => assert.throws(fn, (e) => e instanceof GuardError && e.code === code);
 
 describe('Phạm vi agent', () => {
-  test('guardConfig mặc định dùng AGENT_SCOPE', () => assert.equal(CFG.scope, AGENT_SCOPE));
-  test('đọc track từ tên có / không có đuôi |AI', () => {
-    assert.equal(campaignTrack(CAT), 'Category');
-    assert.equal(campaignTrack(CAT + '|AI'), 'Category');
-    for (const n of [undefined, '', '[AI] ' + CAT, CAT + '|ai', CAT + '|AI|v2', CAT.replace('|Nutrition', ''), CAT.replaceAll('|', ' | ')]) assert.equal(campaignTrack(n), null);
+  test('scope lấy track từ account.json và cấu trúc tên campaign từ post-ads.json, field theo AGENT_SCOPE', () => {
+    assert.deepEqual(CFG.scope.tracks, ['Category']);
+    assert.deepEqual(CFG.scope.name, TEST_NAME_SHAPE);
+    assert.deepEqual(CFG.scope.fields, AGENT_SCOPE.fields);
+  });
+  test('code không gắn cứng track nào: thiếu account.json tracks hoặc cấu trúc tên => chặn mọi thao tác theo track', () => {
+    assert.deepEqual(AGENT_SCOPE.tracks, []);
+    const noTracks = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, postAds: TEST_POSTADS });
+    assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'ACTIVE' } }, { config: noTracks, target: camp(CAT) }), (e) => e.code === 'OUT_OF_SCOPE' && /account\.json tracks/.test(e.message));
+    const noShape = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'] });
+    assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'ACTIVE' } }, { config: noShape, target: camp(CAT) }), (e) => e.code === 'OUT_OF_SCOPE' && /campaign_name/.test(e.message));
+  });
+  test('đọc track theo cấu trúc tên của business, có / không có đuôi cũ', () => {
+    assert.equal(campaignTrack(CAT, TEST_NAME_SHAPE), 'Category');
+    assert.equal(campaignTrack(CAT + '|AI', TEST_NAME_SHAPE), 'Category');
+    assert.equal(campaignTrack(CAT), null, 'không có cấu trúc tên => không đoán');
+    assert.equal(campaignTrack(CAT + '|AI', { ...TEST_NAME_SHAPE, legacySuffix: null }), null);
+    for (const n of [undefined, '', '[AI] ' + CAT, CAT + '|ai', CAT + '|AI|v2', CAT.replace('|Nutrition', ''), CAT.replaceAll('|', ' | ')]) assert.equal(campaignTrack(n, TEST_NAME_SHAPE), null);
+    // Business khác: 6 thành phần, track ở vị trí 2.
+    assert.equal(campaignTrack('Reach|VN|Brand|2027|Jan|X', { segments: 6, track: 2, pillar: 5 }), 'Brand');
   });
   test('camp Category: bật/tắt campaign, đổi ngân sách ngày của ad set được', () => {
     for (const n of [CAT, CAT + '|AI']) {

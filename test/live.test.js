@@ -66,8 +66,18 @@ describe('Livestream (C27)', () => {
     assert.deepEqual(c.promoted_object, { live_video_destination: 'FACEBOOK' });
     assert.equal(a.end_time, '2026-12-15T12:00:00+0700');
     assert.equal(a.start_time, undefined);
-    assert.ok(plan.notes.some((n) => /không đặt Campaign spending limit \(C27\)/.test(n)));
+    assert.ok(plan.notes.some((n) => /không đặt Campaign spending limit \(campaign\.md C27\)/.test(n)));
     assert.match(plan.description, /Livestream/);
+  });
+
+  test('trần META_MAX_LIFETIME_BUDGET: vượt thì chặn lúc lập plan, bằng trần thì qua, không đặt thì không trần', async () => {
+    const s = setup();
+    const capped = { ...s, cfg: { ...s.cfg, maxLifetimeBudget: 5 * M } };
+    await assert.rejects(build({}, capped), (e) => e.code === 'BUDGET_CAP' && /5\.000\.000 ₫ \(META_MAX_LIFETIME_BUDGET\)/.test(e.message));
+    const ok = await build({ live: { lifetimeBudget: 5 * M, endTime: '2026-12-15 12:00' } }, capped);
+    assert.equal(ok.ops[1].params.lifetime_budget, '5000000');
+    const free = await build({ live: { lifetimeBudget: 50 * M, endTime: '2026-12-15 12:00' } });
+    assert.equal(free.ops[1].params.lifetime_budget, '50000000');
   });
 
   test('sau 20:00 vẫn chạy ngay, không dời sang 00:00 hôm sau', async () => {
@@ -87,7 +97,7 @@ describe('Livestream (C27)', () => {
   });
 
   test('tên có group Livestream mà không truyền live => từ chối; live mà tên sai optimization => từ chối', async () => {
-    await assert.rejects(build({ live: undefined }), /camp Livestream \(C27\)/);
+    await assert.rejects(build({ live: undefined }), /camp Livestream\{rule:live\}, gọi lại với live/);
     await assert.rejects(build({ campaignName: LIVE.replace('ThruPlay', 'PPE') }), /optimization = ThruPlay/);
     await assert.rejects(build({ campaignId: '555' }), /luôn là campaign mới/);
     // ad set live ghi format Live, không phải Video / Post

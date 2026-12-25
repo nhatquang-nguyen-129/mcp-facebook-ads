@@ -45,7 +45,7 @@ describe('Ngữ cảnh triển khai', () => {
     assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, K_SERVICE: 'meta-ads-agent' }), /Từ chối khởi động/);
   });
   test('ACCOUNT chưa có thư mục rule => từ chối khởi động', () => {
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'khongco' }), /account\.json/);
+    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'khongco' }), /accounts\/khongco/);
   });
 });
 
@@ -60,12 +60,13 @@ describe('Tài khoản main', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.allowCreate, true);
     assert.equal(c.allowActivate, true);
+    assert.equal(c.createStatus, 'ACTIVE', 'prod: tạo mới ở ACTIVE (người dùng chốt 2026-12-25)');
     assert.deepEqual(c.accountTracks, ['Category', 'HeroSKU', 'Local']);
     assert.ok(c.postAds, 'có post-ads.json');
     assert.ok(c.budgetSheet, 'có budget-sheet.json');
   });
   test('không còn tài khoản test trong rule', () => {
-    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /account\.json/);
+    assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, ACCOUNT: 'test' }), /accounts\/test/);
   });
   test('account.json sai => từ chối', () => {
     assert.throws(() => parseAccount({ environment: 'staging', label: 'x' }), /environment/);
@@ -104,6 +105,27 @@ describe('Trang duyệt', () => {
       server.close();
     }
   }
+  test('SESSION_TTL_DAYS: phiên quá số ngày kể từ lúc đăng nhập => phải đăng nhập lại, kể cả phiên cấp trước khi hạ số ngày', async () => {
+    const cfg = testConfig({ publicUrl: 'http://localhost', sessionTtlDays: 30 });
+    const real = Date.now;
+    let cookieOld;
+    try {
+      Date.now = () => real() - 10 * 86_400_000; // đăng nhập 10 ngày trước
+      cookieOld = sessionCookie(cfg, 'owner@example.com');
+    } finally {
+      Date.now = real;
+    }
+    const server = createApp({ cfg: { ...cfg, sessionTtlDays: 7 }, store: createMemoryStore(), client: fakeClient(cfg), google: fakeGoogle() }).listen(0);
+    await new Promise((r) => server.once('listening', r));
+    try {
+      const url = `http://localhost:${server.address().port}/approve`;
+      const get = (c) => fetch(url, { redirect: 'manual', headers: { Cookie: `${SESSION_COOKIE}=${encodeURIComponent(c)}` } });
+      assert.equal((await get(cookieOld)).status, 302);
+      assert.equal((await get(sessionCookie(cfg, 'owner@example.com'))).status, 200);
+    } finally {
+      server.close();
+    }
+  });
   test('test: dải cảnh báo [TEST], tiêu đề có [TEST], ghi tài khoản', async () => {
     const html = await approvePage({ environment: 'test', label: 'kids · marketing · test', accountLabel: 'BM dự phòng' });
     assert.match(html, /<title>\[TEST\]/);

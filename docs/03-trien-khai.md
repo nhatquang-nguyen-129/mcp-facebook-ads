@@ -15,10 +15,11 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | | **main** (prod) |
 |---|---|
 | Meta | BM KidsPlaza |
-| App / system user Meta | `kids-app-mcp-ads-marketing-main` / `kids-su-mcp-ads-marketing-main` |
+| App / system user Meta | `kids-app-mcp-ads-marketing` / `kids-su-mcp-ads-marketing` (dùng chung cho mọi tài khoản của BM KidsPlaza) |
 | Biến | `COMPANY=kids` `DEPARTMENT=marketing` `ACCOUNT=main` |
 | Cloud Run service | `kids-service-mcp-facebook-ads-marketing-main` |
-| Service account | `kids-sa-mcpads-marketing-main` |
+| Service account | `sa-runtime-mcp-facebook-ads` (Cloud Run) / `sa-deploy-build-artifact-reg` (Cloud Build trigger) |
+| Cloud Build trigger | `kids-trigger-mcp-facebook-ads-marketing-main` (nhánh `main`) |
 | Google OAuth client | `kids-oauth2-mcp-facebook-ads-marketing-main` |
 | Firestore database | `kids-firestore-mcp-facebook-ads-marketing-main` |
 | Secret | `kids_secret_marketing_…_main` |
@@ -30,11 +31,12 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | Secret | `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}` (bảng ở bước 4) | ✅ chỉ đọc đúng tên này |
 | Cloud Run service | `{COMPANY}-service-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}` (≤ 49 ký tự) | ✅ tên khác thì từ chối khởi động |
 | Firestore database | `{COMPANY}-firestore-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}` | ✅ chỉ mở đúng database này |
-| Service account | `{COMPANY}-sa-mcpads-{DEPARTMENT}-{ACCOUNT}` (Google giới hạn 30 ký tự) | Không (chỉ quy ước) |
+| Service account | `sa-runtime-mcp-facebook-ads` (chạy Cloud Run), `sa-deploy-build-artifact-reg` (build), giống ETL `sa-{vai trò}-{ứng dụng}`, Google giới hạn 30 ký tự. Thêm tài khoản thứ hai vào cùng project thì tạo runtime SA riêng, ví dụ `sa-runtime-mcp-fb-ads-{ACCOUNT}` | Không (chỉ quy ước) |
+| Cloud Build trigger | `{COMPANY}-trigger-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}` | Không (chỉ quy ước) |
 | Google OAuth client | `{COMPANY}-oauth2-mcp-facebook-ads-{DEPARTMENT}-{ACCOUNT}`, loại *Web application* | Không (chỉ quy ước) |
 | Image | `asia-southeast1-docker.pkg.dev/{PROJECT}/mcp-facebook-ads/v{version}` | Không |
-| App Meta | `{COMPANY}-app-mcp-ads-{DEPARTMENT}-{ACCOUNT}`, mỗi BM một app, gắn đúng BM đó lúc tạo; không dùng chung app ETL | Không (chỉ quy ước) |
-| System user Meta | `{COMPANY}-su-mcp-ads-{DEPARTMENT}-{ACCOUNT}` | Không (chỉ quy ước) |
+| App Meta | `{COMPANY}-app-mcp-ads-{DEPARTMENT}`, mỗi BM một app, gắn đúng BM đó lúc tạo, dùng chung cho các tài khoản quảng cáo của BM; không dùng chung app ETL | Không (chỉ quy ước) |
+| System user Meta | `{COMPANY}-su-mcp-ads-{DEPARTMENT}`, mỗi BM một system user, dùng chung cho các tài khoản quảng cáo của BM (mỗi service vẫn chỉ ghi lên đúng tài khoản trong secret của mình) | Không (chỉ quy ước) |
 
 Tên app và system user dùng `mcp-ads` thay cho `mcp-facebook-ads`: Meta không cho tên app chứa "facebook", "fb", "meta", "instagram".
 
@@ -73,10 +75,10 @@ DEPARTMENT=marketing
 ACCOUNT=main
 SERVICE=$COMPANY-service-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
-SA_NAME=$COMPANY-sa-mcpads-$DEPARTMENT-$ACCOUNT
+SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.0.0   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.1.0   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -93,7 +95,7 @@ gcloud artifacts repositories create mcp-facebook-ads --repository-format=docker
 
 ```bash
 gcloud firestore databases create --database=$DB --location=$REGION --type=firestore-native
-gcloud iam service-accounts create $SA_NAME --display-name="mcp-facebook-ads $COMPANY $DEPARTMENT $ACCOUNT"
+gcloud iam service-accounts create $SA_NAME --display-name="$SA_NAME" --description="Runtime identity for Meta Ads MCP service"
 # Chỉ được vào đúng database của tài khoản mình (IAM condition theo tên database):
 gcloud projects add-iam-policy-binding $PROJECT --member=serviceAccount:$SA --role=roles/datastore.user \
   --condition="expression=resource.name == \"projects/$PROJECT/databases/$DB\",title=only-$ACCOUNT-db"
@@ -194,11 +196,13 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `PUBLIC_URL` | ✓ | | URL gốc của service |
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
-| `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ) |
+| `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ), cũng là trần `bid_amount`. `0` = không giới hạn |
 | `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
+| `META_MAX_LIFETIME_BUDGET` | | trống (không giới hạn) | Trần ngân sách trọn đời của ad set Livestream (VNĐ). Vượt thì guard chặn cả lúc lập plan lẫn lúc apply. `0` = không giới hạn |
+| `SESSION_TTL_DAYS` | | `30` | Số ngày đăng nhập trang duyệt còn hiệu lực (tối đa 90). Hạ xuống thì phiên cũ quá số ngày mới hết hạn ngay |
 
 Secret luôn đọc version `latest` (giống ETL). Plan ghi phiên bản bộ rule (`version` + băm thư mục rule): sửa rule rồi deploy lại thì
 plan lập theo rule cũ không chạy được, phải lập lại.

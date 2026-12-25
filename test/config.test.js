@@ -82,6 +82,22 @@ describe('buildConfig', () => {
     assert.throws(() => buildConfig({ ...secrets, OAUTH_SIGNING_KEY: 'ngan' }, ENV), /khoá ký/);
     assert.throws(() => buildConfig(secrets, { ...ENV, ALLOWED_EMAILS: '' }), /ALLOWED_EMAILS/);
     assert.throws(() => buildConfig(secrets, { ...ENV, META_MAX_DAILY_BUDGET: '2,5' }), /META_MAX_DAILY_BUDGET/);
+    assert.throws(() => buildConfig(secrets, { ...ENV, META_MAX_LIFETIME_BUDGET: 'abc' }), /META_MAX_LIFETIME_BUDGET/);
+    assert.throws(() => buildConfig(secrets, { ...ENV, SESSION_TTL_DAYS: '0' }), /SESSION_TTL_DAYS/);
+    assert.throws(() => buildConfig(secrets, { ...ENV, SESSION_TTL_DAYS: '91' }), /SESSION_TTL_DAYS tối đa 90/);
+  });
+  test('trần ngân sách trọn đời và số ngày đăng nhập: mặc định và khi đặt', () => {
+    const d = buildConfig(secrets, ENV);
+    assert.equal(d.maxLifetimeBudget, null);
+    assert.equal(d.sessionTtlDays, 30);
+    const c = buildConfig(secrets, { ...ENV, META_MAX_LIFETIME_BUDGET: '15.000.000', SESSION_TTL_DAYS: '7' });
+    assert.equal(c.maxLifetimeBudget, 15_000_000);
+    assert.equal(c.sessionTtlDays, 7);
+    assert.equal(d.maxDailyBudget, 2_000_000);
+    const z = buildConfig(secrets, { ...ENV, META_MAX_DAILY_BUDGET: '0', META_MAX_LIFETIME_BUDGET: '0' });
+    assert.equal(z.maxDailyBudget, null); // 0 = không giới hạn
+    assert.equal(z.maxLifetimeBudget, null);
+    assert.throws(() => buildConfig(secrets, { ...ENV, META_MAX_DAILY_BUDGET: '-1' }), /0 = không giới hạn/);
   });
 });
 

@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { campaignTrack, campaignPillar, formatVnd } from '../guard/index.js';
+import { campaignNameShape } from '../config.js';
 import { mdTable, formatTimeVN } from '../format.js';
 import { configuredPages, pageById, pageBySlug, tracksForPage, checkPageForTrack } from '../pages.js';
 import { postFormat, trackSuggestion } from './postads.js';
@@ -13,13 +14,14 @@ export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContai
   if (status && status !== 'ALL') params.filtering = [{ field: 'effective_status', operator: 'IN', value: [status] }];
   let rows = await client.getAll(`/${cfg.actId}/campaigns`, params, 10);
   if (nameContains) rows = rows.filter((c) => String(c.name).toLowerCase().includes(String(nameContains).toLowerCase()));
-  if (track) rows = rows.filter((c) => campaignTrack(c.name) === track);
+  const shape = campaignNameShape(cfg);
+  if (track) rows = rows.filter((c) => campaignTrack(c.name, shape) === track);
   if (!rows.length) return 'Không có campaign khớp điều kiện.';
   const table = mdTable(
     rows.map((c) => ({
       name: c.name,
       id: c.id,
-      track: campaignTrack(c.name) ?? '(sai quy ước)',
+      track: campaignTrack(c.name, shape) ?? '(sai quy ước)',
       status: c.effective_status || c.status,
       objective: c.objective,
       budget: c.daily_budget ? `${formatVnd(c.daily_budget)}/ngày` : c.lifetime_budget ? `${formatVnd(c.lifetime_budget)} trọn đời` : 'ở ad set',
@@ -179,18 +181,18 @@ export async function checkPost(client, cfg, input, { campaignId, track, pillar 
     if (c.type !== 'campaign') throw new Error(`ID ${campaignId} là ${c.type}, không phải campaign.`);
     if (String(c.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${campaignId} thuộc tài khoản quảng cáo khác.`);
     campaign = { id: String(c.id), name: c.name };
-    t = campaignTrack(c.name);
+    t = campaignTrack(c.name, campaignNameShape(cfg));
   }
   const pageId = post.from?.id ? String(post.from.id) : null;
   const page = pageById(cfg.pages, pageId);
   const asked = Boolean(campaignId || track);
   if (asked) {
-    const r = checkPageForTrack(cfg.pages, pageId, t, campaign ? campaignPillar(campaign.name) : pillar ?? null);
+    const r = checkPageForTrack(cfg.pages, pageId, t, campaign ? campaignPillar(campaign.name, campaignNameShape(cfg)) : pillar ?? null);
     if (!r.ok) reasons.push(r.reason);
   } else if (!page) {
     reasons.push(`Bài thuộc Page ${pageId ?? '?'}, không có trong pages.json.`);
   }
-  if (post.is_published === false) reasons.push('Bài chưa đăng hoặc đã bị ẩn (ad.md A9).');
+  if (post.is_published === false) reasons.push('Bài chưa đăng hoặc đã bị ẩn{rule:post_public}.');
   return {
     ok: asked ? reasons.length === 0 : null,
     storyId: String(post.id ?? storyId),
@@ -238,9 +240,9 @@ export async function readPost(client, cfg, input, opts = {}) {
     `**Bài viết** \`${r.storyId}\` (object_story_id)`,
     `- Page: ${p.from?.name ?? '?'} (${p.from?.id ?? '?'}) ${pageLine}`,
     ...(igLine ? [`- ${igLine}`] : []),
-    `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn (ad.md A9)' : '✓'}`,
-    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set, ad.md A10)`,
-    ...(defObj ? [`- Camp mặc định: **${defObj}** (C23, người dùng không nói gì thêm thì soạn tên camp với ${defObj})`] : []),
+    `- Công khai: ${p.is_published === false ? '✗ chưa đăng / bị ẩn{rule:post_public}' : '✓'}`,
+    `- Định dạng: ${format}${fmtCode ? ` → ${fmtCode}` : ''} (đối chiếu format của ad set){rule:post_format}`,
+    ...(defObj ? [`- Camp mặc định: **${defObj}** (người dùng không nói gì thêm thì soạn tên camp với ${defObj}){rule:objective_by_format}`] : []),
     ...sugLines,
     `- Đăng lúc: ${formatTimeVN(p.created_time)}`,
     `- Link: ${p.permalink_url ?? '—'}`,

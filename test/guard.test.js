@@ -10,7 +10,7 @@ import {
 } from '../src/guard/index.js';
 
 const URL_TAGS = 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}';
-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, allowActivate: true, scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, allowActivate: true, scope: { tracks: null, fields: null, create: true, name: { segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' } } };
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const ctx = (target) => ({ config: CFG, target, now: NOW });
 const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
@@ -74,6 +74,23 @@ describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   });
   test('bid_amount vượt trần bị chặn', () => {
     rejects(() => update({ bid_amount: 3_000_000 }), 'BUDGET_CAP');
+  });
+  test('trần = null (biến môi trường đặt 0): không giới hạn số tiền, bước tăng 20% vẫn áp dụng', () => {
+    const free = (params, target = adset()) =>
+      assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: { ...CFG, maxDailyBudget: null }, target, now: NOW });
+    const t = adset({ daily_budget: '5000000' });
+    assert.doesNotThrow(() => free({ daily_budget: 6_000_000 }, t));
+    rejects(() => free({ daily_budget: 6_000_001 }, t), 'BUDGET_STEP');
+    assert.doesNotThrow(() => free({ bid_amount: 3_000_000 }));
+    assert.doesNotThrow(() =>
+      assertWriteAllowed({ method: 'POST', path: '/act_111222333/adsets', params: { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 9_000_000 } }, { config: { ...CFG, maxDailyBudget: null }, now: NOW })
+    );
+  });
+  test('thiếu trần trong cấu hình (undefined) hay số sai => CONFIG, không tự hiểu là không giới hạn', () => {
+    for (const v of [undefined, 0, -1, 1.5, '2000000']) {
+      rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { daily_budget: 1_000_000 } }, { config: { ...CFG, maxDailyBudget: v }, target: adset(), now: NOW }), 'CONFIG');
+    }
+    rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { daily_budget: 1_000_000 } }, { config: { ...CFG, maxLifetimeBudget: 0 }, target: adset(), now: NOW }), 'CONFIG');
   });
 });
 
@@ -368,7 +385,7 @@ describe('Bật (ACTIVE) theo tài khoản (account.json allow_activate)', () =>
 });
 
 describe('Tạo mới: cấp ngân sách và track (campaign.md C2–C4, C11)', () => {
-  const SCOPED = { ...CFG, scope: { tracks: ['Category'], fields: null, create: true } };
+  const SCOPED = { ...CFG, scope: { tracks: ['Category'], fields: null, create: true, name: { segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' } } };
   const createIn = (cfg, edge, params, adLink) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, { config: cfg, now: NOW, adLink });
   test('campaign không có ngân sách, ad set không dùng lifetime_budget', () => {
     rejects(() => create('campaigns', { name: CAT, status: 'PAUSED', daily_budget: '500000' }), 'BUDGET_LEVEL');

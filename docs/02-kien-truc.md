@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_1x`, version `1.1.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -13,6 +13,10 @@
   trên server. Claude hiểu sai hay bị lừa cũng không tự apply được.
 - **Token Meta chỉ nằm trong Secret Manager.** Không tool nào trả token về cho Claude.
 - **Nhiều business model:** mỗi bộ `COMPANY` / `DEPARTMENT` một thư mục `rules/{COMPANY}/{DEPARTMENT}/` (phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`). Thêm business là thêm rule và deploy service mới với bộ biến môi trường mới, không sửa code.
+  Code không gắn cứng tên, track, mã rule hay mô tả tool của business nào: phần đó nằm trong `agent.json` (hướng dẫn và mô tả tool nối thêm, `rule_refs` cho mã rule;
+  code chỉ ghi khoá `{rule:<khoá>}`, không có mã thì bỏ trống), `post-ads.json` (cấu trúc tên campaign, vị trí track), `account.json` (track được làm) và `templates/`.
+  Rule chọn duy nhất theo biến môi trường: `rules/{COMPANY}/{DEPARTMENT}` + `accounts/{ACCOUNT}`. Không có thư mục thì service từ chối khởi động (không có rule mặc định, không mượn rule business khác);
+  `policy_version` băm cả đường dẫn `{COMPANY}/{DEPARTMENT}`; plan ghi `context` (`kids · marketing · main`) và apply từ chối plan của ngữ cảnh khác (`PLAN_CONTEXT`). Test: `test/isolation.test.js`.
 
 Không nằm trong phạm vi v2: mở rộng quyền ngoài mục Phạm vi của `CLAUDE.md` (thanh toán, tài khoản, Business Manager, đăng bài,
 nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn áp dụng, và giờ được guard thực thi.
@@ -85,8 +89,8 @@ Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, 
 
 | Service account | Quyền | Dùng cho |
 |---|---|---|
-| `{COMPANY}-sa-mcpads-{DEPARTMENT}-{ACCOUNT}` | `secretmanager.secretAccessor` **trên từng secret của tài khoản đó**, `datastore.user` chỉ trên database của tài khoản đó, Viewer trên sheet ngân sách | Cloud Run của tài khoản |
-| Cloud Build mặc định | Push Artifact Registry | Build image (không deploy) |
+| `sa-runtime-mcp-facebook-ads` (mỗi tài khoản một runtime SA nếu cùng project) | `secretmanager.secretAccessor` **trên từng secret của tài khoản đó**, `datastore.user` chỉ trên database của tài khoản đó, Viewer trên sheet ngân sách | Cloud Run của tài khoản |
+| `sa-deploy-build-artifact-reg` | Artifact Registry Writer, Logs Writer | Build image (không deploy) |
 
 Không cấp quyền mức project cho service account của tài khoản. Agent khác sau này (Google Ads, TikTok…) có service account và secret riêng.
 
@@ -182,6 +186,8 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | `report(...)`, `analyze(...)` | Không | Như v1 |
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
 | `read_post(url_or_id)` | Không | Định dạng, công khai, thuộc Page nào (ad.md A8–A10) |
+| `read_budget(campaign_name)` | Không | Dòng ngân sách trong sheet: tổng, đã chi, còn lại |
+| `review_spend(campaign_id)` | Không | Chi tiêu tháng từng ad set của một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19); không lập plan |
 | `plan_set_status`, `plan_set_budget`, `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
 | `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
 | `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |

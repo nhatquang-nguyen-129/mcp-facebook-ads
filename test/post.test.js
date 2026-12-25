@@ -64,7 +64,7 @@ describe('checkPost: gửi bài + camp => kết luận được chạy hay khôn
   test('bài bị ẩn => không được', async () => {
     const r = await checkPost(client, cfg, '999888_3', { campaignId: '777' });
     assert.equal(r.ok, false);
-    assert.match(r.reasons.join(), /A9/);
+    assert.match(r.reasons.join(), /chưa đăng hoặc đã bị ẩn\{rule:post_public\}/);
   });
   test('Page lấy từ bài thật trên Meta, không từ link', async () => {
     const r = await checkPost(client, cfg, 'https://www.facebook.com/KidsPlaza.vn/posts/4', { campaignId: '777' });

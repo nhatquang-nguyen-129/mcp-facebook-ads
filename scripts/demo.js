@@ -3,7 +3,7 @@
 // - Meta giả: đối tượng trong bộ nhớ; lệnh ghi vẫn chạy guard thật (assertWriteAllowed) rồi trả ID giả.
 // - Đăng nhập giả: bấm vào là đăng nhập bằng demo@localhost, chỉ nghe ở 127.0.0.1.
 // - Rule: rule thật của KidsPlaza (rules/kids/marketing), có sẵn vài plan mẫu ở các trạng thái khác nhau.
-// Không đóng gói vào image (Dockerfile chỉ chép src, rules, templates).
+// Không đóng gói vào image (Dockerfile chỉ chép src, rules).
 
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import { PATHS, policyVersion, loadLogo, guardConfig } from '../src/config.js';
 import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount } from '../src/pages.js';
 import { loadPostAds } from '../src/postads-config.js';
+import { loadAgent } from '../src/agent-config.js';
 import { loadBudgetSheet, createBudgetLookup, attachBudgets } from '../src/budget.js';
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
@@ -40,6 +41,9 @@ const cfg = Object.freeze({
   accountLabel: 'Demo trên máy, dữ liệu giả',
   allowActivate: account.allowActivate,
   allowCreate: account.allowCreate,
+  createStatus: account.createStatus,
+  accountTracks: account.tracks ?? null,
+  agent: loadAgent(rules.dir),
   rules,
   pages,
   adDefaults: loadAdDefaults(rules.accountDir),

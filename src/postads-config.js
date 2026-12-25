@@ -45,7 +45,9 @@ export function parsePostAds(json) {
   const cn = obj(json.campaign_name, 'campaign_name');
   if (!Number.isInteger(cn.segments) || cn.segments < 2) bad('campaign_name.segments phải là số nguyên ≥ 2.');
   const campaignName = { segments: cn.segments };
-  for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  for (const k of ['objective', 'region', 'year', 'month', 'optimization', 'track', 'pillar']) campaignName[k] = index(cn[k], cn.segments, `campaign_name.${k}`);
+  if (cn.legacy_suffix !== undefined && (typeof cn.legacy_suffix !== 'string' || !/^[A-Za-z0-9]+$/.test(cn.legacy_suffix))) bad('campaign_name.legacy_suffix phải là chữ/số.');
+  campaignName.legacySuffix = cn.legacy_suffix ?? null;
   if (cn.group !== undefined) campaignName.group = index(cn.group, cn.segments, 'campaign_name.group');
   if (!Array.isArray(cn.months) || cn.months.length !== 12 || cn.months.some((m) => typeof m !== 'string' || !CODE_RE.test(m))) {
     bad('campaign_name.months phải là 12 mã tháng (Jan … Dec).');
@@ -103,7 +105,7 @@ export function parsePostAds(json) {
         const key = p.key === null || p.key === undefined || p.key === '' ? null : String(p.key);
         if (key !== null && !KEY_RE.test(key)) bad(`provinces.${region}[${i}].key chỉ gồm chữ số (mã region của Meta).`);
         const code = p.code === undefined ? null : String(p.code);
-        if (code !== null && !/^[A-Z]{3}$/.test(code)) bad(`provinces.${region}[${i}].code phải là mã 3 chữ in hoa (naming AS3).`);
+        if (code !== null && !/^[A-Z]{3}$/.test(code)) bad(`provinces.${region}[${i}].code phải là mã 3 chữ in hoa.`);
         const out = Object.freeze({ name: p.name.trim(), key, ...(code ? { code } : {}) });
         if (code) {
           if (provinceCodes[code]) bad(`provinces: mã tỉnh ${code} bị trùng.`);
@@ -131,6 +133,18 @@ export function parsePostAds(json) {
 
   const budget = json.default_daily_budget;
   if (!Number.isSafeInteger(budget) || budget <= 0) bad('default_daily_budget phải là số nguyên dương (VND).');
+  // Gợi ý ngân sách ngày cho ad set mới (adset.md S18) và khoảng cách tối thiểu giữa hai lần agent đổi ngân sách một ad set (S19). Không bắt buộc.
+  let budgetSuggestion = null;
+  if (json.budget_suggestion !== undefined) {
+    const b = obj(json.budget_suggestion, 'budget_suggestion');
+    for (const k of ['max', 'round', 'catch_up_days', 'short_target', 'short_max_total', 'short_round', 'min_change_hours']) {
+      if (!Number.isSafeInteger(b[k]) || b[k] <= 0) bad(`budget_suggestion.${k} phải là số nguyên dương.`);
+    }
+    if (b.max < budget) bad('budget_suggestion.max phải ≥ default_daily_budget.');
+    if (b.short_max_total < b.short_target) bad('budget_suggestion.short_max_total phải ≥ short_target.');
+    if (b.short_confirm_last_day !== undefined && typeof b.short_confirm_last_day !== 'boolean') bad('budget_suggestion.short_confirm_last_day phải là true hoặc false.');
+    budgetSuggestion = Object.freeze({ base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortMaxTotal: b.short_max_total, shortRound: b.short_round, shortConfirmLastDay: b.short_confirm_last_day === true, minChangeHours: b.min_change_hours });
+  }
   const late = json.late_start_hour;
   if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
   if (typeof json.country_code !== 'string' || !/^[A-Z]{2}$/.test(json.country_code)) bad('country_code phải là mã quốc gia 2 chữ in hoa.');
@@ -174,6 +188,7 @@ export function parsePostAds(json) {
     advantageAudience: json.advantage_audience,
     advantagePlacements: json.advantage_placements ?? true,
     defaultDailyBudget: budget,
+    budgetSuggestion,
     lateStartHour: late,
     countryCode: json.country_code,
   });

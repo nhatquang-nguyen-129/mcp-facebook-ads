@@ -4,10 +4,12 @@
   "label": "KidsPlaza",
   "allow_activate": true,
   "allow_create": true,
+  "create_status": "ACTIVE",
+  "_create_status": "Người dùng chốt 2026-12-25: ở prod, campaign / ad set / ad do plan_post_ads tạo mới ở ACTIVE, người duyệt bấm duyệt là chạy (vẫn theo giờ bắt đầu S10). Thêm ad set vào camp có sẵn đang tắt thì camp vẫn giữ tắt, plan cảnh báo. plan_create_from_template vẫn tạo PAUSED.",
   "tracks": [
     "Category",
     "HeroSKU",
     "Local"
   ],
-  "_tracks": "Mở y hệt tài khoản test khi lên prod (người dùng chốt 2026-12-25): agent tạo campaign / ad set / ad từ bài có sẵn (mọi thứ PAUSED) trong Category, HeroSKU, Local; bật qua plan → duyệt (allow_activate)."
+  "_tracks": "Mở y hệt tài khoản test khi lên prod (người dùng chốt 2026-12-25): agent tạo campaign / ad set / ad từ bài có sẵn trong Category, HeroSKU, Local; trạng thái khi tạo theo create_status; bật / tắt đối tượng có sẵn qua plan → duyệt (allow_activate)."
 }

@@ -12,6 +12,9 @@
 //   putKv(kind, id, value, ttlSec)  dữ liệu OAuth (client, code, refresh token, phiên đăng nhập đang chờ)
 //   getKv(kind, id) / takeKv(kind, id) (đọc rồi xoá, nguyên tử) / deleteKv(kind, id)
 
+/** Lần đổi ngân sách ngày thành công gần nhất của agent trên một đối tượng (theo nhật ký thao tác), ISO hoặc null. */
+const lastBudgetTime = (rows) => rows.filter((a) => a.event === 'op' && a.result?.ok === true && a.payload && 'daily_budget' in a.payload).map((a) => String(a.time)).sort().pop() ?? null;
+
 export function createMemoryStore({ now = () => Date.now() } = {}) {
   const plans = new Map();
   const actions = [];
@@ -62,6 +65,9 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
     },
     async listActions(planId) {
       return clone(actions.filter((a) => a.plan_id === planId));
+    },
+    async lastBudgetChange(objectId) {
+      return lastBudgetTime(actions.filter((a) => a.endpoint === `/${objectId}`));
     },
     async getHalt() {
       return clone(halt);

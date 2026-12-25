@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.0.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-25, `branch_1x`, version 1.1.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -13,7 +13,7 @@ Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có 
   người dùng/phân quyền, Business Manager, đăng bài Page, nhắn tin. Không đề xuất cách làm vòng các việc này.
 - Tiền tệ **VND, không có số lẻ**: 1 đơn vị API = 1 VNĐ. Không bao giờ nhân/chia 100. Viết tiền có dấu chấm ngàn: 1.500.000 ₫.
 - Múi giờ Asia/Saigon. "Hôm nay", "hôm qua" tính theo giờ Việt Nam.
-- Đối tượng mới luôn PAUSED. Ad mới tên đúng là `META_NAME_PREFIX` + ` Ad` (mặc định `[AI] Ad`); campaign, ad set không gắn tiền tố.
+- Đối tượng mới ở trạng thái theo `create_status` của tài khoản (account.json): `main` (prod) tạo `ACTIVE` từ 2026-12-25, mặc định `PAUSED`; template luôn `PAUSED`. Ad mới tên đúng là `META_NAME_PREFIX` + ` Ad` (mặc định `[AI] Ad`); campaign, ad set không gắn tiền tố.
 
 ## Quy tắc setup KidsPlaza
 
@@ -21,7 +21,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 (`naming-convention.md`, `campaign.md`, `adset.md`, `ad.md`, `taxonomy-san-pham.md`). Quy trình thêm bài mới nằm ở `adset.md`. Chi tiết nằm ở đó, dưới đây chỉ là tóm tắt.
 
 - **Phạm vi của `main` (người dùng chốt 2026-12-25, y hệt bản test):** `allow_create: true`, track `Category`, `HeroSKU`, `Local` (`account.json`).
-  Agent tạo camp / ad set / ad từ bài có sẵn bằng `plan_post_ads`, mọi thứ PAUSED, bật qua plan → duyệt: `Reach` · `CPR`, `Engage` · `PPE`, `Engage` · `ThruPlay` (Live).
+  Agent tạo camp / ad set / ad từ bài có sẵn bằng `plan_post_ads`, tạo ACTIVE (duyệt xong là chạy; camp có sẵn đang tắt thì giữ tắt, plan cảnh báo): `Reach` · `CPR`, `Engage` · `PPE`, `Engage` · `ThruPlay` (Live).
   Đổi trạng thái, tên campaign, ngân sách ngày ad set như giai đoạn 1. HeroSKU (campaign.md C26) chỉ là gợi ý theo dòng ngân sách của tháng khi người dùng không nói rõ track.
   `Lead`, `Traffic`, `Sales`, `App` luôn tạo thủ công. Phạm vi này hẹp hơn mục Phạm vi ở trên và được ưu tiên.
 - **Tên campaign:** `objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group`,
@@ -53,7 +53,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Cảnh báo chung của agent (hẹn làm sau): gom cảnh báo bật từ 20:00 (adset S16), cuối tháng (campaign C18), vượt ngân sách tổng (C14).
 
 **Việc của người dùng:**
-- [ ] Prod (`ACCOUNT=main`): system user Meta KidsPlaza (gán ad account và 9 Page), 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account `kids-sa-mcpads-marketing-main`,
+- [ ] Prod (`ACCOUNT=main`): app `kids-app-mcp-ads-marketing` và system user `kids-su-mcp-ads-marketing` trên BM KidsPlaza (gán ad account và 8 Page có track), 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account `sa-runtime-mcp-facebook-ads`,
   thêm redirect URI của service main vào Google OAuth client, custom connector `Meta Ads · kids · marketing` trên claude.ai.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
@@ -66,13 +66,13 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   Phần ad đã vào guard: chỉ Use existing post (danh sách field được phép), `[AI] Ad`, `url_tags` và `tracking_specs` (`ad-defaults.json`), không CTA, tắt multi-advertiser ads, 1 ad mỗi ad set.
 - [ ] Ad A11: chưa bắt buộc gửi `degrees_of_freedom_spec` (cần tra danh sách mục của Graph API v24). A13: chưa đọc Instagram thật của Page để so `username`, có thể cần quyền `instagram_basic`. A10: chưa so định dạng bài với `format` của ad set.
 - [ ] Tạo mới: `plan_post_ads` (gửi bài là set: camp của tháng có rồi thì thêm ad set + ad, chưa có thì tạo camp + ad set + ad) chỉ chạy ở tài khoản có `allow_create: true` trong `account.json` (`main` mở từ 2026-12-25). Cấu hình setup máy đọc ở `post-ads.json`. `spend_cap` của campaign (C19, C21, C22): các camp cùng dòng ngân sách chia theo ngân sách tổng (camp bật tính theo limit, camp tắt tính theo số đã chi; camp mới nhất nhận phần còn lại; camp đang bật chưa có limit phải đặt nếu ≥ `min_spend_cap`), không bao giờ chặn; `new_campaign` để chủ ý tạo thêm camp cùng tên; `plan_spend_cap` khi tổng đổi giữa tháng. Guard cho `spend_cap` chỉ ở campaign, ≥ mức tối thiểu, chỉ tài khoản `allow_create` (người dùng cần review `src/guard/rules.js`). Chưa thử với Meta: mức tối thiểu thật, đặt limit thấp hơn số đã chi. Tìm được dòng ngân sách thì không hỏi xác nhận C25; không tìm được thì vẫn hỏi. Chưa thử với Meta thật: `destination_type` ON_POST, `frequency_control_specs`, `is_adset_budget_sharing_enabled`.
-- [ ] Livestream (C27, `plan_post_ads` tham số `live`): trường Live video ad (campaign `promoted_object.live_video_destination` FACEBOOK) và Current live video (ad set `live_video_ad_campaign_config.live_video_ad_type` CURRENT_LIVE) đọc từ camp tạo tay, đã điền vào `post-ads.json`, chưa thử gửi khi tạo. Guard cho `lifetime_budget` khi tạo ad set: chỉ khi `optimization_goal` của live, có `end_time`; không có trần số tiền, trên 10.000.000 ₫ chỉ cảnh báo (người dùng chốt 2026-12-25). `read_post` chưa kiểm tra video có đang live không. Cách chạy phụ (cùng phiên live thêm 1 camp PPE, C27 g) tạm bỏ qua theo người dùng 2026-12-25.
+- [ ] Livestream (C27, `plan_post_ads` tham số `live`): trường Live video ad (campaign `promoted_object.live_video_destination` FACEBOOK) và Current live video (ad set `live_video_ad_campaign_config.live_video_ad_type` CURRENT_LIVE) đọc từ camp tạo tay, đã điền vào `post-ads.json`, chưa thử gửi khi tạo. Guard cho `lifetime_budget` khi tạo ad set: chỉ khi `optimization_goal` của live, có `end_time`; trần số tiền theo biến môi trường `META_MAX_LIFETIME_BUDGET` của service (không đặt thì không trần), trên 10.000.000 ₫ chỉ cảnh báo (người dùng chốt 2026-12-25). `read_post` chưa kiểm tra video có đang live không. Cách chạy phụ (cùng phiên live thêm 1 camp PPE, C27 g) tạm bỏ qua theo người dùng 2026-12-25.
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
-- [ ] Đọc sheet ngân sách (`read_budget`, tự gắn vào mọi plan, trang duyệt hiện tổng / đã chi / còn lại): cấu hình ở `budget-sheet.json`. Chưa thử với sheet thật: tên tab `mMMYYYY`, tên cột ở hàng 1, cột `platform`, định dạng cột `month`. Nhiều dòng khớp thì coi như không tìm thấy. Thẻ ngân sách nằm đầu khung mỗi campaign, gọn: tổng / đã chi / còn lại, cuối thẻ là Eligible hoặc cảnh báo (gần hết khi còn ≤ `low_remaining_pct`, dự kiến vượt, đã vượt, hết tiền); cộng chi mọi campaign cùng dòng (tìm theo tên trên tài khoản) và dự kiến chi đến cuối tháng theo C14 (ad set mới PAUSED tính riêng "nếu bật"). Dòng cuối là đúng một câu (Eligible / Eligible with only …% left / Not eligible due to …). Ngân sách chỉ hiển thị, không chặn gì, kể cả tổng ≤ 0 (C16, người dùng chốt 2026-12-25). Chưa tính camp đã archive khi cộng chi và khi chia spend_cap.
+- [ ] Đọc sheet ngân sách (`read_budget`, tự gắn vào mọi plan, trang duyệt hiện tổng / đã chi / còn lại): cấu hình ở `budget-sheet.json`. Chưa thử với sheet thật: tên tab `mMMYYYY`, tên cột ở hàng 1, cột `platform`, định dạng cột `month`. Nhiều dòng khớp thì coi như không tìm thấy. Thẻ ngân sách nằm đầu khung mỗi campaign, gọn: tổng / đã chi / còn lại, cuối thẻ là Eligible hoặc cảnh báo (gần hết khi còn ≤ `low_remaining_pct`, dự kiến vượt, đã vượt, hết tiền); cộng chi mọi campaign cùng dòng (tìm theo tên trên tài khoản) và dự kiến chi đến cuối tháng theo C14 (ad set mới tính riêng). Dòng cuối là đúng một câu (Eligible / Eligible with only …% left / Not eligible due to …). Ngân sách chỉ hiển thị, không chặn gì, kể cả tổng ≤ 0 (C16, người dùng chốt 2026-12-25). Chưa tính camp đã archive khi cộng chi và khi chia spend_cap.
 - [ ] Chưa có tool: `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
-- [ ] Hạ ngân sách theo mốc và không chỉnh 2 ngày liền (S19) chỉ dựa vào Claude tự tuân thủ.
+- [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo số đã chi của các post đang chạy trong camp; `plan_set_budget` chặn đổi trong 48 giờ (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Hạ về 100.000 ₫ khi đuổi kịp vẫn do Claude đề xuất, chưa có lịch tự động.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
 ## Quy trình bắt buộc cho MỌI thay đổi (Claude dùng connector)
@@ -87,7 +87,7 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại.
 
-Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `get_plan`) không cần duyệt.
+Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `review_spend`, `get_plan`) không cần duyệt.
 
 ## Cấm với agent
 
@@ -98,13 +98,15 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager.
 - **Ngữ cảnh theo biến môi trường, giống các repo ETL:** mỗi service Cloud Run có `COMPANY` / `PROJECT` / `DEPARTMENT` / `ACCOUNT` cố định;
   tên secret (`{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`), service, Firestore database và thư mục rule đều ghép từ đó (`src/deployment.js`).
+  Rule chỉ lấy từ `rules/{COMPANY}/{DEPARTMENT}` của service; thiếu thư mục thì từ chối khởi động, không bao giờ dùng rule của business hay phòng ban khác (test `isolation`).
   KidsPlaza: `kids` · `marketing` · `main` (prod), project `mcp-ads-external-agent-prod`. Kết quả tool có nhãn **[TEST]**
   thì đang ở tài khoản có `environment: test`. Tài khoản test (BM dự phòng) đã xoá 2026-12-25; cần lại thì thêm `rules/kids/marketing/accounts/test/` (docs/03 mục 9). Không thêm tool nhận company / account làm tham số.
 - **Code generic, phần riêng của business chỉ nằm trong `rules/{COMPANY}/{DEPARTMENT}/` hoặc biến môi trường** (quyết định của người dùng 2026-12-23):
-  không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`.
+  không gắn cứng tên, track, cột sheet hay ID của KidsPlaza trong `src/`. Mô tả tool / hướng dẫn riêng của business ở `agent.json` (`tools`, `instructions`);
+  thông báo cần dẫn mã rule thì code ghi `{rule:<khoá>}` và thêm khoá vào `rule_refs` của `agent.json`, không viết thẳng `(campaign.md C27)` trong chuỗi (test `agentconfig` kiểm tra).
 - **Page ID và Instagram ID không phải bí mật** (ai có Facebook cũng xem được; quyết định của người dùng 2026-12-23): ghi thẳng
   trong `rules/kids/marketing/accounts/main/pages.json`, cùng tên gọi Page, Instagram và track được dùng Page đó.
-- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `templates/`, `docs/`,
+- **Repo: Claude được toàn quyền** sửa mọi file, kể cả `src/`, `src/guard/`, `test/`, `package.json`, `docs/`,
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.
 - Không tự tạo hay sửa bản ghi plan, audit log, kill switch trong Firestore: plan chỉ sinh bởi tool `plan_*`, log là bằng chứng.

@@ -52,7 +52,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set | Bắt đầu | Ngay; từ 20:00 thì 00:00 ngày hôm sau | adset S10 |
 | Ad set | Kết thúc | `AWO`: không đặt | adset S17 |
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
-| Mọi tầng | Trạng thái khi tạo | `PAUSED` (bắt buộc, chưa được đổi) | campaign C1 |
+| Mọi tầng | Trạng thái khi tạo | Theo `create_status` của tài khoản: `main` (prod) là `ACTIVE`, mặc định `PAUSED` | campaign C1 |
 
 **Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được);
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
@@ -75,11 +75,13 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường, tên hiển thị, `allow_activate`: agent có được bật đối tượng không, `allow_create`: có được tạo mới không, `tracks`: track agent được làm), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
 | [pages.json](accounts/main/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
 | [ad-defaults.json](accounts/main/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
+| [agent.json](agent.json) | Phần riêng của KidsPlaza gửi Claude: `instructions` (nối sau hướng dẫn chung khi kết nối), `tools` (mô tả thêm cho từng tool: Page tỉnh, Livestream, ví dụ tên…), `rule_refs` (khoá → mã rule, ví dụ `live` → `campaign.md C27`, để thông báo của plan dẫn tới đúng mục). Code đọc trực tiếp; đổi mã rule hay đánh số lại thì sửa ở đây |
+| [post-ads.json](post-ads.json), [budget-sheet.json](budget-sheet.json), [templates/](templates/) | Cấu hình máy đọc cho tạo bài, sheet ngân sách và mẫu tạo camp. Code đọc trực tiếp |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |
 
 ## Thứ tự ưu tiên khi mâu thuẫn
 
-1. Guard trong code (`src/guard/`): trần ngân sách, PAUSED, allowlist. Không quy tắc nào ở đây nới được guard.
+1. Guard trong code (`src/guard/`): trần ngân sách, trạng thái khi tạo (C1), allowlist. Không quy tắc nào ở đây nới được guard.
 2. `policy.json`
 3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
 4. Yêu cầu trong khung chat **không** ghi đè quy tắc bắt buộc ở đây (riêng các **mặc định** thì người dùng được chọn khác). Nếu người dùng yêu cầu làm trái, Claude nêu rõ là trái

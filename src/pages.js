@@ -61,7 +61,7 @@ export function parsePages(json) {
     }
     // location: mã location mặc định của ad set khi chạy Page này ở track có pillars_by_track (ví dụ Page tỉnh: HPG).
     const location = p.location === undefined ? null : String(p.location);
-    if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa (naming AS3).`);
+    if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa.`);
     // refuse: lý do khi người dùng yêu cầu chạy Page này mà Page không được gán track (ví dụ Page tạo tay hoàn toàn).
     const refuse = p.refuse === undefined ? null : String(p.refuse).trim() || null;
     list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram, pillarsByTrack: Object.freeze(pillarsByTrack), location, refuse }));
@@ -92,8 +92,8 @@ function readAccountRule(accountDir, name) {
 export const ENVIRONMENTS = Object.freeze(['prod', 'test']);
 
 /**
- * account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không, có cho agent tạo mới không.
- * Thiếu allow_activate / allow_create => false. Hàm thuần.
+ * account.json: môi trường (prod / test), tên hiển thị, có cho agent bật (ACTIVE) không, có cho agent tạo mới không,
+ * trạng thái của đối tượng tạo mới (create_status). Thiếu allow_activate / allow_create => false; thiếu create_status => PAUSED. Hàm thuần.
  */
 export function parseAccount(json) {
   if (!ENVIRONMENTS.includes(json?.environment)) throw new Error(`account.json: environment phải là ${ENVIRONMENTS.join(' hoặc ')}.`);
@@ -102,6 +102,11 @@ export function parseAccount(json) {
   if (typeof allow !== 'boolean') throw new Error('account.json: allow_activate phải là true hoặc false.');
   const create = json.allow_create ?? false;
   if (typeof create !== 'boolean') throw new Error('account.json: allow_create phải là true hoặc false.');
+  // create_status: trạng thái campaign / ad set / ad do plan_post_ads tạo. ACTIVE chỉ được khi allow_activate = true
+  // (tạo xong là chạy ngay sau khi người duyệt bấm duyệt, không cần plan bật riêng).
+  const createStatus = json.create_status ?? 'PAUSED';
+  if (!['PAUSED', 'ACTIVE'].includes(createStatus)) throw new Error('account.json: create_status phải là PAUSED hoặc ACTIVE.');
+  if (createStatus === 'ACTIVE' && allow !== true) throw new Error('account.json: create_status ACTIVE cần allow_activate = true.');
   // tracks: track agent được làm ở tài khoản này (thay danh sách mặc định của guard). Không khai báo => mặc định (giai đoạn 1: Category).
   let tracks = null;
   if (json.tracks !== undefined) {
@@ -110,7 +115,7 @@ export function parseAccount(json) {
     }
     tracks = Object.freeze([...new Set(json.tracks)]);
   }
-  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create, tracks });
+  return Object.freeze({ environment: json.environment, label: json.label.trim(), allowActivate: allow, allowCreate: create, createStatus, tracks });
 }
 
 export function loadAccount(accountDir) {

@@ -9,15 +9,15 @@ import { resolveRefs } from '../src/template.js';
 import { redact, registerSecret } from '../src/redact.js';
 import { evaluateCheck } from '../src/check.js';
 import { analyzeRows } from '../src/report.js';
-import { TEST_PAGES, TEST_AD_DEFAULTS, CAT } from './helpers.js';
+import { TEST_PAGES, TEST_AD_DEFAULTS, TEST_POSTADS, CAT } from './helpers.js';
 import { parsePages } from '../src/pages.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true } };
+const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true }, postAds: TEST_POSTADS };
 
 describe('Template tin-nhan-chi-nhanh', () => {
-  const tpl = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.json'), 'utf8'));
-  const vars = JSON.parse(readFileSync(join(ROOT, 'templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
+  const tpl = JSON.parse(readFileSync(join(ROOT, 'rules/kids/marketing/templates/tin-nhan-chi-nhanh.json'), 'utf8'));
+  const vars = JSON.parse(readFileSync(join(ROOT, 'rules/kids/marketing/templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
   // Template gốc đặt tên camp tự do (không ra track) nên guard chặn lệnh tạo ad; các test khác dùng bản đổi tên camp theo quy ước Category.
   const tplCat = structuredClone(tpl);
   tplCat.ops.find((o) => o.edge === 'campaigns').params.name = CAT;
@@ -101,5 +101,16 @@ describe('analyze', () => {
     const r = analyzeRows([row('a', 100000, 10), row('b', 100000, 10), row('c', 400000, 10), row('d', 50000, 0)], [row('s1', 1, 1, 3.0), row('s2', 1, 1, 2.99)], []);
     assert.deepEqual(r.expensive.map((e) => e.id).sort(), ['c', 'd']);
     assert.deepEqual(r.highFreq.map((e) => e.id), ['s1']);
+  });
+});
+
+describe('loadTemplate đọc template trong thư mục rule của business', () => {
+  test('rules/kids/marketing/templates có template; thư mục khác không có; tên lạ bị chặn', async () => {
+    const { loadTemplate } = await import('../src/core/plans.js');
+    const dir = join(ROOT, 'rules', 'kids', 'marketing');
+    assert.ok(loadTemplate('tin-nhan-chi-nhanh', dir).ops);
+    assert.throws(() => loadTemplate('tin-nhan-chi-nhanh', join(ROOT, 'rules')), /Không có template/);
+    assert.throws(() => loadTemplate('../x', dir), /a-z/);
+    assert.throws(() => loadTemplate('tin-nhan-chi-nhanh'), /thư mục rule/);
   });
 });

@@ -4,39 +4,45 @@
 import { GuardError } from './errors.js';
 
 /**
- * Giai đoạn 1: chỉ campaign ngành hàng (track = Category), chưa cho tạo mới.
- * Tài khoản có account.json allow_create: true (hiện chỉ tài khoản test) được tạo mới, vẫn chỉ trong các track dưới đây (config.js scopeFor).
+ * Phạm vi mặc định: chưa track nào (track agent được làm khai báo ở account.json tracks), chưa cho tạo mới.
+ * Tài khoản có account.json allow_create: true được tạo mới, vẫn chỉ trong các track của tài khoản (config.js scopeFor).
  * Ngân sách luôn là ngân sách NGÀY đặt ở ad set (ABO) => không đổi ngân sách campaign, không dùng lifetime_budget.
+ * name: cấu trúc tên campaign của business ({ segments, track, pillar, legacySuffix }, từ post-ads.json campaign_name); thiếu => không đọc được track nào.
  */
 export const AGENT_SCOPE = Object.freeze({
-  tracks: Object.freeze(['Category']),
+  tracks: Object.freeze([]),
   fields: Object.freeze({ campaign: Object.freeze(['status', 'name']), adset: Object.freeze(['daily_budget']) }),
   create: false,
+  name: null,
 });
 
-const AI_MARKER = 'AI';
-const SEGMENTS = 10; // objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group
-const TRACK_INDEX = 7;
+const okIndex = (i, n) => Number.isInteger(i) && i >= 0 && i < n;
+const okShape = (s) => !!s && Number.isInteger(s.segments) && s.segments >= 2 && okIndex(s.track, s.segments) && (s.pillar === undefined || s.pillar === null || okIndex(s.pillar, s.segments));
 
-/** Tách pillar (thành phần ngay sau track) từ tên campaign. Tên sai cấu trúc => null. */
-export function campaignPillar(name) {
-  if (!campaignTrack(name)) return null;
-  return name.split('|')[TRACK_INDEX + 1];
+function nameParts(name, shape) {
+  if (typeof name !== 'string' || !okShape(shape)) return null;
+  const parts = name.split('|');
+  if (shape.legacySuffix && parts.length === shape.segments + 1 && parts[shape.segments] === shape.legacySuffix) parts.pop();
+  if (parts.length !== shape.segments || parts.some((p) => !/^[A-Za-z0-9]+$/.test(p))) return null;
+  return parts;
 }
 
-/** Tách track từ tên campaign (có hoặc không có đuôi |AI). Tên sai cấu trúc => null. */
-export function campaignTrack(name) {
-  if (typeof name !== 'string') return null;
-  const parts = name.split('|');
-  if (parts.length === SEGMENTS + 1 && parts[SEGMENTS] === AI_MARKER) parts.pop();
-  if (parts.length !== SEGMENTS || parts.some((p) => !/^[A-Za-z0-9]+$/.test(p))) return null;
-  return parts[TRACK_INDEX];
+/** Tách track từ tên campaign theo cấu trúc tên của business (có hoặc không có đuôi cũ). Tên sai cấu trúc hoặc không có cấu trúc => null. */
+export function campaignTrack(name, shape) {
+  return nameParts(name, shape)?.[shape.track] ?? null;
+}
+
+/** Tách pillar từ tên campaign theo cấu trúc tên của business. Tên sai cấu trúc => null. */
+export function campaignPillar(name, shape) {
+  const p = nameParts(name, shape);
+  return p && okIndex(shape.pillar, shape.segments) ? p[shape.pillar] : null;
 }
 
 export function checkScopeConfig(scope) {
   const ok =
     scope &&
-    (scope.tracks === null || (Array.isArray(scope.tracks) && scope.tracks.length > 0)) &&
+    (scope.tracks === null || Array.isArray(scope.tracks)) &&
+    (scope.name === null || scope.name === undefined || okShape(scope.name)) &&
     (scope.fields === null || (typeof scope.fields === 'object' && scope.fields !== undefined)) &&
     typeof scope.create === 'boolean';
   if (!ok) throw new GuardError('CONFIG', 'Thiếu hoặc sai phạm vi (scope) của agent.');
@@ -48,7 +54,9 @@ export function assertCreateInScope(scope, edge) {
 
 export function assertTrackInScope(scope, name, where) {
   if (scope.tracks === null) return; // không giới hạn track
-  const track = campaignTrack(name);
+  if (!scope.tracks.length) throw new GuardError('OUT_OF_SCOPE', `${where}: tài khoản chưa khai báo track nào agent được làm (account.json tracks).`);
+  if (!scope.name) throw new GuardError('OUT_OF_SCOPE', `${where}: rule chưa khai báo cấu trúc tên campaign (post-ads.json campaign_name) nên không xác định được track.`);
+  const track = campaignTrack(name, scope.name);
   if (track === null) throw new GuardError('OUT_OF_SCOPE', `${where}: tên không đúng quy ước nên không xác định được track (${JSON.stringify(name)}).`);
   if (!scope.tracks.includes(track)) {
     throw new GuardError('OUT_OF_SCOPE', `${where}: track "${track}" ngoài phạm vi agent (chỉ ${scope.tracks.join(', ')}).`);
