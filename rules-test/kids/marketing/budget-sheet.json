@@ -22,6 +22,8 @@
     "9": "group"
   },
   "month_column": "month",
+  "low_remaining_pct": 10,
+  "_low_remaining_pct": "Còn lại ≤ số % này của ngân sách tổng thì cảnh báo gần hết ngân sách trên trang duyệt.",
   "budget_columns": {
     "initial": "initial_budget",
     "adjusted": "adjusted_budget",

@@ -96,9 +96,10 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     const html = planHtmlSections(plan);
     assert.match(html, /sec-campaign"[\s\S]*<\/summary><h3 class="grp">Budget found<\/h3><div class="op op-budget">[\s\S]*m122026 · row 2[\s\S]*Already exists[\s\S]*sec-adset"/);
     assert.doesNotMatch(html, /info-budget/);
-    assert.match(html, /<span>Total<\/span><b>11\.500\.000 ₫<\/b>/);
+    assert.match(html, /<span>Total budget<\/span><b>11\.500\.000 ₫<\/b>/);
     assert.match(html, /<span>Spent this month<\/span><b>4\.000\.000 ₫<\/b>[\s\S]*<span>Remaining<\/span><b class="">7\.500\.000 ₫<\/b>/);
-    assert.match(html, /<span>Adjusted<\/span><b>-2\.000\.000 ₫<\/b>/);
+    assert.doesNotMatch(html, /Adjusted|Initial|Days left/); // thẻ gọn: chỉ tổng, đã chi, còn lại
+    assert.match(html, /<div class="bst bst-ok"><i><\/i>Eligible<\/div>/);
     const md = planMarkdown({ ...plan, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg);
     assert.match(md, /tổng 11\.500\.000 ₫ = ban đầu 12\.000\.000 ₫ \+ điều chỉnh -2\.000\.000 ₫ \+ bổ sung 1\.500\.000 ₫ · đã chi trong tháng 4\.000\.000 ₫ · còn 7\.500\.000 ₫/);
   });
@@ -147,7 +148,7 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.deepEqual(b.projection, { daysLeft: 17, activeBefore: 200_000, activeAfter: 200_000, newDaily: 0, projected: 8_400_000, projectedIfOn: null });
     assert.equal(budgetState(b), 'ok');
     const html = planHtmlSections({ ...plan, ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }] });
-    assert.match(html, /<h3 class="grp">Budget found<\/h3>[\s\S]*Campaigns on this row \(2\)[\s\S]*Days left<\/span><b>17[\s\S]*Projected spend<\/span><b>8\.400\.000 ₫ \(84% of total\)/);
+    assert.match(html, /<h3 class="grp">Budget found<\/h3>[\s\S]*Spent this month<\/span><b>5\.000\.000 ₫[\s\S]*Eligible/);
   });
 
   test('tính cả thay đổi trong plan và ad set mới (PAUSED) => dự kiến vượt tổng', async () => {
@@ -166,6 +167,16 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.equal(b.projection.projectedIfOn, 5_000_000 + 340_000 * 17); // 10.780.000 > 10.000.000
     assert.equal(budgetState(b), 'projected_over');
     assert.match(budgetMarkdown(b), /DỰ KIẾN VƯỢT TỔNG \(C14\)/);
+  });
+
+  test('cảnh báo cuối thẻ: gần hết ngân sách, dự kiến vượt, đã vượt', () => {
+    const show = (b) => planHtmlSections({ ops: [{ ref: 'c', path: '/act_1/campaigns', summary: { action: 'Tạo', object: `campaign "${CAT}"` }, params: { name: CAT } }], budgets: [{ found: true, campaign: CAT, tab: 'm122026', row: 2, lowPct: 10, ...b }] });
+    assert.match(show({ total: 10_000_000, spent: 9_200_000, remaining: 800_000 }), /bst-warn"><i><\/i>Low budget · 8% left/);
+    assert.match(show({ total: 10_000_000, spent: 5_000_000, remaining: 5_000_000, projection: { projected: 9_000_000, projectedIfOn: 11_000_000 } }), /bst-warn"><i><\/i>May exceed budget by month end · projected 11\.000\.000 ₫ if new ad sets are turned on/);
+    const over = show({ total: 10_000_000, spent: 10_500_000, remaining: -500_000 });
+    assert.match(over, /bst-bad"><i><\/i>Not eligible · over budget by 500\.000 ₫/);
+    assert.doesNotMatch(over, /Low budget|Eligible<\/div>/);
+    assert.match(show({ total: 0, spent: 0, remaining: 0 }), /Not eligible · budget used up/);
   });
 
   test('trạng thái: hết tiền, đã chi vượt, sheet lỗi, trùng dòng', () => {

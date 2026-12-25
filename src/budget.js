@@ -37,6 +37,8 @@ export function parseBudgetSheet(json) {
   if (!match.length) bad('match_columns trống.');
   const filters = Object.entries(json.filters ?? {}).filter(([k]) => !k.startsWith('_')).map(([column, value]) => ({ column, value: str(value, `filters.${column}`) }));
   const bc = json.budget_columns ?? bad('thiếu budget_columns.');
+  const lowPct = json.low_remaining_pct ?? 10;
+  if (typeof lowPct !== 'number' || lowPct < 0 || lowPct > 100) bad('low_remaining_pct phải là số từ 0 đến 100.');
   return Object.freeze({
     tab,
     headerRow,
@@ -46,6 +48,7 @@ export function parseBudgetSheet(json) {
     months: Object.freeze([...cn.months]),
     match: Object.freeze(match),
     monthColumn: str(json.month_column, 'month_column'),
+    lowRemainingPct: lowPct,
     filters: Object.freeze(filters),
     budgetColumns: Object.freeze({ initial: str(bc.initial, 'budget_columns.initial'), adjusted: str(bc.adjusted, 'budget_columns.adjusted'), additional: str(bc.additional, 'budget_columns.additional') }),
   });
@@ -221,7 +224,7 @@ export function createBudgetLookup({ config, fetchTab, client, actId = null, cac
     } catch {
       adsets = null;
     }
-    return { campaign: campaignName, found: true, tab, row, initial, adjusted, additional, total, spent, remaining: spent === null ? null : total - spent, campaigns: list, adsets, daysLeft: daysLeftIn(year, month, now) };
+    return { campaign: campaignName, found: true, tab, row, initial, adjusted, additional, total, spent, remaining: spent === null ? null : total - spent, lowPct: config.lowRemainingPct, campaigns: list, adsets, daysLeft: daysLeftIn(year, month, now) };
   };
 }
 
@@ -308,14 +311,28 @@ export function projectBudgets(plan, now = Date.now()) {
   return plan;
 }
 
-/** Trạng thái hiện trên trang duyệt: ok | missing | unavailable | duplicate | used_up | over | projected_over. */
+/** Trạng thái nặng nhất: ok | missing | unavailable | duplicate | used_up | over | projected_over | low. */
 export function budgetState(b) {
   if (!b.found) return b.reason === 'unavailable' ? 'unavailable' : b.reason === 'ambiguous' ? 'duplicate' : 'missing';
-  if (b.total <= 0) return 'used_up';
-  if (b.spent !== null && b.spent !== undefined && b.spent > b.total) return 'over';
-  const p = b.projection;
-  if (p && Math.max(p.projected, p.projectedIfOn ?? 0) > b.total) return 'projected_over';
-  return 'ok';
+  return budgetIssues(b)[0]?.code ?? 'ok';
+}
+
+/**
+ * Các cảnh báo của một dòng ngân sách đã tìm thấy, nặng nhất trước. level: bad (không đủ điều kiện) | warn.
+ * Đã chi vượt tổng thì không cảnh báo gần hết nữa.
+ */
+export function budgetIssues(b) {
+  if (!b.found) return [];
+  const out = [];
+  const known = b.spent !== null && b.spent !== undefined;
+  if (b.total <= 0) out.push({ code: 'used_up', level: 'bad' });
+  else if (known && b.spent > b.total) out.push({ code: 'over', level: 'bad' });
+  else {
+    const p = b.projection;
+    if (p && Math.max(p.projected, p.projectedIfOn ?? 0) > b.total) out.push({ code: 'projected_over', level: 'warn', projected: Math.max(p.projected, p.projectedIfOn ?? 0), ifOn: p.projected <= b.total });
+    if (known && b.remaining <= b.total * ((b.lowPct ?? 10) / 100)) out.push({ code: 'low', level: 'warn', pct: Math.round((b.remaining / b.total) * 100) });
+  }
+  return out;
 }
 
 /**
