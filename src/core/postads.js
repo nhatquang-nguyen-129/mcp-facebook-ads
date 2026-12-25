@@ -126,12 +126,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
 
   const endTime = endTimeOf(opts.endDate, start, now);
 
-  // ---- ngân sách ----
   const daily = parseVnd(opts.dailyBudget ?? pa.defaultDailyBudget, 'ngân sách ngày');
-  if (opts.noBudgetRowConfirmed !== true) {
-    throw new Error(`Chưa đối chiếu được bảng ngân sách (chưa có tool đọc sheet). Hỏi người dùng: "Campaign ${campaignName} không có trong bảng ngân sách, có chắc chắn tạo không?" Người dùng đồng ý rõ ràng thì gọi lại với no_budget_row_confirmed = true.`);
-  }
-  warnings.push(`Không đối chiếu bảng ngân sách (người dùng đã xác nhận tạo khi không có dòng ngân sách): không đặt spend_cap, không so với ngân sách tổng.`);
 
   // ---- campaign có sẵn hay tạo mới ----
   let existing = null;
@@ -154,6 +149,20 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (Number(existing.daily_budget) || Number(existing.lifetime_budget)) {
       throw new Error(`Campaign ${existing.id} đặt ngân sách ở campaign (CBO): không thêm ad set; ngân sách phải ở ad set.`);
     }
+  }
+
+  // ---- ngân sách (campaign.md C15, C16, C25) ----
+  const budget = opts.budgetLookup
+    ? await opts.budgetLookup(campaignName, { campaignIds: existing ? [String(existing.id)] : [], now })
+    : { campaign: campaignName, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách.' };
+  if (budget.found) {
+    if (budget.total <= 0) throw new Error(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: tiền đã chuyển đi hết, không tạo (C16). Báo người dùng.`);
+    notes.push(`Ngân sách tổng ${formatVnd(budget.total)} (tab ${budget.tab}, dòng ${budget.row})${budget.spent !== null ? `, đã chi trong tháng ${formatVnd(budget.spent)}, còn ${formatVnd(budget.remaining)}` : ''}. Chưa đặt spend_cap (chưa làm C19).`);
+  } else {
+    if (opts.noBudgetRowConfirmed !== true) {
+      throw new Error(`Không tìm thấy dòng ngân sách: ${budget.detail} Hỏi người dùng: "Campaign ${campaignName} không có trong bảng ngân sách, có chắc chắn tạo không?" Người dùng đồng ý rõ ràng thì gọi lại với no_budget_row_confirmed = true.`);
+    }
+    warnings.push(`Không có dòng ngân sách (${budget.detail} Người dùng đã xác nhận tạo): không đặt spend_cap, không so với ngân sách tổng.`);
   }
 
   // ---- bài viết ----
@@ -291,6 +300,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ? `Chạy bài ${storyId}: thêm 1 ad set + 1 ad vào campaign có sẵn "${existing.name}" (${existing.id}), ${formatVnd(daily)}/ngày, tất cả PAUSED`
       : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả PAUSED`
   );
+  plan.budgets = [budget];
   plan.page = { id: String(pr.page?.id || storyId.split('_')[0]), name: pr.page?.name ?? pr.post?.from?.name ?? null }; // trang duyệt: phần Page
   // Trang duyệt hiện campaign có sẵn ở phần Campaign (nhãn "Already exists"), cùng các trường như khi tạo mới.
   if (existing) {

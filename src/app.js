@@ -15,7 +15,7 @@ import { redact } from './redact.js';
 
 const PENDING_TTL_SEC = 600;
 
-export function createApp({ cfg, store, client, google }) {
+export function createApp({ cfg, store, client, google, budget = null }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Cloud Run đứng sau proxy của Google
@@ -77,7 +77,7 @@ export function createApp({ cfg, store, client, google }) {
   // ---- MCP (Streamable HTTP, không giữ phiên: mỗi request một server) ----
   const bearer = requireBearerAuth({ verifier: provider, requiredScopes: [SCOPE], resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(mcpUrl) });
   app.post('/mcp', bearer, express.json({ limit: '1mb' }), async (req, res) => {
-    const server = createMcpServer({ store, client, cfg });
+    const server = createMcpServer({ store, client, cfg, budget });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => {
       transport.close();

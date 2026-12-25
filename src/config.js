@@ -14,6 +14,7 @@ import { registerSecret } from './redact.js';
 import { AGENT_SCOPE } from './guard/scope.js';
 import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard, pageInstagramRequiredForGuard, loadAdDefaults, loadAccount } from './pages.js';
 import { loadPostAds } from './postads-config.js';
+import { loadBudgetSheet } from './budget.js';
 import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -173,6 +174,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     allowCreate: acct.allowCreate === true, // account.json allow_create; thiếu => giữ giai đoạn 1 (không tạo mới)
     rules,
     logo: loadLogo(rules.dir), // brand/logo.png của business, hiện trên trang duyệt; thiếu => biểu tượng mặc định
+    budgetSheet: loadBudgetSheet(rules.dir), // budget-sheet.json của business; thiếu => không đọc file ngân sách
     postAds: loadPostAds(rules.dir), // post-ads.json của business; thiếu => null, chưa lập plan chạy bài được
     pages: pages ?? loadPages(rules.accountDir),
     adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),

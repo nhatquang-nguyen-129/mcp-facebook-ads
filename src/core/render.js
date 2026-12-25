@@ -49,6 +49,8 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
     if (items.length) lines.push(mdTable(items, COLS));
     else lines.push(sec.key === 'campaign' && plan.parent_campaign ? `Không thay đổi · thêm vào campaign có sẵn "${plan.parent_campaign.name ?? ''}" (${plan.parent_campaign.id})` : 'Không thay đổi');
   }
+  const budgets = budgetsOf(plan);
+  if (budgets.length) lines.push('', ...budgets.map((b) => `- ${budgetMarkdown(b)}`));
   if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
@@ -273,18 +275,51 @@ export function planHeadline(plan) {
   return parts.join(' · ') || `${plan.ops.length} changes`;
 }
 
+// ---------- ngân sách từ file ngân sách ----------
+const BUDGET_REASON_EN = {
+  no_tab: 'no tab for this month',
+  no_row: 'no matching row',
+  ambiguous: 'more than one matching row',
+  bad_name: 'campaign name cannot be matched',
+  missing_columns: 'the sheet is missing columns',
+  unavailable: 'the budget sheet could not be read',
+};
+
+/** plan.budgets (mới) hoặc plan.budget (bản cũ, một dòng). */
+function budgetsOf(plan) {
+  if (Array.isArray(plan.budgets)) return plan.budgets;
+  return plan.budget ? [{ found: true, campaign: plan.budget.name, ...plan.budget }] : [];
+}
+
+function budgetHtml(b, many) {
+  const vnd = (v) => escapeHtml(formatVnd(v));
+  const head = many ? `<div class="bname">${escapeHtml(b.campaign ?? '')}</div>` : '';
+  if (!b.found) return `${head}<div class="soft">No budget found in the budget sheet${BUDGET_REASON_EN[b.reason] ? ` (${BUDGET_REASON_EN[b.reason]})` : ''}.</div>`;
+  const signed = (v) => (v > 0 ? `+${formatVnd(v)}` : formatVnd(v));
+  return `${head}<div class="kv">${many ? '' : `<span>Budget row</span><b>${escapeHtml(b.campaign ?? '')}</b>`}
+<span>Sheet</span><b>${escapeHtml(b.tab ?? '')}${b.row ? ` · row ${b.row}` : ''}</b>
+<span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${escapeHtml(signed(b.adjusted))}</b><span>Additional</span><b>${vnd(b.additional)}</b>
+<span>Total</span><b>${vnd(b.total)}</b>
+<span>Spent this month</span><b>${b.spent === null || b.spent === undefined ? 'Unavailable' : vnd(b.spent)}</b>
+<span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${b.remaining === null || b.remaining === undefined ? 'Unavailable' : vnd(b.remaining)}</b></div>`;
+}
+
+/** Một dòng tiếng Việt cho Claude (read_budget và bảng plan). */
+export function budgetMarkdown(b) {
+  if (!b.found) return `Ngân sách ${b.campaign}: KHÔNG tìm thấy dòng ngân sách. ${b.detail ?? ''}`.trim();
+  return `Ngân sách ${b.campaign} (tab ${b.tab}, dòng ${b.row}): tổng ${formatVnd(b.total)} = ban đầu ${formatVnd(b.initial)} + điều chỉnh ${formatVnd(b.adjusted)} + bổ sung ${formatVnd(b.additional)}` +
+    (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`);
+}
+
 /**
  * Phần đầu chung của mọi link duyệt: 1) ngân sách từ sheet, 2) tài khoản quảng cáo, 3) Page.
  * account = { name, id } do trang duyệt đọc lúc mở (ID tài khoản chỉ hiện trên trang đã đăng nhập, không vào markdown cho Claude).
  * plan.budget: chưa có tool đọc sheet nên hiện luôn null => cảnh báo nhẹ. Khi có, dạng { name, initial, adjusted, additional, total }.
  */
 export function planHtmlInfo(plan, account) {
-  const vnd = (v) => escapeHtml(formatVnd(v));
-  const b = plan.budget;
-  const budget = b
-    ? `<div class="kv"><span>Budget row</span><b>${escapeHtml(b.name ?? '')}</b>
-<span>Initial</span><b>${vnd(b.initial)}</b><span>Adjusted</span><b>${vnd(b.adjusted)}</b><span>Additional</span><b>${vnd(b.additional)}</b><span>Total</span><b>${vnd(b.total)}</b></div>`
-    : '<div class="soft">No budget found in the budget sheet.</div>';
+  const list = budgetsOf(plan);
+  const many = list.length > 1;
+  const budget = list.length ? list.map((b) => budgetHtml(b, many)).join('') : '<div class="soft">No budget found in the budget sheet.</div>';
   const acct = account?.id
     ? `<div class="kv"><span>Name</span><b>${escapeHtml(account.name ?? '(name unavailable)')}</b><span>ID</span><code>act_${escapeHtml(account.id)}</code></div>`
     : '<div class="soft">Could not load the ad account.</div>';

@@ -134,7 +134,7 @@ describe('plan_post_ads', () => {
     assert.equal(ad.name, '[AI] Ad');
     assert.equal(ad.status, 'PAUSED');
     assert.ok(ad.tracking_specs);
-    assert.ok(plan.warnings.some((w) => /bảng ngân sách/.test(w)));
+    assert.ok(plan.warnings.some((w) => /Không có dòng ngân sách/.test(w)));
     assert.equal(plan.action, 'post-ads');
     assert.equal(plan.parent_campaign, undefined);
     assert.equal(plan.page.id, '999888');
@@ -192,6 +192,27 @@ describe('plan_post_ads', () => {
 
   test('chưa xác nhận khi không có dòng ngân sách => hỏi người dùng, không lập plan', async () => {
     await assert.rejects(build(setup(), { noBudgetRowConfirmed: false }), /có chắc chắn tạo không/);
+  });
+
+  test('tìm được dòng ngân sách => không cần hỏi xác nhận, plan ghi ngân sách, không cảnh báo', async () => {
+    const seen = [];
+    const budgetLookup = async (name, o) => {
+      seen.push({ name, ids: o.campaignIds });
+      return { campaign: name, found: true, tab: 'm122026', row: 5, initial: 10000000, adjusted: 0, additional: 0, total: 10000000, spent: 0, remaining: 10000000 };
+    };
+    const plan = await build(setup(), { noBudgetRowConfirmed: false, budgetLookup });
+    assert.deepEqual(seen, [{ name: CAT, ids: [] }]);
+    assert.equal(plan.budgets[0].total, 10000000);
+    assert.ok(!plan.warnings.some((w) => /ngân sách/.test(w)));
+    assert.ok(plan.notes.some((n) => /Ngân sách tổng 10\.000\.000 ₫ \(tab m122026, dòng 5\)/.test(n)));
+    // campaign có sẵn: truyền ID để tính số đã chi
+    await build(setup({ campaigns: [{ id: '777', name: CAT, objective: 'OUTCOME_ENGAGEMENT', effective_status: 'PAUSED' }] }), { noBudgetRowConfirmed: false, budgetLookup });
+    assert.deepEqual(seen[1].ids, ['777']);
+  });
+
+  test('dòng ngân sách có tổng ≤ 0 => không tạo (C16)', async () => {
+    const budgetLookup = async (name) => ({ campaign: name, found: true, tab: 'm122026', row: 5, initial: 5000000, adjusted: -5000000, additional: 0, total: 0, spent: 0, remaining: 0 });
+    await assert.rejects(build(setup(), { budgetLookup }), /C16/);
   });
 
   test('tài khoản chưa cho tạo mới (giai đoạn 1) => từ chối', async () => {

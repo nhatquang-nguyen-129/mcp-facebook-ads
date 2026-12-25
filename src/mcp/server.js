@@ -9,6 +9,8 @@ import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
 import { buildPostAdsPlan } from '../core/postads.js';
+import { attachBudgets } from '../budget.js';
+import { budgetMarkdown } from '../core/render.js';
 import {
   buildSetStatusPlan,
   buildSetBudgetPlan,
@@ -54,7 +56,7 @@ const emailOf = (extra) => extra?.authInfo?.extra?.email ?? null;
 const READ = { readOnlyHint: true, openWorldHint: true };
 const PLAN = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-export function createMcpServer({ store, client, cfg }) {
+export function createMcpServer({ store, client, cfg, budget = null }) {
   const banner = envBanner(cfg);
   const text = (t) => ({ content: [{ type: 'text', text: banner + t }] });
   const fail = (e) => {
@@ -76,6 +78,7 @@ export function createMcpServer({ store, client, cfg }) {
     if (h?.on) throw new HaltError(`ĐÃ DỪNG KHẨN CẤP (bật bởi ${h.by ?? '?'} lúc ${formatTimeVN(h.at)}). Không lập plan, không apply. Chỉ con người tắt được trên trang /halt.`);
   }
   async function saveAndShow(plan, extra) {
+    await attachBudgets(plan, budget); // ngân sách từ file ngân sách cho mọi campaign plan đụng tới (plan_post_ads đã tự gắn)
     const rec = await savePlan(store, cfg, plan, { requestedBy: emailOf(extra) });
     return planMarkdown(rec, cfg);
   }
@@ -183,6 +186,22 @@ export function createMcpServer({ store, client, cfg }) {
   );
 
   server.registerTool(
+    'read_budget',
+    {
+      title: 'Đọc dòng ngân sách của campaign',
+      description:
+        'Tìm dòng ngân sách của một campaign trong file ngân sách (khớp theo các thành phần tên campaign, campaign.md C25) và trả ngân sách tổng = initial + adjusted + additional, ' +
+        'số đã chi trong tháng (nếu có campaign_id) và còn lại. Chỉ đọc.',
+      inputSchema: {
+        campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
+        campaign_id: z.string().regex(/^\d+$/).optional().describe('Campaign đã có trên Meta, để tính số đã chi'),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    run(async ({ campaign_name, campaign_id }) => budgetMarkdown(budget ? await budget(campaign_name, { campaignIds: campaign_id ? [campaign_id] : [] }) : { campaign: campaign_name, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách (thiếu secret ID sheet hoặc budget-sheet.json).' }))
+  );
+
+  server.registerTool(
     'plan_post_ads',
     {
       title: 'Lập plan chạy quảng cáo từ bài viết có sẵn',
@@ -190,7 +209,7 @@ export function createMcpServer({ store, client, cfg }) {
         'Lập plan chạy một bài viết có sẵn: campaign trùng tên đã có (tính cả camp đang tắt) thì thêm 1 ad set + 1 ad vào đó, ' +
         'chưa có thì tạo campaign + 1 ad set + 1 ad. Mọi thứ PAUSED, ad và creative tên cố định. Không ghi gì lên Meta, trả bảng và link duyệt. ' +
         'Trước khi gọi: get_rules, read_post, soạn campaign_name và adset_name đúng naming (tên campaign ghi tháng bắt đầu chạy), hỏi người dùng những gì rule bắt hỏi. ' +
-        'Chưa có bảng ngân sách: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
+        'Tool tự tìm dòng ngân sách (có thể xem trước bằng read_budget). Không tìm được dòng: phải hỏi người dùng có chắc chắn tạo không, DỪNG chờ câu trả lời, chỉ đặt no_budget_row_confirmed = true khi người dùng trả lời đồng ý rõ ràng trong tin nhắn sau câu hỏi; không tự suy ra từ lệnh "chạy bài này". ' +
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id.',
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
@@ -213,6 +232,7 @@ export function createMcpServer({ store, client, cfg }) {
         dailyBudget: a.daily_budget_vnd,
         endDate: a.end_date,
         noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
+        budgetLookup: budget,
       });
       return saveAndShow(plan, extra);
     })

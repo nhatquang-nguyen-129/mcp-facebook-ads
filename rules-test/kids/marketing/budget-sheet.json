@@ -1,0 +1,30 @@
+{
+  "_note": "Cấu hình máy đọc file ngân sách (campaign.md C15, C25; naming mục 1). ID của sheet nằm ở Secret Manager (…_budget_account_id_…), không ghi ở đây. Service account của Cloud Run phải được share quyền xem sheet.",
+  "tab": "m{MM}{YYYY}",
+  "header_row": 1,
+  "filters": { "platform": "Facebook" },
+  "campaign_name": {
+    "_note": "Vị trí thành phần trong tên campaign (đếm từ 0): objective|budget_group|region|category_level_1|year|month|optimization|track|pillar|group",
+    "segments": 10,
+    "year": 4,
+    "month": 5,
+    "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  },
+  "match_columns": {
+    "_note": "Thành phần tên campaign (theo vị trí) → cột trong sheet. year + month khớp với cột month_column.",
+    "0": "objective",
+    "1": "budget_group",
+    "2": "region",
+    "3": "category_level_1",
+    "6": "optimization",
+    "7": "track",
+    "8": "pillar",
+    "9": "group"
+  },
+  "month_column": "month",
+  "budget_columns": {
+    "initial": "initial_budget",
+    "adjusted": "adjusted_budget",
+    "additional": "additional_budget"
+  }
+}

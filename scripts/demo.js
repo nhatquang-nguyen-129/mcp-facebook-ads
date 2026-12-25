@@ -13,6 +13,7 @@ import { PATHS, policyVersion, loadLogo, guardConfig } from '../src/config.js';
 import { rulePaths, deploymentLabel } from '../src/deployment.js';
 import { loadPages, loadAdDefaults, loadAccount } from '../src/pages.js';
 import { loadPostAds } from '../src/postads-config.js';
+import { loadBudgetSheet, createBudgetLookup, attachBudgets } from '../src/budget.js';
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { buildPostAdsPlan, startOf } from '../src/core/postads.js';
 import { buildSetBudgetPlan, savePlan, approvePlan, rejectPlan } from '../src/core/plans.js';
@@ -84,6 +85,7 @@ function fakeMeta() {
       return structuredClone(o);
     },
     async get(path) {
+      if (path === '/120000000000001/insights') return { data: [{ spend: '3200000' }] }; // đã chi giả của camp Diaper
       if (path === `/act_${ACCOUNT_ID}`) return { id: `act_${ACCOUNT_ID}`, name: 'Tài khoản demo (giả)' };
       const p = posts[path.slice(1)];
       if (p) return structuredClone(p);
@@ -118,7 +120,7 @@ const fakeGoogle = {
 // ---------- plan mẫu ----------
 /** Demo: gộp nhiều plan thành một (đổi tên $ref để không trùng), xem trang duyệt khi một yêu cầu đụng nhiều campaign. */
 function mergePlans(...plans) {
-  const out = { ...plans[0], description: `Demo: ${plans.length} yêu cầu trong một plan`, ops: [], warnings: [], notes: [] };
+  const out = { ...plans[0], budgets: undefined, description: `Demo: ${plans.length} yêu cầu trong một plan`, ops: [], warnings: [], notes: [] };
   plans.forEach((p, i) => {
     const tag = i ? `_${i + 1}` : '';
     const rename = (v) => (typeof v === 'string' && v.startsWith('$ref:') ? v + tag : v);
@@ -133,18 +135,12 @@ function mergePlans(...plans) {
 
 async function seed(store, client) {
   const by = { requestedBy: EMAIL, via: 'demo' };
-  const save = (plan) => savePlan(store, cfg, plan, by);
-  const opts = { post: POST, adsetName: 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal', noBudgetRowConfirmed: true };
+  const save = async (plan) => savePlan(store, cfg, await attachBudgets(plan, budget), by);
+  const opts = { post: POST, adsetName: 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal', noBudgetRowConfirmed: true, budgetLookup: budget };
 
   const created = [];
   // 1. Chờ duyệt: chưa có camp của tháng => tạo campaign + ad set + creative + ad
   created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_NUTRITION, dailyBudget: 400_000 })));
-  // 1b. Chờ duyệt: như trên nhưng có dòng ngân sách trong sheet (dữ liệu giả; tool đọc sheet thật chưa có)
-  const withBudget = await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_NUTRITION, dailyBudget: 400_000 });
-  withBudget.warnings = withBudget.warnings.filter((w) => !/bảng ngân sách/.test(w));
-  withBudget.budget = { name: CAMP_NUTRITION, initial: 12_000_000, adjusted: -2_000_000, additional: 1_500_000, total: 11_500_000 };
-  withBudget.description += ' · có dòng ngân sách (demo)';
-  created.push(await save(withBudget));
   // 2. Chờ duyệt: camp của tháng đã có => chỉ thêm ad set + ad, có ngày kết thúc
   const end = `${start.y}-${String(start.m).padStart(2, '0')}-${String(new Date(start.y, start.m, 0).getDate()).padStart(2, '0')}`;
   created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, endDate: end })));
@@ -168,8 +164,20 @@ async function seed(store, client) {
   return created;
 }
 
+// File ngân sách giả: chỉ có dòng của camp Diaper, camp Nutrition không có dòng (để xem cả hai trường hợp).
+const BUDGET_HEAD = ['platform', 'objective', 'budget_group', 'region', 'category_level_1', 'month', 'optimization', 'track', 'pillar', 'group', 'start_date', 'end_date', 'initial_budget', 'adjusted_budget', 'additional_budget'];
+const budgetRow = (name, money) => {
+  const p = name.split('|');
+  const mm = String(postAds.campaignName.months.indexOf(p[5]) + 1).padStart(2, "0");
+  return ['Facebook', p[0], p[1], p[2], p[3], `${p[4]}-${mm}`, p[6], p[7], p[8], p[9], '', '', ...money];
+};
+const budgetTab = `m${String(start.m).padStart(2, '0')}${start.y}`;
+const fakeTabs = { [budgetTab]: [BUDGET_HEAD, budgetRow(CAMP_DIAPER, [12_000_000, -2_000_000, 1_500_000])] };
+let budget;
+
 const store = createMemoryStore();
 const client = fakeMeta();
+budget = createBudgetLookup({ config: loadBudgetSheet(rules.dir), fetchTab: async (tab) => fakeTabs[tab] ?? null, client });
 const plans = await seed(store, client);
 const app = createApp({ cfg, store, client, google: fakeGoogle });
 app.listen(PORT, HOST, () => {

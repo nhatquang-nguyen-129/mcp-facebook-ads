@@ -137,7 +137,7 @@ details.tree:not([open]){padding-bottom:12px}.lv-h .lvl{font-size:14px;padding:3
 .grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px}.lv-h+.grp{margin-top:10px}
 .none{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 .soft{background:var(--amber-bg);color:var(--amber);border-radius:6px;padding:8px 10px;font-size:14px}
-.info .kv{margin-top:0;font-size:14px}
+.info .kv{margin-top:0;font-size:14px}.bname{font-weight:600;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.bname:first-of-type{margin-top:0}.neg{color:var(--red)!important}
 /* Điện thoại: phần lớn thao tác duyệt diễn ra ở đây */
 @media (max-width:600px){
 body{font-size:16px}
@@ -285,7 +285,7 @@ export function createWebRouter({ cfg, store, client }) {
     // Cảnh báo về bảng ngân sách đã nằm ở phần Ngân sách nên không lặp lại ở đây.
     const warnings = [
       ...(plan.ops.some((o) => o.force) ? ['This plan includes a FORCE change (budget increase above the step limit).'] : []),
-      ...(plan.warnings || []).filter((w) => !/bảng ngân sách/.test(w)),
+      ...(plan.warnings || []).filter((w) => !/dòng ngân sách|bảng ngân sách/.test(w)),
     ];
     const csrf = csrfToken(cfg, req.userEmail, `approve:${plan.plan_id}`);
     const hidden = `<input type="hidden" name="sha256" value="${escapeHtml(plan.sha256)}"><input type="hidden" name="csrf" value="${escapeHtml(csrf)}">`;

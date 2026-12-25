@@ -5,6 +5,7 @@ import { firestoreDatabase } from './deployment.js';
 import { createClient } from './meta.js';
 import { createGoogleLogin } from './auth/google.js';
 import { createApp } from './app.js';
+import { createBudgetLookup, createSheetsFetcher } from './budget.js';
 
 installConsoleRedaction();
 
@@ -14,7 +15,10 @@ async function main() {
   const cfg = buildConfig(secrets);
   const { createFirestoreStore } = await import('./store/firestore.js');
   const store = await createFirestoreStore({ projectId: cfg.deployment.project, databaseId: firestoreDatabase(cfg.deployment) });
-  const app = createApp({ cfg, store, client: createClient(cfg), google: await createGoogleLogin(cfg) });
+  const client = createClient(cfg);
+  // File ngân sách: cần cả ID sheet (Secret Manager) và budget-sheet.json; thiếu một trong hai thì plan ghi "không tìm thấy ngân sách".
+  const budget = cfg.budgetSheetId && cfg.budgetSheet ? createBudgetLookup({ config: cfg.budgetSheet, fetchTab: createSheetsFetcher(cfg.budgetSheetId), client }) : null;
+  const app = createApp({ cfg, store, client, budget, google: await createGoogleLogin(cfg) });
   const port = Number(process.env.PORT || 8080);
   app.listen(port, () => console.log(`mcp-facebook-ads ${cfg.policyVersion} đang chạy ở cổng ${port}, ${cfg.label} (${cfg.environment})`));
 }
