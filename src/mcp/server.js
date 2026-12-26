@@ -9,7 +9,7 @@ import { resolveRuleText } from '../agent-config.js';
 import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
-import { buildPostAdsPlan } from '../core/postads.js';
+import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
 import { attachBudgets } from '../budget.js';
 import { buildSpendCapPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
@@ -238,11 +238,13 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id. ' +
         'Bài có ngày dừng mà chỉ còn chạy đúng ngày cuối: tool dừng, hỏi người dùng có chắc chắn set không, chỉ đặt last_day_confirmed = true khi người dùng đồng ý rõ ràng. ' +
         'Phiên live (khi rule có mục live trong post-ads.json): truyền live; luôn tạo camp mới 1-1-1 kể cả khi đã có camp live trùng tên, ngân sách trọn đời kèm giờ kết thúc, chạy ngay, không spend_cap; tên camp và format ad set theo mục live của rule. Người dùng không nêu giờ kết thúc hoặc ngân sách thì PHẢI hỏi, không tự đoán. ' +
-        'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn.',
+        'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn. ' +
+        'Gắn bài vào ad set CÓ SẴN chưa có ad (ví dụ plan trước dừng giữa chừng sau khi tạo ad set, get_plan cho biết ID ad set đã tạo): truyền adset_id và post, bỏ campaign_name, adset_name và các tham số khác; chỉ tạo creative + ad, ad set giữ nguyên. Ad set đã có ad thì tool từ chối.',
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
-        campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
-        adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
+        adset_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi gắn bài vào ad set có sẵn chưa có ad nào (người dùng yêu cầu, thường sau plan dừng giữa chừng); khi có thì bỏ mọi tham số khác trừ post'),
+        campaign_name: z.string().min(1).max(400).optional().describe('Tên campaign đầy đủ theo naming (bắt buộc khi không có adset_id)'),
+        adset_name: z.string().min(1).max(400).optional().describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
         advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
         placements: z
@@ -274,6 +276,12 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
     },
     run(async (a, extra) => {
       await assertNotHalted();
+      if (a.adset_id) {
+        const extraArgs = Object.keys(a).filter((k) => !['post', 'adset_id'].includes(k) && a[k] !== undefined);
+        if (extraArgs.length) throw new Error(`Gắn bài vào ad set có sẵn chỉ nhận post và adset_id (bỏ ${extraArgs.join(', ')}): ad set giữ nguyên cài đặt.`);
+        return saveAndShow(await buildAttachPostPlan(client, cfg, { post: a.post, adsetId: a.adset_id }), extra);
+      }
+      if (!a.campaign_name || !a.adset_name) throw new Error('Thiếu campaign_name hoặc adset_name (chỉ bỏ được khi gắn bài vào ad set có sẵn bằng adset_id).');
       const plan = await buildPostAdsPlan(client, cfg, {
         post: a.post,
         campaignName: a.campaign_name,

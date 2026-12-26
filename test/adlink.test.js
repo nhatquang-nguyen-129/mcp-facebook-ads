@@ -1,7 +1,7 @@
 // Nối lệnh tạo ad với campaign và bài viết (core/adlink.js) — KHÔNG gọi Meta API.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdLink, buildAdLinks, adLinkIdsToRead, readCampaignNames, oneAdPerAdsetProblems } from '../src/core/adlink.js';
+import { buildAdLink, buildAdLinks, adLinkIdsToRead, readCampaignNames, oneAdPerAdsetProblems, existingAdsetIdsOfAds, readAdCounts } from '../src/core/adlink.js';
 import { CAT } from './helpers.js';
 
 const A = '/act_111222333';
@@ -22,10 +22,20 @@ describe('Nối lệnh tạo ad', () => {
     assert.equal(buildAdLinks(ops)[3].campaignName, CAT);
     assert.equal(buildAdLinks(ops)[0], undefined);
   });
-  test('ad vào ad set có sẵn bị báo lỗi (A3)', () => {
+  test('ad vào ad set có sẵn: chỉ khi ad set chưa có ad nào (A3)', () => {
     const ops = [creative, ad({ adset_id: '555' })];
-    assert.deepEqual(adLinkIdsToRead(ops), []);
-    assert.match(buildAdLink(ops, 1, { 555: CAT }).problem, /mỗi ad set đúng 1 ad/);
+    assert.deepEqual(adLinkIdsToRead(ops), ['555']);
+    assert.deepEqual(existingAdsetIdsOfAds(ops), ['555']);
+    assert.match(buildAdLink(ops, 1, { 555: CAT }).problem, /chưa đọc được số ad/, 'không đếm được thì chặn');
+    assert.match(buildAdLink(ops, 1, { 555: CAT }, { 555: 1 }).problem, /đã có 1 ad.*mỗi ad set đúng 1 ad/);
+    assert.match(buildAdLink(ops, 1, {}, { 555: 0 }).problem, /chưa đọc được campaign/);
+    assert.equal(buildAdLink(ops, 1, { 555: CAT }, { 555: 0 }).campaignName, CAT);
+    assert.match(oneAdPerAdsetProblems([creative, ad({ adset_id: '555' }), { ...ad({ adset_id: '555' }), ref: 'ad2' }]).join(), /có sẵn 555 có 2 ad/);
+    assert.deepEqual(oneAdPerAdsetProblems(ops), []);
+  });
+  test('đếm ad của ad set có sẵn: đọc lỗi thì để trống', async () => {
+    const c = { async getAll(path) { if (path === '/1/ads') return [{ id: 'a' }]; if (path === '/2/ads') return []; throw new Error('x'); } };
+    assert.deepEqual(await readAdCounts(c, ['1', '2', '3']), { 1: 1, 2: 0 });
   });
   test('mỗi ad set tạo mới đúng 1 ad (A3)', () => {
     const as = op('as', 'adsets', { campaign_id: '777' });

@@ -362,19 +362,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (locCode !== page.location) warnings.push(`Page ${pageName} mặc định chạy ${page.location}, tên ad set ghi ${locCode}: đúng nếu người dùng yêu cầu, không thì sửa lại location.`);
     else notes.push(`Vị trí: ${page.location}, tỉnh của Page ${pageName} (mặc định).`);
   }
-  const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
-  if (igId) notes.push(`Instagram: @${page.instagram.username} (mặc định của Page ${pageName} trong pages.json).`);
-  else if (page?.instagram.mode === 'linked' && page.instagram.required) {
-    throw new Error(`Page ${pageName} bắt buộc chạy kèm Instagram @${page.instagram.username} nhưng pages.json chưa có instagram_id: điền ID rồi lập lại plan.`);
-  } else if (page?.instagram.mode === 'linked') {
-    notes.push(`Instagram: Page ${pageName} khai báo @${page.instagram.username} nhưng chưa có instagram_id, không bắt buộc nên bỏ qua; quảng cáo trên Instagram hiển thị bằng chính Page.`);
-  } else {
-    notes.push(`Instagram: Page ${pageName} không khai báo tài khoản Instagram, quảng cáo trên Instagram hiển thị bằng chính Page (chưa thử Meta có nhận cách này không).`);
-  }
-  const urlTags = cfg.adDefaults?.urlTags ?? null;
-  notes.push(urlTags ? 'url_tags: áp mặc định trong ad-defaults.json.' : 'url_tags: không có mặc định và không bắt buộc, bỏ qua.');
-  const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
-  notes.push(trackingSpecs ? 'tracking_specs: áp mặc định trong ad-defaults.json.' : 'tracking_specs: không có mặc định và không bắt buộc, bỏ qua (không gửi).');
+  const { igId, urlTags, trackingSpecs } = creativeDefaults(cfg, pageId, notes);
 
   // ---- đối tượng (Advantage+ audience / placements: mặc định của rule, người dùng đổi được) ----
   const audienceOn = opts.advantageAudience === undefined ? pa.advantageAudience === 1 : opts.advantageAudience === true;
@@ -537,6 +525,124 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     const adsetOp = ops.find((o) => o.ref === 'adset');
     adsetOp.display = { ...adsetOp.display, parent_campaign: plan.parent_campaign };
   }
+  plan.ops = ops;
+  plan.warnings = warnings;
+  plan.notes = notes;
+  return finalizePlan(plan, cfg);
+}
+
+/**
+ * Mặc định của creative / ad theo rule (Instagram của Page, url_tags, tracking_specs), ghi thông báo vào notes.
+ * Page bắt buộc Instagram mà thiếu instagram_id => lỗi.
+ */
+function creativeDefaults(cfg, pageId, notes) {
+  const page = pageById(cfg.pages, pageId);
+  const pageName = page?.name ?? pageId;
+  const igId = pageInstagramForGuard(cfg.pages)[pageId] ?? null;
+  if (igId) notes.push(`Instagram: @${page.instagram.username} (mặc định của Page ${pageName} trong pages.json).`);
+  else if (page?.instagram.mode === 'linked' && page.instagram.required) {
+    throw new Error(`Page ${pageName} bắt buộc chạy kèm Instagram @${page.instagram.username} nhưng pages.json chưa có instagram_id: điền ID rồi lập lại plan.`);
+  } else if (page?.instagram.mode === 'linked') {
+    notes.push(`Instagram: Page ${pageName} khai báo @${page.instagram.username} nhưng chưa có instagram_id, không bắt buộc nên bỏ qua; quảng cáo trên Instagram hiển thị bằng chính Page.`);
+  } else {
+    notes.push(`Instagram: Page ${pageName} không khai báo tài khoản Instagram, quảng cáo trên Instagram hiển thị bằng chính Page (chưa thử Meta có nhận cách này không).`);
+  }
+  const urlTags = cfg.adDefaults?.urlTags ?? null;
+  notes.push(urlTags ? 'url_tags: áp mặc định trong ad-defaults.json.' : 'url_tags: không có mặc định và không bắt buộc, bỏ qua.');
+  const trackingSpecs = cfg.adDefaults?.trackingSpecs ?? null;
+  notes.push(trackingSpecs ? 'tracking_specs: áp mặc định trong ad-defaults.json.' : 'tracking_specs: không có mặc định và không bắt buộc, bỏ qua (không gửi).');
+  return { igId, urlTags, trackingSpecs };
+}
+
+/**
+ * Gắn bài vào ad set CÓ SẴN chưa có ad nào (ví dụ plan trước dừng sau khi tạo ad set): chỉ tạo 1 creative + 1 ad,
+ * không đổi gì ở ad set (ngân sách, giờ chạy, đối tượng giữ nguyên). Kiểm tra: đúng tài khoản, ad set chưa có ad,
+ * bài được chạy cho campaign của ad set. Lúc chạy server đếm lại số ad của ad set (phải còn 0).
+ * opts: { post, adsetId, now? }
+ */
+export async function buildAttachPostPlan(client, cfg, opts) {
+  const gcfg = guardConfig(cfg);
+  if (!gcfg.scope.create) {
+    throw new GuardError('OUT_OF_SCOPE', 'Tài khoản này chưa cho agent tạo mới (giai đoạn 1): chuẩn bị tên, ngân sách để người dùng tự tạo trên Ads Manager.');
+  }
+  const now = opts.now ?? Date.now();
+  const warnings = [];
+  const notes = [];
+  const adsetId = String(opts.adsetId ?? '');
+  if (!/^\d+$/.test(adsetId)) throw new Error('adset_id phải là ID số của ad set.');
+  const t = await client.fetchTarget(adsetId, { expect: 'adset' });
+  if (t.type !== 'adset') throw new Error(`ID ${adsetId} là ${t.type ?? 'đối tượng không xác định được loại'}, không phải ad set.`);
+  if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Ad set ${adsetId} thuộc tài khoản quảng cáo khác.`);
+  const st = t.effective_status ?? t.status;
+  if (['DELETED', 'ARCHIVED'].includes(st)) throw new Error(`Ad set ${adsetId} đang ${st}: không gắn bài được.`);
+  const ads = await client.getAll(`/${adsetId}/ads`, { fields: 'id', limit: 25 }, 1);
+  if (ads.length) throw new GuardError('ONE_AD_PER_ADSET', `Ad set ${adsetId} đã có ${ads.length} ad: mỗi ad set đúng 1 ad, chỉ gắn bài vào ad set chưa có ad. Muốn chạy bài khác thì lập plan_post_ads không có adset_id (tạo ad set mới).`);
+  const campaignId = String(t.campaign_id ?? '');
+  if (!/^\d+$/.test(campaignId)) throw new Error(`Không đọc được campaign của ad set ${adsetId}.`);
+
+  const pr = await checkPost(client, cfg, opts.post, { campaignId });
+  if (!pr.ok) throw new Error(`KHÔNG ĐƯỢC CHẠY bài ${pr.storyId}: ${pr.reasons.join(' ')}`);
+  const storyId = pr.storyId;
+  const pageId = storyId.split('_')[0];
+  const campaignName = pr.campaign?.name ?? t.campaign_name;
+  // Định dạng bài so với format trong tên ad set (nếu tên ad set đúng naming).
+  const pa = cfg.postAds;
+  if (pa) {
+    try {
+      const aParts = splitName(t.name, pa.adsetName.segments, 'ad set');
+      const fmt = postFormat(pr.post, pa.formats);
+      const want = aParts[pa.adsetName.format];
+      if (fmt && want && fmt !== want) warnings.push(`Bài là ${fmt} nhưng tên ad set ghi format ${want}{rule:post_format}: kiểm tra lại có đúng ad set không.`);
+    } catch {
+      warnings.push('Tên ad set không theo naming nên không đối chiếu được định dạng bài.');
+    }
+  }
+  const { igId, urlTags, trackingSpecs } = creativeDefaults(cfg, pageId, notes);
+  const status = cfg.createStatus === 'ACTIVE' ? 'ACTIVE' : 'PAUSED';
+  if (status === 'ACTIVE' && st && st !== 'ACTIVE') warnings.push(`Ad set đang ${st}: ad tạo ACTIVE nhưng chỉ chạy khi ad set (và campaign) được bật.`);
+  notes.push('Ad set có sẵn giữ nguyên: không đổi ngân sách, giờ chạy, đối tượng, Ad transparency.');
+
+  const ops = [
+    {
+      ref: 'creative',
+      method: 'POST',
+      path: `/act_${cfg.accountId}/adcreatives`,
+      params: {
+        name: aiAdName(cfg.namePrefix),
+        object_story_id: storyId,
+        ...(urlTags ? { url_tags: urlTags } : {}),
+        contextual_multi_ads: { enroll_status: 'OPT_OUT' },
+        ...(igId ? { instagram_user_id: igId } : {}),
+      },
+      force: false,
+    },
+    {
+      ref: 'ad',
+      method: 'POST',
+      path: `/act_${cfg.accountId}/ads`,
+      params: {
+        name: aiAdName(cfg.namePrefix),
+        adset_id: adsetId,
+        creative: { creative_id: '$ref:creative' },
+        ...(trackingSpecs ? { tracking_specs: trackingSpecs } : {}),
+        status,
+      },
+      force: false,
+    },
+  ];
+  const structure = oneAdPerAdsetProblems(ops);
+  if (structure.length) throw new GuardError('ONE_AD_PER_ADSET', `Plan sai cấu trúc 1-N-N:\n  ${structure.join('\n  ')}`);
+  const adLinks = buildAdLinks(ops, { [adsetId]: campaignName }, { [adsetId]: ads.length });
+  ops.forEach((op, i) => assertWriteAllowed(op, { config: gcfg, adLink: adLinks[i], now }));
+
+  ops[0].summary = { action: 'Tạo', object: `Creative "${aiAdName(cfg.namePrefix)}"`, field: '—', old: '—', new: '—', note: `bài ${storyId} (Use existing post)${igId ? ' · Instagram của Page' : ''}` };
+  ops[1].summary = { action: 'Tạo', object: `Ad "${aiAdName(cfg.namePrefix)}"`, field: 'status', old: '—', new: status, note: `vào ad set có sẵn ${adsetId} · ${trackingSpecs ? 'tracking_specs mặc định' : 'không gửi tracking_specs'}` };
+  const parentAdset = { id: adsetId, name: t.name ?? null, campaign_id: campaignId, campaign_name: campaignName ?? null, status: t.status ?? null, effective_status: t.effective_status ?? null };
+  ops[1].display = { parent_adset: parentAdset };
+
+  const plan = newPlan(cfg, 'post-ads', `Gắn bài ${storyId} vào ad set có sẵn "${t.name ?? adsetId}" (${adsetId}) chưa có ad: tạo 1 creative + 1 ad ${status}`);
+  plan.page = { id: String(pr.page?.id || pageId), name: pr.page?.name ?? pr.post?.from?.name ?? null };
+  plan.parent_campaign = { id: campaignId, name: campaignName ?? null };
   plan.ops = ops;
   plan.warnings = warnings;
   plan.notes = notes;

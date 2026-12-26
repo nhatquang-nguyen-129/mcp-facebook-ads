@@ -7,7 +7,7 @@ import { guardConfig } from '../config.js';
 import { resolveRefs } from '../template.js';
 import { STATUS, planHash, validatePlanStructure, effectiveStatus } from './plans.js';
 import { startOfDayVN } from '../format.js';
-import { adLinkIdsToRead, readCampaignNames, buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
+import { adLinkIdsToRead, readCampaignNames, buildAdLinks, oneAdPerAdsetProblems, existingAdsetIdsOfAds, readAdCounts } from './adlink.js';
 
 async function assertNotHalted(store) {
   const h = await store.getHalt();
@@ -51,7 +51,8 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
   const targets = [];
   const problems = [...oneAdPerAdsetProblems(plan.ops)];
   // Lệnh tạo ad: nối campaign + bài viết theo plan gốc (chưa thay $ref) và tên campaign đọc MỚI từ Meta.
-  const adLinks = buildAdLinks(plan.ops, await readCampaignNames(client, adLinkIdsToRead(plan.ops)));
+  // Ad gắn vào ad set có sẵn: đếm lại số ad của ad set ngay lúc chạy (phải còn 0).
+  const adLinks = buildAdLinks(plan.ops, await readCampaignNames(client, adLinkIdsToRead(plan.ops)), await readAdCounts(client, existingAdsetIdsOfAds(plan.ops)));
   for (const [i, op] of plan.ops.entries()) {
     try {
       let target;

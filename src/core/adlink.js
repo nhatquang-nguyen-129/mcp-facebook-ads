@@ -25,9 +25,36 @@ export function adLinkIdsToRead(ops) {
     if (asRef) {
       const cid = byRef.get(asRef)?.params?.campaign_id;
       if (cid !== undefined && !refOf(cid) && DIGITS_RE.test(String(cid))) ids.add(String(cid));
+    } else if (as !== undefined && DIGITS_RE.test(String(as))) {
+      ids.add(String(as)); // ad set có sẵn: đọc tên campaign qua ad set
     }
   }
   return [...ids];
+}
+
+/** ID ad set có sẵn mà plan gắn ad vào (cần đếm số ad đang có). */
+export function existingAdsetIdsOfAds(ops) {
+  const ids = new Set();
+  for (const op of ops) {
+    const as = edgeOf(op) === 'ads' ? op.params?.adset_id : undefined;
+    if (as !== undefined && !refOf(as) && DIGITS_RE.test(String(as))) ids.add(String(as));
+  }
+  return [...ids];
+}
+
+/**
+ * Số ad đang có (chưa xoá) của từng ad set có sẵn, đọc MỚI từ Meta. Đọc lỗi thì để trống: buildAdLink báo thiếu và guard chặn.
+ */
+export async function readAdCounts(client, ids) {
+  const counts = {};
+  for (const id of ids) {
+    try {
+      counts[id] = (await client.getAll(`/${id}/ads`, { fields: 'id', limit: 25 }, 1)).length;
+    } catch {
+      // để trống
+    }
+  }
+  return counts;
 }
 
 /**
@@ -52,7 +79,7 @@ export async function readCampaignNames(client, ids) {
  * Thông tin nối của lệnh tạo ad thứ i: { campaignName, objectStoryId } hoặc { problem }.
  * names: { [id campaign hoặc ad set có sẵn]: tên campaign }.
  */
-export function buildAdLink(ops, i, names = {}) {
+export function buildAdLink(ops, i, names = {}, adCounts = {}) {
   const op = ops[i];
   const byRef = new Map(ops.filter((o) => o.ref).map((o) => [o.ref, o]));
 
@@ -81,7 +108,12 @@ export function buildAdLink(ops, i, names = {}) {
       return { problem: 'ad set của ad không có campaign_id hợp lệ.' };
     }
   } else if (as !== undefined && DIGITS_RE.test(String(as))) {
-    return { problem: 'không thêm ad vào ad set có sẵn: mỗi ad set đúng 1 ad, ad phải đi cùng ad set tạo mới trong plan.' };
+    // Ad set có sẵn (ví dụ plan trước dừng sau khi tạo ad set): chỉ được gắn khi ad set CHƯA có ad nào, mỗi ad set đúng 1 ad.
+    const n = adCounts[String(as)];
+    if (n === undefined) return { problem: `chưa đọc được số ad của ad set có sẵn ${as}.` };
+    if (n > 0) return { problem: `ad set ${as} đã có ${n} ad: mỗi ad set đúng 1 ad, chỉ gắn vào ad set chưa có ad.` };
+    campaignName = names[String(as)];
+    if (campaignName === undefined) return { problem: `chưa đọc được campaign của ad set ${as}.` };
   } else {
     return { problem: 'ad không có adset_id hợp lệ.' };
   }
@@ -90,16 +122,20 @@ export function buildAdLink(ops, i, names = {}) {
 
 /**
  * Cấu trúc 1-N-N: mỗi ad set tạo trong plan có đúng 1 ad. Trả danh sách lỗi (rỗng = đạt).
- * Xét trên plan chưa thay $ref; ad trỏ ad set có sẵn đã bị buildAdLink báo lỗi.
+ * Xét trên plan chưa thay $ref; ad set có sẵn tối đa 1 ad trong plan, còn số ad đang có trên Meta do buildAdLink kiểm tra.
  */
 export function oneAdPerAdsetProblems(ops) {
   const count = new Map(ops.filter((o) => edgeOf(o) === 'adsets' && o.ref).map((o) => [o.ref, 0]));
+  const existing = new Map(); // ad set có sẵn: tối đa 1 ad trong plan
   const problems = [];
   ops.forEach((o, i) => {
     if (edgeOf(o) === 'adsets' && !o.ref) problems.push(`#${i + 1}: ad set tạo mới phải có ref để nối đúng 1 ad.`);
-    const r = edgeOf(o) === 'ads' ? refOf(o.params?.adset_id) : null;
+    const as = edgeOf(o) === 'ads' ? o.params?.adset_id : undefined;
+    const r = refOf(as);
     if (r && count.has(r)) count.set(r, count.get(r) + 1);
+    else if (!r && as !== undefined && DIGITS_RE.test(String(as))) existing.set(String(as), (existing.get(String(as)) ?? 0) + 1);
   });
+  for (const [id, n] of existing) if (n > 1) problems.push(`ad set có sẵn ${id} có ${n} ad trong plan, tối đa 1.`);
   for (const [ref, n] of count) {
     if (n !== 1) problems.push(`ad set $ref:${ref} có ${n} ad trong plan, phải đúng 1.`);
   }
@@ -107,6 +143,6 @@ export function oneAdPerAdsetProblems(ops) {
 }
 
 /** Thông tin nối cho mọi lệnh tạo ad trong plan (mảng theo chỉ số op; op khác là undefined). */
-export function buildAdLinks(ops, names = {}) {
-  return ops.map((op, i) => (edgeOf(op) === 'ads' ? buildAdLink(ops, i, names) : undefined));
+export function buildAdLinks(ops, names = {}, adCounts = {}) {
+  return ops.map((op, i) => (edgeOf(op) === 'ads' ? buildAdLink(ops, i, names, adCounts) : undefined));
 }
