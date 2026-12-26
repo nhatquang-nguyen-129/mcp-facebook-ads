@@ -443,11 +443,13 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       optimization_goal,
       ...optExtra,
       targeting,
+      ...(cfg.adDefaults?.regulationIdentities ? { regional_regulation_identities: { ...cfg.adDefaults.regulationIdentities } } : {}),
       ...(start.startTime ? { start_time: start.startTime } : {}),
       ...(endTime ? { end_time: endTime } : {}),
       status,
     },
-    display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}` }, // chỉ để trang duyệt hiện tên tỉnh, không gửi Meta
+    // chỉ để trang duyệt hiện tên tỉnh và tên advertiser, không gửi Meta
+    display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}`, ...(cfg.adDefaults?.regulationIdentitiesLabel ? { transparency: cfg.adDefaults.regulationIdentitiesLabel } : {}) },
     force: false,
   });
   ops.push({
@@ -497,6 +499,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         optimization_goal,
         `${locCode}: ${where}`,
         `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
+        ...(cfg.adDefaults?.regulationIdentities ? [`Ad transparency: ${cfg.adDefaults.regulationIdentitiesLabel ?? 'danh tính mặc định'}`] : []),
         live ? `${status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật'}, dừng ${liveEnd.text}` : start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật',
         ...(live ? [] : [endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc']),
         status,

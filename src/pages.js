@@ -226,7 +226,17 @@ export function parseAdDefaults(json) {
       );
     if (!ok) throw new Error('ad-defaults.json: ad.tracking_specs phải là null hoặc mảng spec, mỗi spec có "action.type" và mọi giá trị là mảng chuỗi.');
   });
+  // Ad transparency của ad set: { <khoá>: "<ID danh tính đã xác minh>" }, ví dụ universal_beneficiary / universal_payer.
+  const rawIdentity = json?.adset?.regional_regulation_identities;
+  const identity = defaultSetting(rawIdentity, 'adset.regional_regulation_identities', (v) => {
+    const ok = v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, x]) => /^[a-z][a-z_]*$/.test(k) && typeof x === 'string' && /^\d+$/.test(x));
+    if (!ok) throw new Error('ad-defaults.json: adset.regional_regulation_identities phải là null hoặc object { khoá: "ID số" }, ví dụ { "universal_beneficiary": "123" }.');
+  });
+  const identityLabel = rawIdentity && typeof rawIdentity === 'object' && typeof rawIdentity.label === 'string' ? rawIdentity.label.trim() : '';
   return Object.freeze({
+    regulationIdentities: identity.value === null ? null : Object.freeze({ ...identity.value }),
+    regulationIdentitiesRequired: identity.required,
+    regulationIdentitiesLabel: identityLabel || null,
     urlTags: url.value,
     urlTagsRequired: url.required,
     trackingSpecs: tracking.value === null ? null : structuredClone(tracking.value),

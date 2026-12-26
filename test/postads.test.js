@@ -429,3 +429,47 @@ describe('Advantage+ audience và placements: mặc định của rule, người
     await assert.rejects(build(setup(), { placements: { publisher_platforms: ['facebook'], instagram_positions: ['feed'] } }), /không có instagram/);
   });
 });
+
+describe('Ad transparency (ad.md A15)', () => {
+  const ID = { universal_beneficiary: '1234567890', universal_payer: '1234567890' };
+  const withId = (over = {}) =>
+    parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
+
+  test('rule thật: chưa điền ID thì không gửi, có nhãn để hiện', () => {
+    const d = parseAdDefaults(JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')));
+    assert.equal(d.regulationIdentities, null);
+    assert.equal(d.regulationIdentitiesLabel, 'KIDS PLAZA JOINT STOCK COMPANY');
+  });
+  test('từ chối giá trị sai; bắt buộc mà thiếu thì từ chối khởi động', () => {
+    assert.throws(() => withId({ default: { universal_beneficiary: 'abc' } }), /regional_regulation_identities/);
+    assert.throws(() => withId({ default: {} }), /regional_regulation_identities/);
+    assert.throws(() => withId({ default: null, required: true }), /bắt buộc/);
+  });
+  test('có ID: ad set gửi đúng danh tính, trang duyệt hiện tên advertiser', async () => {
+    const s = setup({ over: { adDefaults: withId() } });
+    const plan = await build(s);
+    const adset = plan.ops.find((o) => o.ref === 'adset');
+    assert.deepEqual(adset.params.regional_regulation_identities, ID);
+    assert.equal(adset.display.transparency, 'KIDS PLAZA JOINT STOCK COMPANY');
+    assert.match(planHtmlSections(plan), /Ad transparency[\s\S]*Advertiser: KIDS PLAZA JOINT STOCK COMPANY/);
+  });
+  test('chưa có ID: ad set không gửi trường này', async () => {
+    const plan = await build(setup());
+    assert.equal(plan.ops.find((o) => o.ref === 'adset').params.regional_regulation_identities, undefined);
+  });
+  test('guard: chỉ đúng danh tính trong rule; rule không khai báo thì không được gửi; bắt buộc thì phải gửi', async () => {
+    const { assertWriteAllowed } = await import('../src/guard/index.js');
+    const base = setup({ over: { adDefaults: withId() } });
+    const plan = await build(base);
+    const op = plan.ops.find((o) => o.ref === 'adset');
+    const run = (cfg, params) => assertWriteAllowed({ ...op, params: { ...op.params, ...params } }, { config: guardConfig(cfg), now: NOON });
+    assert.doesNotThrow(() => run(base.cfg, {}));
+    const code = (fn) => assert.throws(fn, (e) => e instanceof GuardError && e.code === 'AD_TRANSPARENCY');
+    code(() => run(base.cfg, { regional_regulation_identities: { universal_beneficiary: '999', universal_payer: '999' } }));
+    const off = setup().cfg;
+    code(() => run(off, {}));
+    const required = setup({ over: { adDefaults: withId({ required: true }) } }).cfg;
+    const { regional_regulation_identities, ...without } = op.params;
+    code(() => assertWriteAllowed({ ...op, params: without }, { config: guardConfig(required), now: NOON }));
+  });
+});

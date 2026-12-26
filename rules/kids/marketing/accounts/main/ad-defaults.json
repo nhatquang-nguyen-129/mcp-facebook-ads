@@ -29,5 +29,13 @@
         }
       ]
     }
+  },
+  "adset": {
+    "_regional_regulation_identities": "Mục Ad transparency của ad set trên Ads Manager (Advertiser, và Payer khi khác Advertiser), ad.md A15. Ad set tạo qua API không tự lấy mặc định của tài khoản nên phải gửi. Giá trị là ID danh tính đã xác minh (verified identity) của KIDS PLAZA JOINT STOCK COMPANY, không phải Page ID hay Business ID; đọc từ một ad set tạo tay đã chọn Advertiser (GET /{adset_id}?fields=regional_regulation_identities) rồi điền vào default. label chỉ để hiện trên trang duyệt. null = không gửi, guard chặn nếu có gửi.",
+    "regional_regulation_identities": {
+      "required": false,
+      "default": null,
+      "label": "KIDS PLAZA JOINT STOCK COMPANY"
+    }
   }
 }

@@ -134,6 +134,22 @@ function checkTrackingSpecs(params, expected, required) {
   }
 }
 
+/**
+ * Ad transparency của ad set (regional_regulation_identities, ad.md A15): chỉ được gửi đúng danh tính khai báo trong ad-defaults.json;
+ * không khai báo thì không được gửi (tránh gắn danh tính advertiser / payer khác); bắt buộc thì phải gửi.
+ */
+function checkRegulationIdentities(params, expected, required) {
+  const sent = 'regional_regulation_identities' in params;
+  if (!sent) {
+    if (required === true) fail('AD_TRANSPARENCY', 'Tạo ad set: Ad transparency (regional_regulation_identities) bắt buộc theo ad-defaults.json nhưng không được gửi.');
+    return;
+  }
+  if (expected === null || expected === undefined) fail('AD_TRANSPARENCY', 'Tạo ad set: ad-defaults.json không khai báo regional_regulation_identities nên không được gửi.');
+  if (canonical(params.regional_regulation_identities) !== canonical(expected)) {
+    fail('AD_TRANSPARENCY', 'Tạo ad set: regional_regulation_identities phải đúng danh tính khai báo trong ad-defaults.json.');
+  }
+}
+
 function checkAdCreativeRef(params) {
   const c = params.creative;
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1 || typeof c.creative_id !== 'string' || !c.creative_id) {
@@ -357,6 +373,7 @@ export function assertWriteAllowed(req, ctx) {
     // Ad set chỉ dùng ngân sách ngày, trừ camp Livestream (C27): ngân sách trọn đời kèm end_time.
     if (ep.edge === 'adsets' && 'lifetime_budget' in params) checkLiveLifetime(params, cfg, now);
     if (ep.edge === 'adsets') checkAdvantageAudience(params.targeting, 'Tạo ad set');
+    if (ep.edge === 'adsets') checkRegulationIdentities(params, cfg.regulationIdentities, cfg.regulationIdentitiesRequired);
     if (ep.edge === 'adsets' && 'end_time' in params) {
       const t = parseTime(params.end_time, 'end_time');
       if (t === null || t <= now) fail('INVALID_TIME', 'Tạo ad set: end_time phải là thời điểm trong tương lai.');
