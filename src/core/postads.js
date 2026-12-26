@@ -10,7 +10,7 @@ import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, finalizePlan, snapshot } from './plans.js';
 import { allocateSpendCaps } from '../budget.js';
-import { suggestDailyBudget, runningPostSpends } from './dailybudget.js';
+import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from './dailybudget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 
@@ -278,11 +278,11 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         } catch (e) {
           // Không đọc được thì KHÔNG đoán khoảng cách (dễ ra mức đuổi cao nhất): dùng mức chuẩn, người dùng lập lại plan sau để có gợi ý đúng.
           spendUnknown = true;
-          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): tạm gợi ý mức chuẩn ${formatVnd(sg.base)}/ngày. Lập lại plan sau vài phút để có gợi ý theo số đã chi.`);
+          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): gợi ý ước theo ngày đặt trong tháng. Lập lại plan sau vài phút để có gợi ý theo số đã chi.`);
         }
       }
       suggestion = spendUnknown
-        ? { kind: 'unknown', amount: Math.min(sg.base, cfg.maxDailyBudget ?? sg.base) }
+        ? estimateDailyBudget(sg, { cap: cfg.maxDailyBudget, startDay })
         : suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, running });
     }
     daily = userDaily ?? suggestion?.amount ?? pa.defaultDailyBudget;
@@ -294,7 +294,9 @@ export async function buildPostAdsPlan(client, cfg, opts) {
           : suggestion.kind === 'base'
           ? `mức chuẩn, không có khoảng cách cần đuổi`
           : suggestion.kind === 'unknown'
-          ? `mức chuẩn tạm thời vì không đọc được số đã chi của các post trong camp`
+          ? suggestion.stepDays
+            ? `không đọc được số đã chi của các post trong camp nên ước theo ngày đặt: ${base} + ${formatVnd(suggestion.step)} cho mỗi ${suggestion.stepDays} ngày đã qua (ngày ${suggestion.from}–${suggestion.to}), tối đa ${formatVnd(sg.max)}`
+            : `mức chuẩn vì không đọc được số đã chi của các post trong camp`
           : `${suggestion.posts ? `${suggestion.posts} post đang chạy trong camp đã chi trung bình ${formatVnd(suggestion.gap)}` : `camp chưa có post nào đang chạy: coi như đuổi một post chạy ${base}/ngày từ đầu tháng (${formatVnd(suggestion.gap)})`}; ${base} + ${formatVnd(suggestion.gap)} ÷ ${suggestion.window} ngày, làm tròn lên ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}; ${
               suggestion.reached
                 ? `dự kiến đuổi kịp sau khoảng ${suggestion.catchUpDays} ngày${suggestion.reachDay ? ` (khoảng ngày ${pad(suggestion.reachDay)}/${pad(start.m)})` : ''}, khi đó đề xuất hạ về ${base} bằng plan đổi ngân sách (không sớm hơn ${sg.minChangeHours} giờ sau khi tạo)`

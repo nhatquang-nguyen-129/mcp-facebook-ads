@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { suggestDailyBudget, runningPostSpends } from '../src/core/dailybudget.js';
+import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from '../src/core/dailybudget.js';
 import { buildPostAdsPlan } from '../src/core/postads.js';
 import { buildSetBudgetPlan } from '../src/core/plans.js';
 import { parsePostAds } from '../src/postads-config.js';
@@ -27,7 +27,7 @@ const DEC = { y: 2026, m: 12, cap: 2_000_000 };
 
 describe('post-ads.json budget_suggestion', () => {
   test('bản trong rules: chuẩn 100.000, tối đa 400.000, làm tròn 50.000, đuổi 7 ngày, post ngắn 1.000.000, chặn 48 giờ', () => {
-    assert.deepEqual({ ...S }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48 });
+    assert.deepEqual({ ...S, unknownSpend: { ...S.unknownSpend } }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48, unknownSpend: { stepDays: 5, step: 50_000 } });
   });
   test('từ chối cấu hình sai; không khai báo thì null', () => {
     assert.throws(() => postAds((j) => { j.budget_suggestion.max = 50_000; }), /max/);
@@ -144,11 +144,19 @@ describe('plan_post_ads dùng gợi ý', () => {
     assert.ok(plan.notes.some((n) => /theo người dùng 500\.000 ₫; gợi ý theo rule \(adset\.md S18\) là 250\.000 ₫/.test(n)));
     assert.ok(plan.warnings.some((w) => /vượt mức 400\.000 ₫/.test(w)));
   });
-  test('không đọc được số đã chi (ví dụ Meta giới hạn số lần gọi): tạm dùng mức chuẩn, không đoán mức đuổi', async () => {
-    const plan = await build({}, { failInsights: true });
-    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '100000');
-    assert.ok(plan.warnings.some((w) => /Không đọc được số đã chi.*tạm gợi ý mức chuẩn 100\.000 ₫\/ngày.*Lập lại plan sau vài phút/.test(w)), plan.warnings.join(' | '));
-    assert.ok(plan.notes.some((n) => /mức chuẩn tạm thời vì không đọc được số đã chi/.test(n)), plan.notes.join(' | '));
+  test('không đọc được số đã chi (ví dụ Meta giới hạn số lần gọi): ước theo ngày đặt, không đoán mức đuổi', async () => {
+    const plan = await build({}, { failInsights: true }); // ngày 11: qua 2 nấc 5 ngày => 100k + 2 × 50k
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '200000');
+    assert.ok(plan.warnings.some((w) => /Không đọc được số đã chi.*ước theo ngày đặt trong tháng.*Lập lại plan sau vài phút/.test(w)), plan.warnings.join(' | '));
+    assert.ok(plan.notes.some((n) => /ước theo ngày đặt: 100\.000 ₫ \+ 50\.000 ₫ cho mỗi 5 ngày đã qua \(ngày 11–15\)/.test(n)), plan.notes.join(' | '));
+  });
+  test('bảng ước theo ngày: 1–5 100k, 6–10 150k, … tối đa max và trần tài khoản; không cấu hình thì mức chuẩn', () => {
+    const s = { base: 100_000, max: 400_000, unknownSpend: { stepDays: 5, step: 50_000 } };
+    const at = (d, cap = null, x = s) => estimateDailyBudget(x, { cap, startDay: d }).amount;
+    assert.deepEqual([1, 5, 6, 10, 11, 16, 21, 26, 30, 31].map((d) => at(d)), [100_000, 100_000, 150_000, 150_000, 200_000, 250_000, 300_000, 350_000, 350_000, 400_000]);
+    assert.equal(at(31, null, { ...s, unknownSpend: { stepDays: 3, step: 50_000 } }), 400_000);
+    assert.equal(at(26, 200_000), 200_000);
+    assert.equal(at(26, null, { base: 100_000, max: 400_000, unknownSpend: null }), 100_000);
   });
 });
 

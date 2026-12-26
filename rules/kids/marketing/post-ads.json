@@ -224,7 +224,12 @@
     "short_max_total": 1500000,
     "short_round": 10000,
     "short_confirm_last_day": true,
-    "min_change_hours": 48
+    "min_change_hours": 48,
+    "unknown_spend": {
+      "_note": "adset.md S18 d: không đọc được số đã chi của các post trong camp (ví dụ Meta giới hạn số lần gọi) thì ước theo ngày đặt trong tháng: mức chuẩn + step cho mỗi step_days ngày đã qua, tối đa max. Ví dụ ngày 1–5: 100.000 ₫, ngày 6–10: 150.000 ₫, ngày 11–15: 200.000 ₫…",
+      "step_days": 5,
+      "step": 50000
+    }
   },
   "late_start_hour": 20
 }
