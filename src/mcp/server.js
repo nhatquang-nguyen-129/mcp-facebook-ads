@@ -45,6 +45,8 @@ Quy trình bắt buộc cho MỌI thay đổi:
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
 Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy trình thêm bài trong get_rules: read_post, hỏi những gì rule bắt hỏi,
 soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
+Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
+để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
 Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
 Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.${cfg?.agent?.instructions ? `\n${cfg.agent.instructions}` : ''}`;
@@ -170,6 +172,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'Đọc bài viết: thuộc Page nào trong pages.json, còn công khai không, định dạng gì, object_story_id. ' +
         'Đưa thêm campaign_id (hoặc track) thì kết luận bài có được chạy cho camp đó không (Page phải được phép cho track). ' +
         'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan. Lập plan_post_ads bằng đúng object_story_id read_post trả về, không tự ghép từ số trong link. ' +
+        'Nhận mọi dạng link: /posts/<số>, pfbid, link chia sẻ từ app điện thoại (facebook.com/share/…), reel, video. Không đọc được thì làm theo hướng dẫn trong lỗi (hỏi người dùng chọn bài hoặc gửi ID); KHÔNG mở trình duyệt, không nhờ máy tính của người dùng: người dùng có thể đang dùng điện thoại. ' +
         'Có thể kèm gợi ý track khi bài chỉ nhắc một sản phẩm có ngân sách riêng trong tháng: chỉ dùng khi người dùng không nói rõ track, hỏi lại người dùng trước khi theo.',
       inputSchema: {
         post: z.string().describe('Link bài (facebook.com/.../posts/<số>), link reel / video (server tự tra ra ID bài chứa video, số trong link reel là video ID không phải ID bài) hoặc ID <page>_<post> hoặc ID bài'),

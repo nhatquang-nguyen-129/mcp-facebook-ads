@@ -132,7 +132,7 @@ describe('Link pfbid', async () => {
       assert.match(e.message, /không tự chọn/);
       return true;
     });
-    await assert.rejects(resolvePostRef(pc, cfg, `https://www.facebook.com/PageLa/posts/${TOKEN}`), /Không nhận ra Page/);
+    await assert.rejects(resolvePostRef(pc, cfg, `https://www.facebook.com/PageLa/posts/${TOKEN}`), /Không tìm thấy bài pfbid này ở \d+ Page.*KHÔNG mở trình duyệt/s);
   });
   test('Graph API nhận thẳng <page>_<pfbid> => dùng ID số, không quét danh sách', async () => {
     const seen = [];
@@ -238,5 +238,65 @@ describe('Link reel / video: video ID không phải ID bài (Meta lỗi 100/1487
   test('không tra được bài của video => lỗi, không dùng video ID làm ID bài', async () => {
     await assert.rejects(checkPost(c, cfg, 'https://www.facebook.com/reel/4444', { campaignId: '777' }), /video \/ reel ID, không phải ID bài.*không dùng video ID/s);
     await assert.rejects(checkPost(c, cfg, '999888_4444', { campaignId: '777' }), /video \/ reel ID/);
+  });
+});
+
+describe('Dùng được trên điện thoại: link chia sẻ, pfbid không rõ Page', async () => {
+  const { expandShareLink, isShareLink, resolvePostRef } = await import('../src/core/readers.js');
+  const TOKEN = 'pfbid0Abc123';
+  const res = (status, location) => ({ status, headers: { get: (k) => (k === 'location' ? location : null) } });
+  test('nhận dạng link chia sẻ của app', () => {
+    assert.equal(isShareLink('https://www.facebook.com/share/p/1AbCdE/'), true);
+    assert.equal(isShareLink('https://www.facebook.com/share/r/1AbCdE/'), true);
+    assert.equal(isShareLink('https://www.facebook.com/share/v/1AbCdE/?mibextid=x'), true);
+    assert.equal(isShareLink('https://fb.watch/abc123/'), true);
+    assert.equal(isShareLink('https://www.facebook.com/KidsPlaza.vn/posts/1'), false);
+    assert.equal(isShareLink('http://www.facebook.com/share/p/1AbCdE/'), false, 'chỉ https');
+    assert.equal(isShareLink('https://evil.example/share/p/1/'), false);
+  });
+  test('đi theo chuyển hướng ra link bài thật', async () => {
+    const seen = [];
+    const f = async (url, opts) => {
+      seen.push(url);
+      assert.equal(opts.redirect, 'manual');
+      return res(302, `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}/?mibextid=1`);
+    };
+    assert.equal(await expandShareLink('https://www.facebook.com/share/p/1AbCdE/', f), `https://www.facebook.com/KidsPlaza.vn/posts/${TOKEN}/?mibextid=1`);
+    assert.deepEqual(seen, ['https://www.facebook.com/share/p/1AbCdE/']);
+    assert.equal(await expandShareLink('999888_1', f), '999888_1', 'không phải link chia sẻ thì giữ nguyên, không gọi mạng');
+    assert.equal(seen.length, 1);
+  });
+  test('chuyển ra ngoài facebook, đòi đăng nhập hoặc lỗi mạng => lỗi bảo hỏi người dùng, không mở trình duyệt', async () => {
+    const msg = /Không mở được link chia sẻ.*KHÔNG mở trình duyệt/s;
+    await assert.rejects(expandShareLink('https://www.facebook.com/share/p/1/', async () => res(302, 'https://evil.example/x')), msg);
+    await assert.rejects(expandShareLink('https://www.facebook.com/share/p/1/', async () => res(302, 'https://www.facebook.com/login/?next=x')), msg);
+    await assert.rejects(expandShareLink('https://www.facebook.com/share/p/1/', async () => res(200)), msg);
+    await assert.rejects(expandShareLink('https://www.facebook.com/share/p/1/', async () => { throw new Error('mạng'); }), msg);
+  });
+  test('pfbid không rõ Page: thử lần lượt các Page trong pages.json', async () => {
+    const tried = [];
+    const c = {
+      async asPage(pid) {
+        return {
+          async get(path) {
+            tried.push(path);
+            if (path === `/777666_${TOKEN}`) return { id: '777666_42' };
+            throw new Error('không có');
+          },
+          async getAll() { return []; },
+        };
+      },
+    };
+    assert.equal(await resolvePostRef(c, cfg, `https://www.facebook.com/PageLa/posts/${TOKEN}`), '777666_42');
+    assert.ok(tried.includes(`/999888_${TOKEN}`) && tried.includes(`/777666_${TOKEN}`));
+  });
+  test('link chia sẻ trong read_post: mở ra link bài rồi đọc như thường', async () => {
+    const orig = globalThis.fetch;
+    globalThis.fetch = async () => res(301, 'https://www.facebook.com/KidsPlaza.vn/posts/1');
+    try {
+      assert.equal((await checkPost(client, cfg, 'https://www.facebook.com/share/p/Xyz/', { campaignId: '777' })).storyId, '999888_1');
+    } finally {
+      globalThis.fetch = orig;
+    }
   });
 });
