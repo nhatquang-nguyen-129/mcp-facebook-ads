@@ -144,10 +144,11 @@ describe('plan_post_ads dùng gợi ý', () => {
     assert.ok(plan.notes.some((n) => /theo người dùng 500\.000 ₫; gợi ý theo rule \(adset\.md S18\) là 250\.000 ₫/.test(n)));
     assert.ok(plan.warnings.some((w) => /vượt mức 400\.000 ₫/.test(w)));
   });
-  test('không đọc được số đã chi: cảnh báo, tính như camp chưa có post', async () => {
+  test('không đọc được số đã chi (ví dụ Meta giới hạn số lần gọi): tạm dùng mức chuẩn, không đoán mức đuổi', async () => {
     const plan = await build({}, { failInsights: true });
-    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '250000'); // 100k × 10 ngày ÷ 7 → 242k → 250k
-    assert.ok(plan.warnings.some((w) => /Không đọc được số đã chi/.test(w)));
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '100000');
+    assert.ok(plan.warnings.some((w) => /Không đọc được số đã chi.*tạm gợi ý mức chuẩn 100\.000 ₫\/ngày.*Lập lại plan sau vài phút/.test(w)), plan.warnings.join(' | '));
+    assert.ok(plan.notes.some((n) => /mức chuẩn tạm thời vì không đọc được số đã chi/.test(n)), plan.notes.join(' | '));
   });
 });
 

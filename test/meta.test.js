@@ -1,7 +1,7 @@
 // Xác định loại đối tượng khi Meta không trả metadata (token prod). KHÔNG gọi Meta: get giả.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { objectType, MetaApiError } from '../src/meta.js';
+import { objectType, MetaApiError, isRateLimit, createClient } from '../src/meta.js';
 
 // Đối tượng giả với các trường mà loại đó có thật trên Graph API
 const FIELDS = {
@@ -55,4 +55,77 @@ describe('Loại đối tượng', () => {
     };
     assert.equal(await objectType(get, '1', META), null);
   });
+});
+
+describe('Giới hạn số lần gọi của Meta', () => {
+  test('nhận đúng các mã giới hạn', () => {
+    for (const code of [4, 17, 32, 613, 80000, 80004, 80014]) assert.ok(isRateLimit(new MetaApiError(400, { code })), String(code));
+    for (const code of [1, 100, 190, 200, 80015]) assert.ok(!isRateLimit(new MetaApiError(400, { code })), String(code));
+    assert.ok(!isRateLimit(new Error('x')));
+  });
+
+  // fetch giả: trả lần lượt các phản hồi đã định, ghi lại URL đã gọi
+  function withFetch(responses, fn) {
+    const real = globalThis.fetch;
+    const urls = [];
+    globalThis.fetch = async (url, init) => {
+      urls.push({ url: String(url), method: init?.method });
+      const r = responses.shift();
+      return { ok: !r.error, status: r.error ? 400 : 200, text: async () => JSON.stringify(r) };
+    };
+    return fn(urls).finally(() => {
+      globalThis.fetch = real;
+    });
+  }
+  const cfg = { apiVersion: 'v24.0', token: 't'.repeat(20), rateLimitRetryMs: 1 };
+  const LIMIT = { error: { code: 17, error_subcode: 2446079, message: 'User request limit reached' } };
+
+  test('lệnh đọc bị giới hạn: thử lại đúng 1 lần rồi thành công', () =>
+    withFetch([LIMIT, { id: '1', name: 'x' }], async (urls) => {
+      const r = await createClient(cfg).get('/1', { fields: 'id,name' });
+      assert.equal(r.name, 'x');
+      assert.equal(urls.length, 2);
+    }));
+  test('vẫn bị giới hạn sau lần thử lại: báo lỗi kèm hướng dẫn đợi, không thử thêm', () =>
+    withFetch([LIMIT, LIMIT, { id: '1' }], async (urls) => {
+      await assert.rejects(createClient(cfg).get('/1', {}), /code 17.*đợi vài phút rồi thử lại/);
+      assert.equal(urls.length, 2);
+    }));
+  test('lỗi khác (token) không thử lại', () =>
+    withFetch([{ error: { code: 190, message: 'token' } }, { id: '1' }], async (urls) => {
+      await assert.rejects(createClient(cfg).get('/1', {}), /code 190/);
+      assert.equal(urls.length, 1);
+    }));
+  test('tra campaign khi biết loại: 1 lần gọi, không giữ trường dò', () =>
+    withFetch([{ id: '5', name: 'Engage|…', account_id: '111', objective: 'OUTCOME_ENGAGEMENT', buying_type: 'AUCTION', status: 'ACTIVE', daily_budget: '0' }], async (urls) => {
+      const t = await createClient(cfg).fetchTarget('5', { expect: 'campaign' });
+      assert.equal(t.type, 'campaign');
+      assert.equal(t.status, 'ACTIVE');
+      assert.equal(t.objective, undefined);
+      assert.equal(urls.length, 1);
+      assert.match(decodeURIComponent(urls[0].url), /fields=id,name,account_id,objective,buying_type,status/);
+    }));
+  test('đoán loại sai (code 100): dò tiếp và vẫn ra đúng ad set', () =>
+    withFetch(
+      [
+        { error: { code: 100, message: 'nonexisting field (objective)' } }, // thử campaign
+        { id: '7', name: 'NAT|…', account_id: '111' }, // metadata không có
+        { error: { code: 100, message: 'nonexisting field (adset_id)' } }, // dò ad
+        { optimization_goal: 'REACH', billing_event: 'IMPRESSIONS' }, // dò ad set
+        { status: 'ACTIVE', daily_budget: '100000', campaign_id: '5', campaign: { name: 'Reach|…' } }, // trường của ad set
+      ],
+      async (urls) => {
+        const t = await createClient(cfg).fetchTarget('7', { expect: 'campaign' });
+        assert.equal(t.type, 'adset');
+        assert.equal(t.campaign_name, 'Reach|…');
+        assert.equal(t.daily_budget, '100000');
+        assert.equal(urls.length, 5);
+      }
+    ));
+  test('lệnh ghi bị giới hạn: không tự gửi lại', () =>
+    withFetch([LIMIT, { id: '1' }], async (urls) => {
+      const c = createClient({ ...cfg, accountId: '111', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
+      await assert.rejects(c.postGuarded('/act_111/campaigns', {}, {}), () => true);
+      assert.ok(urls.filter((u) => u.method === 'POST').length <= 1);
+    }));
 });
