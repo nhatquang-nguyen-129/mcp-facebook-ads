@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { buildPostAdsPlan, startOf, endTimeOf } from '../src/core/postads.js';
 import { planHtmlSections, planHtmlInfo } from '../src/core/render.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
-import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
+import { parseAccount, parsePages, parseAdDefaults, loadAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
@@ -427,5 +427,68 @@ describe('Advantage+ audience và placements: mặc định của rule, người
     assert.match(planHtmlSections(plan), /Advantage\+ audience<\/div><div class="fv">Off[\s\S]*Placements<\/div><div class="fv">Advantage\+ placements/);
     await assert.rejects(build(setup(), { placements: { publisher_platforms: ['tiktok'] } }), /publisher_platforms/);
     await assert.rejects(build(setup(), { placements: { publisher_platforms: ['facebook'], instagram_positions: ['feed'] } }), /không có instagram/);
+  });
+});
+
+describe('Ad transparency (ad.md A15)', () => {
+  const ID = { universal_beneficiary: '1234567890', universal_payer: '1234567890' };
+  const withId = (over = {}) =>
+    parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
+
+  test('rule thật: Advertiser và Payer là danh tính đã xác minh của KIDS PLAZA, có nhãn để hiện', () => {
+    const d = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'main'), join(RULES_TEST_DIR, '..'));
+    assert.deepEqual({ ...d.regulationIdentities }, { universal_beneficiary: '252044718520819', universal_payer: '252044718520819' });
+    assert.deepEqual([...d.regulatedCategories], ['VOLUNTARY_VERIFICATION']);
+    assert.equal(d.regulationIdentitiesLabel, 'KIDS PLAZA JOINT STOCK COMPANY');
+  });
+  test('từ chối giá trị sai; bắt buộc mà thiếu thì từ chối khởi động', () => {
+    assert.throws(() => withId({ default: { universal_beneficiary: 'abc' } }), /regional_regulation_identities/);
+    assert.throws(() => withId({ default: {} }), /regional_regulation_identities/);
+    const cats = (v) => parseAdDefaults({ adset: { regional_regulated_categories: { required: false, default: v } } });
+    assert.throws(() => cats(['voluntary']), /regional_regulated_categories/);
+    assert.throws(() => cats([]), /regional_regulated_categories/);
+    assert.deepEqual([...cats(['VOLUNTARY_VERIFICATION']).regulatedCategories], ['VOLUNTARY_VERIFICATION']);
+    assert.throws(() => withId({ default: null, required: true }), /bắt buộc/);
+  });
+  test('có ID: ad set gửi đúng danh tính, trang duyệt hiện tên advertiser', async () => {
+    const s = setup({ over: { adDefaults: withId() } });
+    const plan = await build(s);
+    const adset = plan.ops.find((o) => o.ref === 'adset');
+    assert.deepEqual(adset.params.regional_regulation_identities, ID);
+    assert.equal(adset.display.transparency, 'KIDS PLAZA JOINT STOCK COMPANY');
+    assert.match(planHtmlSections(plan), /Ad transparency[\s\S]*Advertiser: KIDS PLAZA JOINT STOCK COMPANY/);
+  });
+  test('chưa có ID: ad set không gửi trường này', async () => {
+    const plan = await build(setup());
+    assert.equal(plan.ops.find((o) => o.ref === 'adset').params.regional_regulation_identities, undefined);
+  });
+  test('guard: chỉ đúng danh tính trong rule; rule không khai báo thì không được gửi; bắt buộc thì phải gửi', async () => {
+    const { assertWriteAllowed } = await import('../src/guard/index.js');
+    const base = setup({ over: { adDefaults: withId() } });
+    const plan = await build(base);
+    const op = plan.ops.find((o) => o.ref === 'adset');
+    const run = (cfg, params) => assertWriteAllowed({ ...op, params: { ...op.params, ...params } }, { config: guardConfig(cfg), now: NOON });
+    assert.doesNotThrow(() => run(base.cfg, {}));
+    const code = (fn) => assert.throws(fn, (e) => e instanceof GuardError && e.code === 'AD_TRANSPARENCY');
+    code(() => run(base.cfg, { regional_regulation_identities: { universal_beneficiary: '999', universal_payer: '999' } }));
+    const off = setup().cfg;
+    code(() => run(off, {}));
+    const required = setup({ over: { adDefaults: withId({ required: true }) } }).cfg;
+    const { regional_regulation_identities, ...without } = op.params;
+    code(() => assertWriteAllowed({ ...op, params: without }, { config: guardConfig(required), now: NOON }));
+  });
+  test('diện VOLUNTARY_VERIFICATION: gửi kèm, trang duyệt hiện, guard chỉ nhận đúng giá trị trong rule', async () => {
+    const { assertWriteAllowed } = await import('../src/guard/index.js');
+    const real = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'main'), join(RULES_TEST_DIR, '..'));
+    const s = setup({ over: { adDefaults: real } });
+    const plan = await build(s);
+    const op = plan.ops.find((o) => o.ref === 'adset');
+    assert.deepEqual(op.params.regional_regulated_categories, ['VOLUNTARY_VERIFICATION']);
+    assert.match(planHtmlSections(plan), /Advertiser: KIDS PLAZA JOINT STOCK COMPANY · VOLUNTARY_VERIFICATION/);
+    const run = (cfg, params) => assertWriteAllowed({ ...op, params: { ...op.params, ...params } }, { config: guardConfig(cfg), now: NOON });
+    assert.doesNotThrow(() => run(s.cfg, {}));
+    const code = (fn) => assert.throws(fn, (e) => e instanceof GuardError && e.code === 'AD_TRANSPARENCY');
+    code(() => run(s.cfg, { regional_regulated_categories: ['THAILAND_UNIVERSAL'] }));
+    code(() => run(setup({ over: { adDefaults: withId() } }).cfg, {}));
   });
 });

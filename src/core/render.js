@@ -193,6 +193,10 @@ function createFields(cls, p, op, plan, creative = null) {
       const name = { facebook: 'Facebook', instagram: 'Instagram', messenger: 'Messenger', audience_network: 'Audience Network' }[pf] ?? pf;
       return pos ? `${name} (${pos.join(', ')})` : name;
     }).join(', ')}` : 'Advantage+ placements']);
+    if (cls === 'adset' && p.regional_regulation_identities) {
+      const label = op?.display?.transparency;
+      out.push(['Ad transparency', `Advertiser: ${label ?? Object.values(p.regional_regulation_identities)[0]}${p.regional_regulation_identities.universal_payer && p.regional_regulation_identities.universal_payer !== p.regional_regulation_identities.universal_beneficiary ? ' · payer khác advertiser' : ''}${Array.isArray(p.regional_regulated_categories) ? ` · ${p.regional_regulated_categories.join(', ')}` : ''}`]);
+    }
   } else if (cls === 'creative') {
     if (p.object_story_id) out.push(['Ad creative', `Use existing post · ${p.object_story_id}`]);
     out.push(['Instagram account', p.instagram_user_id ? `Page's Instagram account (ID ${p.instagram_user_id})` : 'Use Facebook Page']);

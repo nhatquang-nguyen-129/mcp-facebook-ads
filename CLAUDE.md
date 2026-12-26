@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.1.2):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-25, `branch_1x`, version 1.2.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -98,7 +98,7 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   Thiếu bí mật thì nhờ người dùng tự thêm vào Secret Manager.
 - **Ngữ cảnh theo biến môi trường, giống các repo ETL:** mỗi service Cloud Run có `COMPANY` / `PROJECT` / `DEPARTMENT` / `ACCOUNT` cố định;
   tên secret (`{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`), service, Firestore database và thư mục rule đều ghép từ đó (`src/deployment.js`).
-  Rule chỉ lấy từ `rules/{COMPANY}/{DEPARTMENT}` của service; thiếu thư mục thì từ chối khởi động, không bao giờ dùng rule của business hay phòng ban khác (test `isolation`).
+  Rule chỉ lấy từ `rules/{COMPANY}/{DEPARTMENT}` của service, cộng file nằm thẳng trong `rules/{COMPANY}/` dùng chung mọi phòng ban, tài khoản của công ty (hiện có `ad-defaults.json` với Ad transparency theo BM, tài khoản ghi đè được); thiếu thư mục thì từ chối khởi động, không bao giờ dùng rule của business hay phòng ban khác (test `isolation`).
   KidsPlaza: `kids` · `marketing` · `main` (prod), project `mcp-ads-external-agent-prod`. Kết quả tool có nhãn **[TEST]**
   thì đang ở tài khoản có `environment: test`. Tài khoản test (BM dự phòng) đã xoá 2026-12-25; cần lại thì thêm `rules/kids/marketing/accounts/test/` (docs/03 mục 9). Không thêm tool nhận company / account làm tham số.
 - **Code generic, phần riêng của business chỉ nằm trong `rules/{COMPANY}/{DEPARTMENT}/` hoặc biến môi trường** (quyết định của người dùng 2026-12-23):

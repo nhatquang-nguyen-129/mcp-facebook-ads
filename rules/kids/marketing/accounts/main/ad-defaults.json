@@ -1,5 +1,5 @@
 {
-  "_note": "Giá trị mặc định gửi kèm mỗi creative / ad tạo từ bài có sẵn (Use existing post). Mỗi giá trị ghi { required, default }: có default thì agent luôn áp khi người dùng không nói gì, plan chỉ thông báo; required = true mà thiếu default thì server từ chối khởi động; required = false và default = null thì bỏ qua, không gửi (ad.md A5). Guard bắt đúng các giá trị này; các bật/tắt cố định (multi-advertiser ads, Advantage+ creative đều tắt) và danh sách field được gửi nằm trong guard.",
+  "_note": "Giá trị mặc định gửi kèm mỗi creative / ad tạo từ bài có sẵn (Use existing post). Mỗi giá trị ghi { required, default }: có default thì agent luôn áp khi người dùng không nói gì, plan chỉ thông báo; required = true mà thiếu default thì server từ chối khởi động; required = false và default = null thì bỏ qua, không gửi (ad.md A5). Guard bắt đúng các giá trị này; các bật/tắt cố định (multi-advertiser ads, Advantage+ creative đều tắt) và danh sách field được gửi nằm trong guard. Mục adset (Ad transparency) khai báo chung cho cả công ty ở rules/kids/ad-defaults.json; khoá ghi ở đây sẽ ghi đè khoá cùng tên của công ty.",
   "creative": {
     "url_tags": {
       "required": false,

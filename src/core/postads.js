@@ -10,7 +10,7 @@ import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, finalizePlan, snapshot } from './plans.js';
 import { allocateSpendCaps } from '../budget.js';
-import { suggestDailyBudget, runningPostSpends } from './dailybudget.js';
+import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from './dailybudget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 
@@ -271,14 +271,19 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         throw new Error(`Bài có ngày dừng ${opts.endDate} nhưng ad set chỉ còn chạy đúng ngày cuối${start.startTime ? ` (lập plan sau ${pa.lateStartHour}:00 nên bắt đầu 00:00 hôm sau)` : ''}: thường không set bài này{rule:budget_suggestion_short}. Hỏi người dùng có chắc chắn set không, DỪNG chờ câu trả lời; người dùng đồng ý rõ ràng thì gọi lại với last_day_confirmed = true.`);
       }
       let running = null;
+      let spendUnknown = false;
       if (existing && !endDay) {
         try {
           running = await runningPostSpends(client, existing.id, { y: start.y, m: start.m, now });
         } catch (e) {
-          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): gợi ý ngân sách tính như camp chưa có post nào.`);
+          // Không đọc được thì KHÔNG đoán khoảng cách (dễ ra mức đuổi cao nhất): dùng mức chuẩn, người dùng lập lại plan sau để có gợi ý đúng.
+          spendUnknown = true;
+          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): gợi ý ước theo ngày đặt trong tháng. Lập lại plan sau vài phút để có gợi ý theo số đã chi.`);
         }
       }
-      suggestion = suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, running });
+      suggestion = spendUnknown
+        ? estimateDailyBudget(sg, { cap: cfg.maxDailyBudget, startDay })
+        : suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, running });
     }
     daily = userDaily ?? suggestion?.amount ?? pa.defaultDailyBudget;
     if (suggestion) {
@@ -288,6 +293,10 @@ export async function buildPostAdsPlan(client, cfg, opts) {
           ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì chạm trần ngân sách ngày của tài khoản`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
           : suggestion.kind === 'base'
           ? `mức chuẩn, không có khoảng cách cần đuổi`
+          : suggestion.kind === 'unknown'
+          ? suggestion.stepDays
+            ? `không đọc được số đã chi của các post trong camp nên ước theo ngày đặt: ${base} + ${formatVnd(suggestion.step)} cho mỗi ${suggestion.stepDays} ngày đã qua (ngày ${suggestion.from}–${suggestion.to}), tối đa ${formatVnd(sg.max)}`
+            : `mức chuẩn vì không đọc được số đã chi của các post trong camp`
           : `${suggestion.posts ? `${suggestion.posts} post đang chạy trong camp đã chi trung bình ${formatVnd(suggestion.gap)}` : `camp chưa có post nào đang chạy: coi như đuổi một post chạy ${base}/ngày từ đầu tháng (${formatVnd(suggestion.gap)})`}; ${base} + ${formatVnd(suggestion.gap)} ÷ ${suggestion.window} ngày, làm tròn lên ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}; ${
               suggestion.reached
                 ? `dự kiến đuổi kịp sau khoảng ${suggestion.catchUpDays} ngày${suggestion.reachDay ? ` (khoảng ngày ${pad(suggestion.reachDay)}/${pad(start.m)})` : ''}, khi đó đề xuất hạ về ${base} bằng plan đổi ngân sách (không sớm hơn ${sg.minChangeHours} giờ sau khi tạo)`
@@ -434,11 +443,14 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       optimization_goal,
       ...optExtra,
       targeting,
+      ...(cfg.adDefaults?.regulationIdentities ? { regional_regulation_identities: { ...cfg.adDefaults.regulationIdentities } } : {}),
+      ...(cfg.adDefaults?.regulatedCategories ? { regional_regulated_categories: [...cfg.adDefaults.regulatedCategories] } : {}),
       ...(start.startTime ? { start_time: start.startTime } : {}),
       ...(endTime ? { end_time: endTime } : {}),
       status,
     },
-    display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}` }, // chỉ để trang duyệt hiện tên tỉnh, không gửi Meta
+    // chỉ để trang duyệt hiện tên tỉnh và tên advertiser, không gửi Meta
+    display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}`, ...(cfg.adDefaults?.regulationIdentitiesLabel ? { transparency: cfg.adDefaults.regulationIdentitiesLabel } : {}) },
     force: false,
   });
   ops.push({
@@ -488,6 +500,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
         optimization_goal,
         `${locCode}: ${where}`,
         `tuổi ${aud.age_min}-${aud.age_max}${aud.genders ? (aud.genders[0] === 2 ? ' nữ' : ' nam') : ''}`,
+        ...(cfg.adDefaults?.regulationIdentities ? [`Ad transparency: ${cfg.adDefaults.regulationIdentitiesLabel ?? 'danh tính mặc định'}`] : []),
         live ? `${status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật'}, dừng ${liveEnd.text}` : start.startTime ? `bắt đầu ${start.startTime.slice(0, 10)} 00:00` : status === 'ACTIVE' ? 'chạy ngay khi duyệt' : 'chạy ngay khi bật',
         ...(live ? [] : [endTime ? `dừng ${opts.endDate} 23:59` : 'không ngày kết thúc']),
         status,

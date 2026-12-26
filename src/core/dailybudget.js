@@ -47,6 +47,19 @@ export function suggestDailyBudget(s, { cap, y, m, startDay, endDay = null, runn
 }
 
 /**
+ * Ước mức ngày khi không đọc được số đã chi: mức chuẩn + step cho mỗi stepDays ngày đã qua trong tháng, tối đa max (và trần tài khoản).
+ * Không cấu hình unknownSpend => mức chuẩn. Hàm thuần.
+ */
+export function estimateDailyBudget(s, { cap, startDay }) {
+  const hi = Math.min(s.max, cap ?? s.max);
+  const u = s.unknownSpend;
+  const steps = u ? Math.floor((startDay - 1) / u.stepDays) : 0;
+  const amount = clamp(s.base + steps * (u?.step ?? 0), Math.min(s.base, hi), hi);
+  const from = u ? steps * u.stepDays + 1 : 1;
+  return { kind: 'unknown', amount, steps, stepDays: u?.stepDays ?? null, step: u?.step ?? null, from, to: u ? from + u.stepDays - 1 : null };
+}
+
+/**
  * Số đã chi trong tháng (đến hôm nay) của các post đang chạy trong campaign: ad set effective_status ACTIVE, không có end_time.
  * Chỉ đọc Meta. Trả mảng số tiền (có thể rỗng).
  */

@@ -75,6 +75,7 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường, tên hiển thị, `allow_activate`: agent có được bật đối tượng không, `allow_create`: có được tạo mới không, `tracks`: track agent được làm), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
 | [pages.json](accounts/main/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
 | [ad-defaults.json](accounts/main/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
+| [../ad-defaults.json](../ad-defaults.json) | Chung cả công ty KidsPlaza, mọi phòng ban và tài khoản: Ad transparency (Advertiser, Payer) của ad set theo BM (ad.md A15). File tài khoản ghi đè cùng khoá |
 | [agent.json](agent.json) | Phần riêng của KidsPlaza gửi Claude: `instructions` (nối sau hướng dẫn chung khi kết nối), `tools` (mô tả thêm cho từng tool: Page tỉnh, Livestream, ví dụ tên…), `rule_refs` (khoá → mã rule, ví dụ `live` → `campaign.md C27`, để thông báo của plan dẫn tới đúng mục). Code đọc trực tiếp; đổi mã rule hay đánh số lại thì sửa ở đây |
 | [post-ads.json](post-ads.json), [budget-sheet.json](budget-sheet.json), [templates/](templates/) | Cấu hình máy đọc cho tạo bài, sheet ngân sách và mẫu tạo camp. Code đọc trực tiếp |
 | [policy.json](policy.json) | Phần máy kiểm tra được của tất cả các file trên |

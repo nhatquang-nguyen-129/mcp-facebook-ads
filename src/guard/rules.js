@@ -134,6 +134,27 @@ function checkTrackingSpecs(params, expected, required) {
   }
 }
 
+/**
+ * Ad transparency của ad set (regional_regulation_identities, ad.md A15): chỉ được gửi đúng danh tính khai báo trong ad-defaults.json;
+ * không khai báo thì không được gửi (tránh gắn danh tính advertiser / payer khác); bắt buộc thì phải gửi.
+ */
+function checkAdDefaultField(params, field, expected, required) {
+  if (!(field in params)) {
+    if (required === true) fail('AD_TRANSPARENCY', `Tạo ad set: Ad transparency (${field}) bắt buộc theo ad-defaults.json nhưng không được gửi.`);
+    return;
+  }
+  if (expected === null || expected === undefined) fail('AD_TRANSPARENCY', `Tạo ad set: ad-defaults.json không khai báo ${field} nên không được gửi.`);
+  if (canonical(params[field]) !== canonical(expected)) {
+    fail('AD_TRANSPARENCY', `Tạo ad set: ${field} phải đúng giá trị khai báo trong ad-defaults.json.`);
+  }
+}
+
+/** Cả danh tính (regional_regulation_identities) lẫn diện khai báo (regional_regulated_categories, ví dụ VOLUNTARY_VERIFICATION). */
+function checkRegulationIdentities(params, cfg) {
+  checkAdDefaultField(params, 'regional_regulation_identities', cfg.regulationIdentities, cfg.regulationIdentitiesRequired);
+  checkAdDefaultField(params, 'regional_regulated_categories', cfg.regulatedCategories, cfg.regulatedCategoriesRequired);
+}
+
 function checkAdCreativeRef(params) {
   const c = params.creative;
   if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 1 || typeof c.creative_id !== 'string' || !c.creative_id) {
@@ -357,6 +378,7 @@ export function assertWriteAllowed(req, ctx) {
     // Ad set chỉ dùng ngân sách ngày, trừ camp Livestream (C27): ngân sách trọn đời kèm end_time.
     if (ep.edge === 'adsets' && 'lifetime_budget' in params) checkLiveLifetime(params, cfg, now);
     if (ep.edge === 'adsets') checkAdvantageAudience(params.targeting, 'Tạo ad set');
+    if (ep.edge === 'adsets') checkRegulationIdentities(params, cfg);
     if (ep.edge === 'adsets' && 'end_time' in params) {
       const t = parseTime(params.end_time, 'end_time');
       if (t === null || t <= now) fail('INVALID_TIME', 'Tạo ad set: end_time phải là thời điểm trong tương lai.');

@@ -11,6 +11,7 @@ import { buildSetBudgetPlan, savePlan, approvePlan } from '../src/core/plans.js'
 import { applyPlan } from '../src/core/apply.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, fakeClient } from './helpers.js';
+import { loadAdDefaults, mergeAdDefaults } from '../src/pages.js';
 
 const secrets = { META_ACCESS_TOKEN: 't'.repeat(20), META_AD_ACCOUNT_ID: 'act_111222333', OAUTH_SIGNING_KEY: 's'.repeat(40) };
 const env = (over) => ({ COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main', PUBLIC_URL: 'https://x.run.app', ALLOWED_EMAILS: 'a@example.com', ...over });
@@ -58,6 +59,47 @@ describe('Phiên bản rule gắn với business', () => {
     const b = policyVersion(join(root, 'bbb', 'marketing'), root);
     assert.notEqual(a, b);
     assert.equal(a, policyVersion(join(root, 'aaa', 'marketing'), root));
+  });
+});
+
+describe('Rule chung của công ty (rules/{COMPANY}/ad-defaults.json)', () => {
+  const ID = { universal_beneficiary: '111', universal_payer: '111' };
+  const ident = (id) => ({ adset: { regional_regulation_identities: { required: false, default: id, label: 'X' } } });
+  const acct = { creative: { url_tags: 'a=1' } };
+  const tree = () => {
+    const root = mkdtempSync(join(tmpdir(), 'rules-'));
+    for (const [c, d] of [['aaa', 'marketing'], ['aaa', 'sales'], ['bbb', 'marketing']]) {
+      mkdirSync(join(root, c, d, 'accounts', 'main'), { recursive: true });
+      writeFileSync(join(root, c, d, 'accounts', 'main', 'ad-defaults.json'), JSON.stringify(acct));
+    }
+    writeFileSync(join(root, 'aaa', 'ad-defaults.json'), JSON.stringify(ident(ID)));
+    return root;
+  };
+  const load = (root, c, d) => { const r = rulePaths(root, { company: c, department: d, account: 'main' }); return loadAdDefaults(r.accountDir, r.companyDir); };
+  test('mọi phòng ban của công ty đều nhận danh tính chung, công ty khác thì không', () => {
+    const root = tree();
+    assert.deepEqual({ ...load(root, 'aaa', 'marketing').regulationIdentities }, ID);
+    assert.deepEqual({ ...load(root, 'aaa', 'sales').regulationIdentities }, ID);
+    assert.equal(load(root, 'aaa', 'sales').urlTags, 'a=1');
+    assert.equal(load(root, 'bbb', 'marketing').regulationIdentities, null);
+  });
+  test('tài khoản khai báo cùng khoá thì ghi đè của công ty; khoá khác giữ nguyên', () => {
+    const m = mergeAdDefaults({ ...ident(ID), creative: { url_tags: 'co=1' } }, { ...ident({ universal_beneficiary: '222' }), ad: { tracking_specs: null } });
+    assert.deepEqual(m.adset.regional_regulation_identities.default, { universal_beneficiary: '222' });
+    assert.equal(m.creative.url_tags, 'co=1');
+    assert.equal(m.ad.tracking_specs, null);
+  });
+  test('đổi file chung của công ty thì đổi phiên bản rule', () => {
+    const root = tree();
+    const v = (c) => policyVersion(join(root, c, 'marketing'), root, join(root, c));
+    const a = v('aaa');
+    writeFileSync(join(root, 'aaa', 'ad-defaults.json'), JSON.stringify(ident({ universal_beneficiary: '333' })));
+    assert.notEqual(v('aaa'), a);
+  });
+  test('service KidsPlaza thật nhận danh tính từ rules/kids', () => {
+    const c = buildConfig(secrets, env());
+    assert.equal(c.rules.companyDir, join(PATHS.rules, 'kids'));
+    assert.equal(c.adDefaults.regulationIdentities.universal_beneficiary, '252044718520819');
   });
 });
 
