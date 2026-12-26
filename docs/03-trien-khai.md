@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.2.0   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.2.1   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
