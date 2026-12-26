@@ -102,10 +102,10 @@ export function createClient(cfg) {
   /**
    * Đọc đối tượng campaign/adset/ad để guard xác minh loại, tài khoản và giá trị hiện tại.
    */
-  async function fetchTarget(id) {
+  async function fetchTarget(id, { expect } = {}) {
     if (!/^\d+$/.test(String(id))) throw new Error(`ID không hợp lệ: ${id}`);
     const meta = await get(`/${id}`, { metadata: 1, fields: 'id,name,account_id' });
-    const type = meta.metadata?.type;
+    const type = await objectType(get, id, meta, expect);
     const base = { id: String(meta.id), type, name: meta.name, account_id: meta.account_id };
     let extra = {};
     if (type === 'campaign') {
@@ -128,6 +128,34 @@ export function createClient(cfg) {
   }
 
   return { get, getAll, asPage, fetchTarget, postGuarded };
+}
+
+// Trường chỉ một loại đối tượng có (Graph API báo lỗi code 100 khi hỏi trường không tồn tại trên loại đó).
+// Hỏi cả hai trường để không nhận nhầm loại. Thứ tự: loại cụ thể nhất trước.
+const TYPE_PROBES = [
+  ['ad', 'adset_id,creative'],
+  ['adset', 'optimization_goal,billing_event'],
+  ['campaign', 'objective,buying_type'],
+];
+
+/**
+ * Loại đối tượng (campaign / adset / ad). Ưu tiên metadata.type; token prod (app Live) có thể không nhận metadata=1,
+ * khi đó hỏi thử các trường đặc trưng (loại được mong đợi hỏi trước). Không xác định được => null (bên gọi từ chối).
+ */
+export async function objectType(get, id, meta, expect) {
+  const known = meta?.metadata?.type;
+  if (known) return known;
+  if (meta?.account_id === undefined) return null; // không phải đối tượng quảng cáo (Page, bài viết…)
+  const probes = [...TYPE_PROBES].sort((a, b) => (b[0] === expect) - (a[0] === expect));
+  for (const [type, fields] of probes) {
+    try {
+      const r = await get(`/${id}`, { fields });
+      if (fields.split(',').every((f) => r[f] !== undefined)) return type;
+    } catch (e) {
+      if (!(e instanceof MetaApiError) || e.code !== 100) throw e;
+    }
+  }
+  return null;
 }
 
 function encodeParams(params) {

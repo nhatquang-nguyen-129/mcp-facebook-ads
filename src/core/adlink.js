@@ -38,7 +38,7 @@ export async function readCampaignNames(client, ids) {
   const names = {};
   for (const id of ids) {
     try {
-      const t = await client.fetchTarget(id);
+      const t = await client.fetchTarget(id, { expect: 'campaign' });
       if (t.type === 'campaign') names[id] = t.name;
       else if (t.type === 'adset' && t.campaign_name) names[id] = t.campaign_name;
     } catch {

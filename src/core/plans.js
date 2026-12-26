@@ -131,7 +131,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
   if (!id || amountRaw === undefined) throw new Error('Thiếu ID hoặc số tiền.');
   const amount = parseVnd(amountRaw);
   const field = 'daily_budget'; // quy tắc: luôn ngân sách ngày ở ad set, không dùng lifetime
-  const t = await client.fetchTarget(id);
+  const t = await client.fetchTarget(id, { expect: 'adset' });
   const op = { method: 'POST', path: `/${t.id}`, params: { [field]: String(amount) }, force: !!force, target: snapshot(t) };
   assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
   // Không đổi ngân sách một ad set khi chưa qua min_change_hours kể từ lúc tạo hoặc lần đổi trước của agent (rule business, KidsPlaza: adset.md S19).
@@ -170,7 +170,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
 // ---------- rename-campaign ----------
 export async function buildRenameCampaignPlan(client, cfg, id, newName) {
   if (!id || typeof newName !== 'string' || !newName.trim()) throw new Error('Thiếu ID hoặc tên mới.');
-  const t = await client.fetchTarget(id);
+  const t = await client.fetchTarget(id, { expect: 'campaign' });
   if (t.type !== 'campaign') throw new Error(`${id} không phải campaign.`);
   const op = { method: 'POST', path: `/${t.id}`, params: { name: newName }, force: false, target: snapshot(t) };
   assertWriteAllowed(op, { config: guardConfig(cfg), target: t });

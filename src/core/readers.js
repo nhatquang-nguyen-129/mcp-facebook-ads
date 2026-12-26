@@ -177,8 +177,8 @@ export async function checkPost(client, cfg, input, { campaignId, track, pillar 
   let campaign = null;
   let t = track || null;
   if (campaignId) {
-    const c = await client.fetchTarget(campaignId);
-    if (c.type !== 'campaign') throw new Error(`ID ${campaignId} là ${c.type}, không phải campaign.`);
+    const c = await client.fetchTarget(campaignId, { expect: 'campaign' });
+    if (c.type !== 'campaign') throw new Error(`ID ${campaignId} là ${c.type ?? 'đối tượng không xác định được loại'}, không phải campaign.`);
     if (String(c.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${campaignId} thuộc tài khoản quảng cáo khác.`);
     campaign = { id: String(c.id), name: c.name };
     t = campaignTrack(c.name, campaignNameShape(cfg));

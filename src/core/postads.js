@@ -238,8 +238,8 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   } else if (opts.newCampaign === true) {
     existing = null; // chủ ý tạo thêm camp cùng tên: không thêm vào camp có sẵn
   } else if (opts.campaignId) {
-    const t = await client.fetchTarget(opts.campaignId);
-    if (t.type !== 'campaign') throw new Error(`ID ${opts.campaignId} là ${t.type}, không phải campaign.`);
+    const t = await client.fetchTarget(opts.campaignId, { expect: 'campaign' });
+    if (t.type !== 'campaign') throw new Error(`ID ${opts.campaignId} là ${t.type ?? 'đối tượng không xác định được loại'}, không phải campaign.`);
     if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${opts.campaignId} thuộc tài khoản quảng cáo khác.`);
     if (t.name !== campaignName && !(cn.legacySuffix && t.name === `${campaignName}|${cn.legacySuffix}`)) throw new Error(`Campaign ${opts.campaignId} tên "${t.name}", không khớp tên ${campaignName}.`);
     const full = (await findCampaigns(client, cfg, campaignName)).find((c) => String(c.id) === String(t.id));
@@ -404,7 +404,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const newCap = alloc.caps.find((c) => c.ref === 'campaign');
   const capOps = [];
   for (const c of alloc.caps.filter((x) => x.id)) {
-    const t = await client.fetchTarget(c.id);
+    const t = await client.fetchTarget(c.id, { expect: 'campaign' });
     const op = { method: 'POST', path: `/${t.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(t) };
     assertWriteAllowed(op, { config: gcfg, target: t, now });
     op.summary = { action: 'Đổi spend cap', object: `Campaign "${t.name}" (${t.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng{rule:spend_cap_update}' : 'camp chưa có spend_cap{rule:spend_cap}' };

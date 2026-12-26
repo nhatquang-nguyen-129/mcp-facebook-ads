@@ -55,7 +55,7 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
   for (const [i, op] of plan.ops.entries()) {
     try {
       let target;
-      if (/^\/\d+$/.test(op.path)) target = await client.fetchTarget(op.path.slice(1));
+      if (/^\/\d+$/.test(op.path)) target = await client.fetchTarget(op.path.slice(1), { expect: op.target?.type });
       assertWriteAllowed({ method: op.method, path: op.path, params: op.params, force: !!op.force }, { config: gcfg, target, now: now(), adLink: adLinks[i] });
       targets[i] = target;
     } catch (e) {
