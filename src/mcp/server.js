@@ -79,7 +79,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       return fail(e);
     }
   };
-  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.2.1' }, { instructions: instructions(cfg) });
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.3.0' }, { instructions: instructions(cfg) });
   // Mô tả chung của tool nằm trong code; phần riêng của business (quy trình, ví dụ theo naming) nối thêm từ agent.json tools.
   const registerTool = (name, def, handler) => {
     const extra = cfg.agent?.tools?.[name];
