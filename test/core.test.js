@@ -277,3 +277,21 @@ describe('Nhãn trạng thái góc trên trang duyệt', async () => {
     assert.equal(STATUS_EN.done, 'Published');
   });
 });
+
+describe('Link duyệt ở cuối kết quả plan', async () => {
+  const { instructions } = await import('../src/mcp/server.js');
+  test('dòng cuối là LINK DUYỆT in đậm chữ hoa, link chỉ xuất hiện một lần', async () => {
+    const { rec, cfg } = await setup();
+    const md = planMarkdown(rec, cfg);
+    const last = md.trimEnd().split('\n').at(-1);
+    assert.match(last, /^\*\*👉 LINK DUYỆT \(HẾT HẠN [^)]+\): http:\/\/localhost:8080\/approve\/pl_\S+\*\*$/);
+    assert.equal(md.match(/\/approve\//g).length, 1);
+  });
+  test('plan đã duyệt hay đã chạy thì không còn link duyệt', async () => {
+    const { rec, cfg } = await setup();
+    assert.doesNotMatch(planMarkdown({ ...rec, status: STATUS.DONE ?? 'done' }, cfg), /LINK DUYỆT/);
+  });
+  test('hướng dẫn cho Claude: link duyệt ở cuối cùng câu trả lời', () => {
+    assert.match(instructions(testConfig()), /Link duyệt đặt ở CUỐI CÙNG câu trả lời/);
+  });
+});

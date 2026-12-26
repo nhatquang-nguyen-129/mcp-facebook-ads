@@ -55,11 +55,18 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
-  if (st === 'pending_approval') {
-    lines.push('', `Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan): ${approveUrl(cfg, plan.plan_id)}`);
-  }
   if (plan.approval) lines.push('', `Duyệt bởi ${plan.approval.by} lúc ${formatTimeVN(plan.approval.at)}.`);
   if (plan.result) lines.push('', `Kết quả: \`${JSON.stringify(plan.result)}\``);
+  // Link duyệt luôn ở dòng cuối, nổi bật, để người dùng dễ tìm; Claude chép nguyên dòng này xuống cuối câu trả lời.
+  if (st === 'pending_approval') {
+    lines.push(
+      '',
+      'Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan).',
+      '',
+      '---',
+      `**👉 LINK DUYỆT (HẾT HẠN ${formatTimeVN(plan.expires_at).toUpperCase()}): ${approveUrl(cfg, plan.plan_id)}**`
+    );
+  }
   return lines.join('\n');
 }
 
@@ -420,7 +427,7 @@ export function planTree(plan) {
   const ensureAdset = (key, campKey, hint = {}) => {
     const k = String(key ?? '?');
     if (!adsets.has(k)) {
-      const node = { key: k, item: null, existing: { id: /^\d+$/.test(k) ? k : null, name: hint.name ?? null }, ads: [] };
+      const node = { key: k, item: null, existing: { id: /^\d+$/.test(k) ? k : null, name: hint.name ?? null, ...(hint.status ? { status: hint.status } : {}) }, ads: [] };
       adsets.set(k, node);
       ensureCamp(campKey, { name: hint.campaignName }).adsets.push(node);
     }
@@ -456,7 +463,8 @@ export function planTree(plan) {
   for (const it of ads) {
     const { op, isCreate } = it;
     const adsetKey = isCreate ? op.params?.adset_id : op.target?.adset_id;
-    const node = ensureAdset(adsetKey, op.target?.campaign_id ?? '?');
+    const pa = op.display?.parent_adset; // ad gắn vào ad set có sẵn (chưa có ad)
+    const node = ensureAdset(adsetKey, op.target?.campaign_id ?? pa?.campaign_id ?? '?', { name: pa?.name, campaignName: pa?.campaign_name, status: pa?.effective_status ?? pa?.status });
     const cr = isCreate ? creatives.get(op.params?.creative?.creative_id) : null;
     if (cr) usedCreatives.add(cr);
     node.ads.push(cr ? { ...it, creative: cr } : it); // creative tạo kèm ad: gộp vào thẻ ad

@@ -9,7 +9,7 @@ import { resolveRuleText } from '../agent-config.js';
 import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
-import { buildPostAdsPlan } from '../core/postads.js';
+import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
 import { attachBudgets } from '../budget.js';
 import { buildSpendCapPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
@@ -36,6 +36,8 @@ Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trình bày bảng từ kết quả: đối tượng, trường, cũ → mới, tiền có dấu chấm ngàn, nêu rõ FORCE và cảnh báo.
 3. Đưa link duyệt cho người dùng (mỗi plan một link riêng, hết hạn sau ${cfg?.planTtlMinutes ?? 5} phút kể từ lúc lập plan; quá hạn thì lập plan mới).
+   Link duyệt đặt ở CUỐI CÙNG câu trả lời, riêng một dòng, chép nguyên dòng "👉 LINK DUYỆT …" mà plan trả về (in đậm, chữ hoa);
+   không chèn link vào giữa câu hay giữa bảng, không nhắc link ở chỗ khác, sau dòng đó không viết thêm gì.
    Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
    Người duyệt bấm "Duyệt và chạy" thì server gửi lên Meta ngay; bạn KHÔNG cần gọi apply_plan.
 4. Khi người dùng quay lại, gọi get_plan để đọc kết quả thật rồi báo lại. Chỉ gọi apply_plan khi người dùng yêu cầu chạy lại
@@ -43,6 +45,8 @@ Quy trình bắt buộc cho MỌI thay đổi:
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
 Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy trình thêm bài trong get_rules: read_post, hỏi những gì rule bắt hỏi,
 soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
+Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
+để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
 Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
 Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.${cfg?.agent?.instructions ? `\n${cfg.agent.instructions}` : ''}`;
@@ -75,7 +79,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       return fail(e);
     }
   };
-  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.2.1' }, { instructions: instructions(cfg) });
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.3.0' }, { instructions: instructions(cfg) });
   // Mô tả chung của tool nằm trong code; phần riêng của business (quy trình, ví dụ theo naming) nối thêm từ agent.json tools.
   const registerTool = (name, def, handler) => {
     const extra = cfg.agent?.tools?.[name];
@@ -168,6 +172,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'Đọc bài viết: thuộc Page nào trong pages.json, còn công khai không, định dạng gì, object_story_id. ' +
         'Đưa thêm campaign_id (hoặc track) thì kết luận bài có được chạy cho camp đó không (Page phải được phép cho track). ' +
         'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan. Lập plan_post_ads bằng đúng object_story_id read_post trả về, không tự ghép từ số trong link. ' +
+        'Nhận mọi dạng link: /posts/<số>, pfbid, link chia sẻ từ app điện thoại (facebook.com/share/…), reel, video. Không đọc được thì làm theo hướng dẫn trong lỗi (hỏi người dùng chọn bài hoặc gửi ID); KHÔNG mở trình duyệt, không nhờ máy tính của người dùng: người dùng có thể đang dùng điện thoại. ' +
         'Có thể kèm gợi ý track khi bài chỉ nhắc một sản phẩm có ngân sách riêng trong tháng: chỉ dùng khi người dùng không nói rõ track, hỏi lại người dùng trước khi theo.',
       inputSchema: {
         post: z.string().describe('Link bài (facebook.com/.../posts/<số>), link reel / video (server tự tra ra ID bài chứa video, số trong link reel là video ID không phải ID bài) hoặc ID <page>_<post> hoặc ID bài'),
@@ -238,11 +243,13 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
         'Có nhiều campaign trùng tên thì hỏi người dùng rồi truyền campaign_id. ' +
         'Bài có ngày dừng mà chỉ còn chạy đúng ngày cuối: tool dừng, hỏi người dùng có chắc chắn set không, chỉ đặt last_day_confirmed = true khi người dùng đồng ý rõ ràng. ' +
         'Phiên live (khi rule có mục live trong post-ads.json): truyền live; luôn tạo camp mới 1-1-1 kể cả khi đã có camp live trùng tên, ngân sách trọn đời kèm giờ kết thúc, chạy ngay, không spend_cap; tên camp và format ad set theo mục live của rule. Người dùng không nêu giờ kết thúc hoặc ngân sách thì PHẢI hỏi, không tự đoán. ' +
-        'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn.',
+        'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn. ' +
+        'Gắn bài vào ad set CÓ SẴN chưa có ad (ví dụ plan trước dừng giữa chừng sau khi tạo ad set, get_plan cho biết ID ad set đã tạo): truyền adset_id và post, bỏ campaign_name, adset_name và các tham số khác; chỉ tạo creative + ad, ad set giữ nguyên. Ad set đã có ad thì tool từ chối.',
       inputSchema: {
         post: z.string().describe('Link bài hoặc ID <page>_<post>'),
-        campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
-        adset_name: z.string().min(1).max(400).describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
+        adset_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi gắn bài vào ad set có sẵn chưa có ad nào (người dùng yêu cầu, thường sau plan dừng giữa chừng); khi có thì bỏ mọi tham số khác trừ post'),
+        campaign_name: z.string().min(1).max(400).optional().describe('Tên campaign đầy đủ theo naming (bắt buộc khi không có adset_id)'),
+        adset_name: z.string().min(1).max(400).optional().describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
         advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
         placements: z
@@ -274,6 +281,12 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
     },
     run(async (a, extra) => {
       await assertNotHalted();
+      if (a.adset_id) {
+        const extraArgs = Object.keys(a).filter((k) => !['post', 'adset_id'].includes(k) && a[k] !== undefined);
+        if (extraArgs.length) throw new Error(`Gắn bài vào ad set có sẵn chỉ nhận post và adset_id (bỏ ${extraArgs.join(', ')}): ad set giữ nguyên cài đặt.`);
+        return saveAndShow(await buildAttachPostPlan(client, cfg, { post: a.post, adsetId: a.adset_id }), extra);
+      }
+      if (!a.campaign_name || !a.adset_name) throw new Error('Thiếu campaign_name hoặc adset_name (chỉ bỏ được khi gắn bài vào ad set có sẵn bằng adset_id).');
       const plan = await buildPostAdsPlan(client, cfg, {
         post: a.post,
         campaignName: a.campaign_name,

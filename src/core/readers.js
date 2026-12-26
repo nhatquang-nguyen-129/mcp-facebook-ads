@@ -183,7 +183,59 @@ async function videoStoryId(client, cfg, videoId, pageId, found = null) {
   );
 }
 
-const PFBID_SCAN_PAGES = 3; // 3 trang × 100 bài gần nhất của Page
+const PFBID_SCAN_PAGES = 3;
+
+// Người dùng có thể đang ở điện thoại: không bắt họ sang máy tính hay mở trình duyệt để lấy ID.
+const NO_BROWSER = '. KHÔNG mở trình duyệt, không nhờ máy tính hay công cụ khác để lấy ID: hỏi người dùng ngay trong chat.';
+
+const SHARE_HOSTS = /(^|\.)facebook\.com$|^fb\.watch$/;
+const SHARE_MAX_HOPS = 4;
+const SHARE_TIMEOUT_MS = 5000;
+
+/** Link chia sẻ từ app Facebook (facebook.com/share/p|r|v/<mã>, fb.watch/<mã>): chỉ là link chuyển hướng, không chứa ID. */
+export function isShareLink(input) {
+  let url;
+  try {
+    url = new URL(String(input || '').trim());
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || !SHARE_HOSTS.test(url.hostname)) return false;
+  return url.hostname === 'fb.watch' || /^\/share\/(?:p|r|v)?\/?[^/]+/.test(url.pathname);
+}
+
+/**
+ * Mở link chia sẻ ra link thật của bài bằng cách đi theo chuyển hướng (chỉ đọc trang công khai facebook.com, không phải Marketing API,
+ * không gửi token). Chỉ đi tới host facebook.com / fb.watch, tối đa vài bước. Không phải link chia sẻ thì trả nguyên.
+ * Không mở được thì báo lỗi, bảo hỏi người dùng ID bài.
+ */
+export async function expandShareLink(input, fetchImpl = globalThis.fetch) {
+  if (!isShareLink(input)) return input;
+  let current = String(input).trim();
+  for (let hop = 0; hop < SHARE_MAX_HOPS; hop++) {
+    let res;
+    try {
+      res = await fetchImpl(current, { method: 'GET', redirect: 'manual', headers: { 'user-agent': 'Mozilla/5.0 (compatible; mcp-facebook-ads)' }, signal: AbortSignal.timeout(SHARE_TIMEOUT_MS) });
+    } catch {
+      break;
+    }
+    const loc = res.headers?.get?.('location');
+    if (!loc || res.status < 300 || res.status >= 400) break;
+    let next;
+    try {
+      next = new URL(loc, current);
+    } catch {
+      break;
+    }
+    if (next.protocol !== 'https:' || !SHARE_HOSTS.test(next.hostname)) break;
+    current = next.toString();
+    if (!isShareLink(current)) {
+      if (/\/login|checkpoint/.test(next.pathname)) break; // Facebook đòi đăng nhập: không có link bài
+      return current;
+    }
+  }
+  throw new Error(`Không mở được link chia sẻ ${String(input).trim()} ra link bài. Hỏi người dùng ID bài (Meta Business Suite → bài viết → mã bài) hoặc link có /posts/ hay /reel/${NO_BROWSER}`);
+} // 3 trang × 100 bài gần nhất của Page
 
 /**
  * Đọc dữ liệu của Page: Page có trong pages.json thì dùng Page token (Page giao diện mới bắt buộc, lỗi 190/2069032),
@@ -209,20 +261,27 @@ function candidateLine(p) {
  * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc bài của Page nào.
  */
 export async function resolvePostRef(client, cfg, input) {
+  input = await expandShareLink(input);
   const vid = videoRef(input, cfg.pages);
   if (vid) return videoStoryId(client, cfg, vid.videoId, vid.pageId);
   const ref = pfbidRef(input, cfg.pages);
   if (!ref) return parsePostRef(input, cfg.pages);
-  if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
-  const reader = await pageReader(client, cfg, ref.pageId);
-  if (reader.get) {
+  // Link không cho biết Page (slug lạ, link chia sẻ…): thử <page>_<pfbid> với từng Page trong pages.json.
+  const candidates = ref.pageId ? [ref.pageId] : configuredPages(cfg.pages).map((p) => p.id);
+  for (const pid of candidates) {
+    const r = await pageReader(client, cfg, pid);
+    if (!r.get) continue;
     try {
-      const direct = await reader.get(`/${ref.pageId}_${ref.token}`, { fields: 'id' });
+      const direct = await r.get(`/${pid}_${ref.token}`, { fields: 'id' });
       if (direct?.id && /^\d+_\d+$/.test(String(direct.id))) return String(direct.id);
     } catch {
-      // Graph API không nhận dạng này: tra tiếp theo danh sách bài
+      // Page này không có bài đó, hoặc Graph API không nhận dạng này
     }
   }
+  if (!ref.pageId) {
+    throw new Error(`Không tìm thấy bài pfbid này ở ${candidates.length} Page trong pages.json. Hỏi người dùng bài thuộc Page nào hoặc gửi ID bài (Meta Business Suite → bài viết → mã bài)${NO_BROWSER}`);
+  }
+  const reader = await pageReader(client, cfg, ref.pageId);
   const list = await reader.getAll(`/${ref.pageId}/posts`, { fields: 'id,permalink_url,created_time,message', limit: 100 }, PFBID_SCAN_PAGES);
   const hit = list.find((p) => typeof p.permalink_url === 'string' && p.permalink_url.includes(ref.token));
   if (!hit) {
@@ -231,7 +290,7 @@ export async function resolvePostRef(client, cfg, input) {
         `Không khớp được link pfbid này với ${list.length} bài gần nhất của Page ${ref.pageId} (mã pfbid trong link chia sẻ có thể khác mã Meta trả về).`,
         `Hỏi người dùng đó là bài nào trong ${Math.min(PFBID_CANDIDATES, list.length)} bài mới nhất dưới đây rồi gọi lại read_post với ID đó, không tự chọn:`,
         ...list.slice(0, PFBID_CANDIDATES).map(candidateLine),
-        'Bài cũ hơn thì gửi ID dạng <page>_<post> (Meta Business Suite → bài viết → mã bài).',
+        `Bài cũ hơn thì gửi ID dạng <page>_<post> (Meta Business Suite → bài viết → mã bài)${NO_BROWSER}`,
       ].join('\n')
     );
   }
@@ -246,6 +305,7 @@ const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,st
  * Trả { ok, storyId, post, page, track, campaign, reasons, tracks }. ok = null khi không đưa camp / track (chỉ đọc bài).
  */
 export async function checkPost(client, cfg, input, { campaignId, track, pillar } = {}) {
+  input = await expandShareLink(input);
   let storyId = await resolvePostRef(client, cfg, input);
   // ID gửi thẳng (<page>_<số> hoặc số) có thể là video / reel ID: Meta đọc được nhưng không cho chạy ad => đổi ra ID bài thật.
   if (!videoRef(input, cfg.pages)) {

@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.2.1):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-25, `branch_1x`, version 1.3.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -81,11 +81,11 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
 
 1. `get_rules` trước khi lập plan tạo, đổi tên hay đổi ngân sách. Rồi gọi `plan_*`: không ghi gì lên Meta.
 2. Trình bày **bảng** từ kết quả plan: đối tượng, trường, cũ → mới, tiền VNĐ có dấu chấm ngàn, `plan_id`, nêu rõ `FORCE` và cảnh báo.
-3. Đưa **link duyệt** của đúng plan đó (`/approve/{plan_id}`; mỗi plan một link, hết hạn sau 5 phút kể từ lúc lập, quá hạn thì lập plan mới; không có trang danh sách). Chỉ người duyệt được (đăng nhập Google). Trang duyệt chia 3 phần Campaign / Ad set / Ad, mỗi phần tách Tạo mới và Điều chỉnh. Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
+3. Đưa **link duyệt** của đúng plan đó ở **cuối cùng** câu trả lời, riêng một dòng in đậm chữ hoa như plan trả về (`/approve/{plan_id}`; mỗi plan một link, hết hạn sau 5 phút kể từ lúc lập, quá hạn thì lập plan mới; không có trang danh sách). Chỉ người duyệt được (đăng nhập Google). Trang duyệt chia 3 phần Campaign / Ad set / Ad, mỗi phần tách Tạo mới và Điều chỉnh. Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
    Người duyệt bấm **"Duyệt và chạy"** thì server gửi lên Meta ngay; Claude không cần gọi `apply_plan`.
 4. Khi người dùng quay lại: `get_plan` để đọc kết quả thật. `apply_plan` chỉ dùng khi người dùng yêu cầu chạy lại plan đã duyệt mà chưa chạy được.
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
-5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại.
+5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại. Ad set đã tạo mà chưa có ad: người dùng yêu cầu thì gắn bài bằng `plan_post_ads` với `adset_id` (adset.md S25).
 
 Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `review_spend`, `get_plan`) không cần duyệt.
 
