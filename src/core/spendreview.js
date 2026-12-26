@@ -89,8 +89,8 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
 export async function reviewCampaignSpend(client, cfg, store, campaignId, { now = Date.now() } = {}) {
   const s = cfg.postAds?.budgetSuggestion;
   if (!s) throw new Error('Rule chưa khai báo budget_suggestion trong post-ads.json: không có barem để gợi ý.');
-  const t = await client.fetchTarget(campaignId);
-  if (t.type !== 'campaign') throw new Error(`ID ${campaignId} là ${t.type}, không phải campaign.`);
+  const t = await client.fetchTarget(campaignId, { expect: 'campaign' });
+  if (t.type !== 'campaign') throw new Error(`ID ${campaignId} là ${t.type ?? 'đối tượng không xác định được loại'}, không phải campaign.`);
   if (String(t.account_id ?? '').replace(/^act_/, '') !== cfg.accountId) throw new Error(`Campaign ${campaignId} thuộc tài khoản quảng cáo khác.`);
   const today = vnDay(now);
   const since = `${today.y}-${pad(today.m)}-01`;

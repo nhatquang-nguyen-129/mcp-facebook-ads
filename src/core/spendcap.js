@@ -10,8 +10,8 @@ import { newPlan, finalizePlan, snapshot } from './plans.js';
 /** campaignId: một campaign bất kỳ của dòng ngân sách; plan tính lại cho mọi camp cùng dòng. */
 export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, { now = Date.now() } = {}) {
   if (!budgetLookup) throw new Error('Chưa cấu hình file ngân sách (budget-sheet.json và secret ID sheet): không tính được spend_cap.');
-  const t = await client.fetchTarget(campaignId);
-  if (t.type !== 'campaign') throw new Error(`${campaignId} là ${t.type}, không phải campaign.`);
+  const t = await client.fetchTarget(campaignId, { expect: 'campaign' });
+  if (t.type !== 'campaign') throw new Error(`${campaignId} là ${t.type ?? 'đối tượng không xác định được loại'}, không phải campaign.`);
   const b = await budgetLookup(t.name, { campaignIds: [String(t.id)], now });
   if (!b.found) throw new Error(`Không tìm thấy dòng ngân sách cho ${t.name}: ${b.detail ?? ''} Không có dòng thì không đặt spend_cap{rule:budget_row}.`.trim());
   const alloc = allocateSpendCaps(b, { minCap: cfg.budgetSheet?.minSpendCap ?? null });
@@ -21,7 +21,7 @@ export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, {
   const gcfg = guardConfig(cfg);
   const plan = newPlan(cfg, 'spend-cap', `Cập nhật spend_cap theo ngân sách tổng ${formatVnd(b.total)} (tab ${b.tab}, dòng ${b.row})`);
   for (const c of alloc.caps) {
-    const target = String(c.id) === String(t.id) ? t : await client.fetchTarget(c.id);
+    const target = String(c.id) === String(t.id) ? t : await client.fetchTarget(c.id, { expect: 'campaign' });
     const op = { method: 'POST', path: `/${target.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(target) };
     assertWriteAllowed(op, { config: gcfg, target, now });
     op.summary = { action: 'Đổi spend cap', object: `Campaign "${target.name}" (${target.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng{rule:spend_cap_update}' : 'camp chưa có spend_cap{rule:spend_cap}' };
