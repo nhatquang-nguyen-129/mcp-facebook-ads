@@ -2,7 +2,7 @@
 # Mỗi tài khoản (COMPANY / DEPARTMENT / ACCOUNT) là một service Cloud Run riêng, deploy từ cùng image với bộ biến môi trường riêng.
 # Xem docs/03-trien-khai.md. Đổi version: sửa _IMAGE cùng lúc với version trong package.json.
 substitutions:
-  _IMAGE: asia-southeast1-docker.pkg.dev/${PROJECT_ID}/mcp-facebook-ads/v1.1.1
+  _IMAGE: asia-southeast1-docker.pkg.dev/${PROJECT_ID}/mcp-facebook-ads/v1.1.2
 
 steps:
   - id: test
