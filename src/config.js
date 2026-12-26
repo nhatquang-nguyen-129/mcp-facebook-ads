@@ -240,6 +240,8 @@ export function guardConfig(cfg) {
     trackingSpecs: cfg.adDefaults?.trackingSpecs ?? null,
     regulationIdentities: cfg.adDefaults?.regulationIdentities ?? null,
     regulationIdentitiesRequired: cfg.adDefaults?.regulationIdentitiesRequired === true,
+    regulatedCategories: cfg.adDefaults?.regulatedCategories ?? null,
+    regulatedCategoriesRequired: cfg.adDefaults?.regulatedCategoriesRequired === true,
     trackingRequired: cfg.adDefaults?.trackingRequired === true,
     allowActivate: cfg.allowActivate === true, // account.json allow_activate; thiếu => không cho bật
     createActive: cfg.createStatus === 'ACTIVE' && cfg.allowActivate === true, // account.json create_status ACTIVE: cho tạo campaign / ad set / ad ở ACTIVE

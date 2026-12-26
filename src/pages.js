@@ -232,11 +232,17 @@ export function parseAdDefaults(json) {
     const ok = v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.entries(v).every(([k, x]) => /^[a-z][a-z_]*$/.test(k) && typeof x === 'string' && /^\d+$/.test(x));
     if (!ok) throw new Error('ad-defaults.json: adset.regional_regulation_identities phải là null hoặc object { khoá: "ID số" }, ví dụ { "universal_beneficiary": "123" }.');
   });
+  const categories = defaultSetting(json?.adset?.regional_regulated_categories, 'adset.regional_regulated_categories', (v) => {
+    const ok = Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && /^[A-Z][A-Z0-9_]*$/.test(x));
+    if (!ok) throw new Error('ad-defaults.json: adset.regional_regulated_categories phải là null hoặc mảng mã viết hoa, ví dụ ["VOLUNTARY_VERIFICATION"].');
+  });
   const identityLabel = rawIdentity && typeof rawIdentity === 'object' && typeof rawIdentity.label === 'string' ? rawIdentity.label.trim() : '';
   return Object.freeze({
     regulationIdentities: identity.value === null ? null : Object.freeze({ ...identity.value }),
     regulationIdentitiesRequired: identity.required,
     regulationIdentitiesLabel: identityLabel || null,
+    regulatedCategories: categories.value === null ? null : Object.freeze([...categories.value]),
+    regulatedCategoriesRequired: categories.required,
     urlTags: url.value,
     urlTagsRequired: url.required,
     trackingSpecs: tracking.value === null ? null : structuredClone(tracking.value),

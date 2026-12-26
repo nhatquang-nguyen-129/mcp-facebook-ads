@@ -195,7 +195,7 @@ function createFields(cls, p, op, plan, creative = null) {
     }).join(', ')}` : 'Advantage+ placements']);
     if (cls === 'adset' && p.regional_regulation_identities) {
       const label = op?.display?.transparency;
-      out.push(['Ad transparency', `Advertiser: ${label ?? Object.values(p.regional_regulation_identities)[0]}${p.regional_regulation_identities.universal_payer && p.regional_regulation_identities.universal_payer !== p.regional_regulation_identities.universal_beneficiary ? ' · payer khác advertiser' : ''}`]);
+      out.push(['Ad transparency', `Advertiser: ${label ?? Object.values(p.regional_regulation_identities)[0]}${p.regional_regulation_identities.universal_payer && p.regional_regulation_identities.universal_payer !== p.regional_regulation_identities.universal_beneficiary ? ' · payer khác advertiser' : ''}${Array.isArray(p.regional_regulated_categories) ? ` · ${p.regional_regulated_categories.join(', ')}` : ''}`]);
     }
   } else if (cls === 'creative') {
     if (p.object_story_id) out.push(['Ad creative', `Use existing post · ${p.object_story_id}`]);

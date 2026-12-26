@@ -9,6 +9,13 @@
         "universal_payer": "252044718520819"
       },
       "label": "KIDS PLAZA JOINT STOCK COMPANY"
+    },
+    "_regional_regulated_categories": "Diện khai minh bạch của ad set, đi cùng regional_regulation_identities (ad.md A15). Việt Nam chưa có luật bắt buộc nên ad set tạo tay đã chọn Advertiser mang diện VOLUNTARY_VERIFICATION (xác minh tự nguyện, đọc 2026-12-26 từ ad set 52692933936274). Gửi kèm để giống hệt ad set tạo tay. null = không gửi, guard chặn nếu có gửi.",
+    "regional_regulated_categories": {
+      "required": false,
+      "default": [
+        "VOLUNTARY_VERIFICATION"
+      ]
     }
   }
 }

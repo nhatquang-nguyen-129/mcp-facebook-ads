@@ -444,6 +444,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ...optExtra,
       targeting,
       ...(cfg.adDefaults?.regulationIdentities ? { regional_regulation_identities: { ...cfg.adDefaults.regulationIdentities } } : {}),
+      ...(cfg.adDefaults?.regulatedCategories ? { regional_regulated_categories: [...cfg.adDefaults.regulatedCategories] } : {}),
       ...(start.startTime ? { start_time: start.startTime } : {}),
       ...(endTime ? { end_time: endTime } : {}),
       status,
