@@ -435,9 +435,9 @@ describe('Ad transparency (ad.md A15)', () => {
   const withId = (over = {}) =>
     parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
 
-  test('rule thật: chưa điền ID thì không gửi, có nhãn để hiện', () => {
+  test('rule thật: Advertiser và Payer là danh tính đã xác minh của KIDS PLAZA, có nhãn để hiện', () => {
     const d = parseAdDefaults(JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')));
-    assert.equal(d.regulationIdentities, null);
+    assert.deepEqual({ ...d.regulationIdentities }, { universal_beneficiary: '252044718520819', universal_payer: '252044718520819' });
     assert.equal(d.regulationIdentitiesLabel, 'KIDS PLAZA JOINT STOCK COMPANY');
   });
   test('từ chối giá trị sai; bắt buộc mà thiếu thì từ chối khởi động', () => {
