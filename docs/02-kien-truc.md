@@ -15,7 +15,7 @@
 - **Nhiều business model:** mỗi bộ `COMPANY` / `DEPARTMENT` một thư mục `rules/{COMPANY}/{DEPARTMENT}/` (phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`). Thêm business là thêm rule và deploy service mới với bộ biến môi trường mới, không sửa code.
   Code không gắn cứng tên, track, mã rule hay mô tả tool của business nào: phần đó nằm trong `agent.json` (hướng dẫn và mô tả tool nối thêm, `rule_refs` cho mã rule;
   code chỉ ghi khoá `{rule:<khoá>}`, không có mã thì bỏ trống), `post-ads.json` (cấu trúc tên campaign, vị trí track), `account.json` (track được làm) và `templates/`.
-  Rule chọn duy nhất theo biến môi trường: `rules/{COMPANY}/{DEPARTMENT}` + `accounts/{ACCOUNT}`. Không có thư mục thì service từ chối khởi động (không có rule mặc định, không mượn rule business khác);
+  Rule chọn duy nhất theo biến môi trường: `rules/{COMPANY}/{DEPARTMENT}` + `accounts/{ACCOUNT}`, cộng các file nằm thẳng trong `rules/{COMPANY}/` dùng chung cả công ty (ví dụ `ad-defaults.json`: Ad transparency đi theo Business Manager; file tài khoản ghi đè cùng khoá). Không có thư mục thì service từ chối khởi động (không có rule mặc định, không mượn rule business khác);
   `policy_version` băm cả đường dẫn `{COMPANY}/{DEPARTMENT}`; plan ghi `context` (`kids · marketing · main`) và apply từ chối plan của ngữ cảnh khác (`PLAN_CONTEXT`). Test: `test/isolation.test.js`.
 
 Không nằm trong phạm vi v2: mở rộng quyền ngoài mục Phạm vi của `CLAUDE.md` (thanh toán, tài khoản, Business Manager, đăng bài,

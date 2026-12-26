@@ -244,8 +244,26 @@ export function parseAdDefaults(json) {
   });
 }
 
-export function loadAdDefaults(accountDir) {
-  return parseAdDefaults(readAccountRule(accountDir, 'ad-defaults.json'));
+const AD_DEFAULT_SECTIONS = Object.freeze(['creative', 'ad', 'adset']);
+
+/**
+ * Gộp ad-defaults.json của công ty (rules/{COMPANY}, chung mọi phòng ban, tài khoản) với của tài khoản: theo từng mục (creative / ad / adset),
+ * khoá tài khoản khai báo thì ghi đè khoá công ty, không khai báo thì lấy của công ty. Hàm thuần.
+ */
+export function mergeAdDefaults(company, account) {
+  const out = {};
+  for (const s of AD_DEFAULT_SECTIONS) {
+    const merged = { ...(company?.[s] ?? {}), ...(account?.[s] ?? {}) };
+    if (Object.keys(merged).length) out[s] = merged;
+  }
+  return out;
+}
+
+/** ad-defaults.json của tài khoản bắt buộc; của công ty (companyDir) không bắt buộc. */
+export function loadAdDefaults(accountDir, companyDir = null) {
+  const companyFile = companyDir ? join(companyDir, 'ad-defaults.json') : null;
+  const company = companyFile && existsSync(companyFile) ? JSON.parse(readFileSync(companyFile, 'utf8')) : null;
+  return parseAdDefaults(mergeAdDefaults(company, readAccountRule(accountDir, 'ad-defaults.json')));
 }
 
 /** Bảng track → [{ id, alias }] cho guard (chỉ Page đã điền ID). */

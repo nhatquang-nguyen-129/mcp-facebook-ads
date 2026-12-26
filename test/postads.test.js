@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { buildPostAdsPlan, startOf, endTimeOf } from '../src/core/postads.js';
 import { planHtmlSections, planHtmlInfo } from '../src/core/render.js';
 import { parsePostAds, loadPostAds } from '../src/postads-config.js';
-import { parseAccount, parsePages, parseAdDefaults } from '../src/pages.js';
+import { parseAccount, parsePages, parseAdDefaults, loadAdDefaults } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
@@ -436,7 +436,7 @@ describe('Ad transparency (ad.md A15)', () => {
     parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
 
   test('rule thật: Advertiser và Payer là danh tính đã xác minh của KIDS PLAZA, có nhãn để hiện', () => {
-    const d = parseAdDefaults(JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')));
+    const d = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'main'), join(RULES_TEST_DIR, '..'));
     assert.deepEqual({ ...d.regulationIdentities }, { universal_beneficiary: '252044718520819', universal_payer: '252044718520819' });
     assert.equal(d.regulationIdentitiesLabel, 'KIDS PLAZA JOINT STOCK COMPANY');
   });

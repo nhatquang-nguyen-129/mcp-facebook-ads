@@ -7,7 +7,7 @@ Làm sau [tài liệu 01](01-cai-dat.md) (system user Meta, project GCP). Các l
 
 Mỗi **tài khoản** là một bộ biến môi trường `COMPANY` / `PROJECT` / `DEPARTMENT` / `ACCOUNT` và một service Cloud Run riêng,
 deploy từ **cùng một image**. Mọi tên tài nguyên ghép từ bộ biến này, code không gắn cứng business nào
-(`src/deployment.js`). Rule riêng của business nằm ở `rules/{COMPANY}/{DEPARTMENT}/`, phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`.
+(`src/deployment.js`). Rule riêng của business nằm ở `rules/{COMPANY}/{DEPARTMENT}/`, phần riêng từng tài khoản ở `accounts/{ACCOUNT}/`, phần chung cả công ty (Ad transparency theo BM) ở `rules/{COMPANY}/ad-defaults.json`.
 
 Project chung: `mcp-ads-external-agent-prod` (`external` = hệ thống ads bên ngoài như Meta, tách với các hệ thống ads nội bộ sau này),
 vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự phòng đã thử xong và xoá ngày 2026-12-25):

@@ -65,10 +65,14 @@ export function firestoreDatabase(dep) {
   return name;
 }
 
-/** Thư mục rule: rules/{COMPANY}/{DEPARTMENT} dùng chung, rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT} riêng từng tài khoản. */
+/**
+ * Thư mục rule: rules/{COMPANY} chung cho mọi phòng ban, tài khoản của công ty (chỉ các file nằm thẳng trong đó, ví dụ ad-defaults.json
+ * với Ad transparency đi theo Business Manager), rules/{COMPANY}/{DEPARTMENT} của phòng ban, rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT} riêng từng tài khoản.
+ */
 export function rulePaths(rulesRoot, dep) {
-  const dir = join(rulesRoot, dep.company, dep.department);
-  return Object.freeze({ dir, accountDir: join(dir, 'accounts', dep.account) });
+  const companyDir = join(rulesRoot, dep.company);
+  const dir = join(companyDir, dep.department);
+  return Object.freeze({ companyDir, dir, accountDir: join(dir, 'accounts', dep.account) });
 }
 
 /**

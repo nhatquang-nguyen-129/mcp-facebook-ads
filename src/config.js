@@ -95,7 +95,7 @@ export function loadLogo(rulesDir) {
  * Phiên bản bộ rule: version code + băm toàn bộ file trong thư mục rule của service. Đường dẫn băm tính từ gốc rules/
  * (gồm cả {COMPANY}/{DEPARTMENT}), nên hai business có nội dung rule giống hệt nhau vẫn ra phiên bản khác nhau.
  */
-export function policyVersion(rulesDir, rulesRoot = PATHS.rules) {
+export function policyVersion(rulesDir, rulesRoot = PATHS.rules, companyDir = null) {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   const h = createHash('sha256');
   const walk = (d) => {
@@ -105,6 +105,13 @@ export function policyVersion(rulesDir, rulesRoot = PATHS.rules) {
       else h.update(relative(rulesRoot, p).split(sep).join('/')).update('\0').update(readFileSync(p)).update('\0');
     }
   };
+  // File chung của công ty (chỉ file nằm thẳng trong rules/{COMPANY}, không đọc thư mục phòng ban khác).
+  if (companyDir && existsSync(companyDir)) {
+    for (const name of readdirSync(companyDir).sort()) {
+      const p = join(companyDir, name);
+      if (statSync(p).isFile()) h.update(relative(rulesRoot, p).split(sep).join('/')).update('\0').update(readFileSync(p)).update('\0');
+    }
+  }
   walk(rulesDir);
   return `${pkg.version}+${h.digest('hex').slice(0, 12)}`;
 }
@@ -197,7 +204,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     postAds: loadPostAds(rules.dir), // post-ads.json của business; thiếu => null, chưa lập plan chạy bài được
     agent: loadAgent(rules.dir), // agent.json của business: hướng dẫn, mô tả tool thêm, mã rule trong thông báo; thiếu => rỗng
     pages: pages ?? loadPages(rules.accountDir),
-    adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir),
+    adDefaults: adDefaults ?? loadAdDefaults(rules.accountDir, rules.companyDir), // ad-defaults.json của công ty gộp với của tài khoản
     budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
     apiVersion,
     maxDailyBudget: capEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'), // trần ngân sách ngày; 0 => không giới hạn (null)
@@ -209,7 +216,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     planTtlMinutes: intEnv(env.PLAN_TTL_MINUTES, 5, 'PLAN_TTL_MINUTES'), // link duyệt chỉ dùng được trong số phút này kể từ lúc lập plan
     maxAppliesPerDay: intEnv(env.MAX_APPLIES_PER_DAY, 20, 'MAX_APPLIES_PER_DAY'),
     sessionTtlDays: sessionDays(env.SESSION_TTL_DAYS), // số ngày đăng nhập trang duyệt còn hiệu lực
-    policyVersion: policyVersion(rules.dir),
+    policyVersion: policyVersion(rules.dir, PATHS.rules, rules.companyDir),
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
     googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
     signingKey, // KHÔNG log
