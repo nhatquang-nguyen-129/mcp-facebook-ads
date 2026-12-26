@@ -47,6 +47,7 @@ export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContai
  */
 export function parsePostRef(input, pages) {
   const s = String(input || '').trim();
+  if (videoRef(s, pages)) throw new Error('Link video / reel chứa video ID, không phải ID bài: dùng resolvePostRef để tra ra bài của video.');
   if (/^\d+_\d+$/.test(s)) return s;
   const onlyPage = () => {
     const list = configuredPages(pages);
@@ -66,7 +67,7 @@ export function parsePostRef(input, pages) {
   const id = url.searchParams.get('id');
   // id trong link có thể là ID hồ sơ của Page giao diện mới (profile.php?id=…): tra qua slug trong pages.json để ra đúng Page ID.
   if (story && /^\d+$/.test(story)) return `${id && /^\d+$/.test(id) ? pageBySlug(pages, id)?.id ?? id : onlyPage()}_${story}`;
-  const m = url.pathname.match(/^\/([^/]+)\/(?:posts|videos)\/(\d+)/);
+  const m = url.pathname.match(/^\/([^/]+)\/posts\/(\d+)/);
   if (m) {
     const page = pageBySlug(pages, decodeURIComponent(m[1]));
     if (page) return `${page.id}_${m[2]}`;
@@ -109,6 +110,79 @@ export function pfbidRef(input, pages) {
   return m ? { pageId: pageFrom(m[1]), token: m[2] } : null;
 }
 
+/**
+ * Link video / reel: facebook.com/reel/<id>, /<slug|page_id>/videos/[<tên>/]<id>, /watch?v=<id>, /videos/<id>.
+ * Số trong link là video ID, KHÔNG phải ID bài: Meta đọc được <page>_<video_id> nhưng từ chối khi tạo ad
+ * (lỗi 100/1487472 "Page post can't be used"). Trả { pageId (null nếu link không có Page), videoId } hoặc null.
+ */
+export function videoRef(input, pages) {
+  let url;
+  try {
+    url = new URL(String(input || '').trim());
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)facebook\.com$/.test(url.hostname) && url.hostname !== 'fb.watch') return null;
+  const path = url.pathname.replace(/\/+$/, '');
+  let m = path.match(/^\/(?:reel|reels|videos)\/(\d+)$/);
+  if (m) return { pageId: null, videoId: m[1] };
+  if (/^\/watch$/.test(path) && /^\d+$/.test(url.searchParams.get('v') ?? '')) return { pageId: null, videoId: url.searchParams.get('v') };
+  m = path.match(/^\/([^/]+)\/videos\/(?:[^/]+\/)?(\d+)$/);
+  if (m) {
+    const seg = decodeURIComponent(m[1]);
+    const page = pageBySlug(pages, seg);
+    return { pageId: page ? page.id : /^\d+$/.test(seg) ? seg : null, videoId: m[2] };
+  }
+  return null;
+}
+
+const VIDEO_SCAN_LIMIT = 100; // dự phòng: tìm bài chứa video trong 100 bài gần nhất của Page
+
+/**
+ * Đọc video bằng Page token (Page trong link, hoặc lần lượt các Page trong pages.json khi link không có Page).
+ * Trả video { id, post_id?, from? } hoặc null khi ID không phải video / không đọc được.
+ */
+async function readVideo(client, cfg, videoId, pageId) {
+  const readers = pageId ? [await pageReader(client, cfg, pageId)] : [client];
+  if (!pageId && client.asPage) for (const p of configuredPages(cfg.pages)) readers.push({ lazy: p.id });
+  for (let r of readers) {
+    if (r.lazy) r = await pageReader(client, cfg, r.lazy);
+    try {
+      const v = await r.get(`/${videoId}`, { fields: 'id,post_id,from{id}' });
+      // Bài viết đọc bằng số trơn trả id dạng <page>_<post>: không phải video.
+      if (v && (v.post_id || (String(v.id) === String(videoId) && v.from?.id))) return { video: v, reader: r };
+    } catch {
+      // không phải video, hoặc token này không đọc được: thử tiếp
+    }
+  }
+  return null;
+}
+
+/**
+ * Video ID => ID bài <page>_<post> chứa video: lấy post_id của video; không có thì tìm trong bài gần nhất của Page
+ * (attachments.target.id = video ID). Không ra thì báo lỗi, không bao giờ dùng video ID làm ID bài.
+ */
+async function videoStoryId(client, cfg, videoId, pageId, found = null) {
+  const hit = found ?? (await readVideo(client, cfg, videoId, pageId));
+  const owner = String(hit?.video?.from?.id ?? pageId ?? '');
+  const raw = hit?.video?.post_id ? String(hit.video.post_id) : null;
+  if (raw && /^\d+_\d+$/.test(raw)) return raw;
+  if (raw && /^\d+$/.test(raw) && owner) return `${owner}_${raw}`;
+  if (owner) {
+    const reader = hit?.reader ?? (await pageReader(client, cfg, owner));
+    try {
+      const list = await reader.getAll(`/${owner}/posts`, { fields: 'id,attachments{target{id}}', limit: VIDEO_SCAN_LIMIT }, 1);
+      const post = list.find((p) => (p.attachments?.data ?? []).some((a) => String(a.target?.id ?? '') === videoId));
+      if (post) return String(post.id);
+    } catch {
+      // rơi xuống báo lỗi
+    }
+  }
+  throw new Error(
+    `${videoId} là video / reel ID, không phải ID bài, và không tra được bài chứa video này. Hỏi người dùng ID bài (Meta Business Suite → bài viết → mã bài) rồi gọi lại read_post, không dùng video ID.`
+  );
+}
+
 const PFBID_SCAN_PAGES = 3; // 3 trang × 100 bài gần nhất của Page
 
 /**
@@ -135,6 +209,8 @@ function candidateLine(p) {
  * Page của link phải có trong pages.json (hoặc chỉ có một Page) để biết đọc bài của Page nào.
  */
 export async function resolvePostRef(client, cfg, input) {
+  const vid = videoRef(input, cfg.pages);
+  if (vid) return videoStoryId(client, cfg, vid.videoId, vid.pageId);
   const ref = pfbidRef(input, cfg.pages);
   if (!ref) return parsePostRef(input, cfg.pages);
   if (!ref.pageId) throw new Error('Không nhận ra Page trong link pfbid: thêm slug của Page vào pages.json hoặc gửi ID dạng <page>_<post>.');
@@ -170,7 +246,13 @@ const POST_FIELDS = 'id,from{id,name},created_time,is_published,permalink_url,st
  * Trả { ok, storyId, post, page, track, campaign, reasons, tracks }. ok = null khi không đưa camp / track (chỉ đọc bài).
  */
 export async function checkPost(client, cfg, input, { campaignId, track, pillar } = {}) {
-  const storyId = await resolvePostRef(client, cfg, input);
+  let storyId = await resolvePostRef(client, cfg, input);
+  // ID gửi thẳng (<page>_<số> hoặc số) có thể là video / reel ID: Meta đọc được nhưng không cho chạy ad => đổi ra ID bài thật.
+  if (!videoRef(input, cfg.pages)) {
+    const [pid, num] = String(storyId).split('_');
+    const found = await readVideo(client, cfg, num, pid);
+    if (found) storyId = await videoStoryId(client, cfg, num, pid, found);
+  }
   const reader = await pageReader(client, cfg, String(storyId).split('_')[0]);
   const post = await reader.get(`/${storyId}`, { fields: POST_FIELDS });
   const reasons = [];

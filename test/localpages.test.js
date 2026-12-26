@@ -95,7 +95,8 @@ describe('Nhận ra Page tỉnh từ link bài (slug)', () => {
   test('link theo slug và link Page giao diện mới (profile.php?id=…) đều ra đúng Page ID', async () => {
     const { parsePostRef, pfbidRef } = await import('../src/core/readers.js');
     assert.equal(parsePostRef('https://www.facebook.com/kidsplazahaiphong1/posts/123', MAIN_PAGES), '646148702162770_123');
-    assert.equal(parsePostRef('https://www.facebook.com/KidsPlazaBacNinh/videos/55', MAIN_PAGES), '102123622293032_55');
+    const { videoRef } = await import('../src/core/readers.js');
+    assert.deepEqual(videoRef('https://www.facebook.com/KidsPlazaBacNinh/videos/55', MAIN_PAGES), { pageId: '102123622293032', videoId: '55' });
     // Hải Dương: ID hồ sơ 100075947741979 khác Page ID 110774401424488
     assert.equal(parsePostRef('https://www.facebook.com/100075947741979/posts/77', MAIN_PAGES), '110774401424488_77');
     assert.equal(parsePostRef('https://www.facebook.com/permalink.php?story_fbid=88&id=100075947741979', MAIN_PAGES), '110774401424488_88');

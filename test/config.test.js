@@ -132,7 +132,7 @@ describe('Nhận diện bài viết', () => {
   test('nhiều Page: nhận Page theo slug hoặc ID trong link, số bài trơn bị từ chối', () => {
     assert.equal(parsePostRef('https://www.facebook.com/kidsplaza.vn/posts/5', TEST_PAGES), '999888_5');
     assert.equal(parsePostRef('https://www.facebook.com/vetinh.a/posts/6', TEST_PAGES), '777666_6');
-    assert.equal(parsePostRef('https://www.facebook.com/777666/videos/7', TEST_PAGES), '777666_7');
+    assert.throws(() => parsePostRef('https://www.facebook.com/777666/videos/7', TEST_PAGES), /video ID/, 'link video không ghép thẳng thành ID bài');
     assert.throws(() => parsePostRef('123', TEST_PAGES), /nhiều Page/);
     assert.throws(() => parsePostRef('https://www.facebook.com/PageLa/posts/8', TEST_PAGES), /PageLa/);
   });
