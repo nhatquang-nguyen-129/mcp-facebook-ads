@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.2.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-25, `branch_1x`, version 1.2.1):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 

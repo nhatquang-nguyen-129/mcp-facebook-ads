@@ -75,7 +75,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       return fail(e);
     }
   };
-  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.2.0' }, { instructions: instructions(cfg) });
+  const server = new McpServer({ name: 'mcp-facebook-ads', version: '1.2.1' }, { instructions: instructions(cfg) });
   // Mô tả chung của tool nằm trong code; phần riêng của business (quy trình, ví dụ theo naming) nối thêm từ agent.json tools.
   const registerTool = (name, def, handler) => {
     const extra = cfg.agent?.tools?.[name];
@@ -167,10 +167,10 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       description:
         'Đọc bài viết: thuộc Page nào trong pages.json, còn công khai không, định dạng gì, object_story_id. ' +
         'Đưa thêm campaign_id (hoặc track) thì kết luận bài có được chạy cho camp đó không (Page phải được phép cho track). ' +
-        'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan. ' +
+        'Gọi trước khi lập plan tạo ad từ bài; KHÔNG ĐƯỢC CHẠY thì không lập plan. Lập plan_post_ads bằng đúng object_story_id read_post trả về, không tự ghép từ số trong link. ' +
         'Có thể kèm gợi ý track khi bài chỉ nhắc một sản phẩm có ngân sách riêng trong tháng: chỉ dùng khi người dùng không nói rõ track, hỏi lại người dùng trước khi theo.',
       inputSchema: {
-        post: z.string().describe('Link bài (facebook.com/.../posts/<số>) hoặc ID <page>_<post> hoặc ID bài'),
+        post: z.string().describe('Link bài (facebook.com/.../posts/<số>), link reel / video (server tự tra ra ID bài chứa video, số trong link reel là video ID không phải ID bài) hoặc ID <page>_<post> hoặc ID bài'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Campaign sẽ chạy bài (ưu tiên hơn track)'),
         track: z.string().regex(/^[A-Za-z0-9]+$/).optional().describe('Thành phần track trong tên campaign sẽ chạy, khi chưa có campaign'),
       },

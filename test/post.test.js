@@ -170,14 +170,14 @@ describe('đọc bài bằng Page token (Page giao diện mới, lỗi 190/20690
     const used = [];
     const c = {
       ...client,
-      async get(path) {
-        used.push(['system', path]);
+      async get(path, params) {
+        if (!/post_id/.test(params?.fields ?? '')) used.push(['system', path]);
         return client.get(path);
       },
       async asPage(pageId) {
         return {
-          get: async (path) => {
-            used.push([`page:${pageId}`, path]);
+          get: async (path, params) => {
+            if (!/post_id/.test(params?.fields ?? '')) used.push([`page:${pageId}`, path]);
             return client.get(path);
           },
           getAll: async () => [],
@@ -190,5 +190,53 @@ describe('đọc bài bằng Page token (Page giao diện mới, lỗi 190/20690
       ['page:999888', '/999888_1'],
       ['system', '/555444_9'],
     ]);
+  });
+});
+
+describe('Link reel / video: video ID không phải ID bài (Meta lỗi 100/1487472)', async () => {
+  const { videoRef, resolvePostRef } = await import('../src/core/readers.js');
+  const VIDEOS = {
+    2152984822043819: { id: '2152984822043819', post_id: '1656727229821051', from: { id: '999888' } },
+    3333: { id: '3333', from: { id: '999888' } }, // reel không trả post_id: tìm trong bài gần nhất
+    4444: { id: '4444', from: { id: '999888' } },
+  };
+  const REAL = { '999888_1656727229821051': { id: '999888_1656727229821051', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true }, '999888_77': { id: '999888_77', from: { id: '999888' }, is_published: true } };
+  const reader = {
+    async get(path, params) {
+      const id = path.slice(1);
+      if (/post_id/.test(params?.fields ?? '')) {
+        if (VIDEOS[id]) return VIDEOS[id];
+        throw new Error('(#100) Tried accessing nonexisting field (post_id)');
+      }
+      if (REAL[id]) return REAL[id];
+      if (/^999888_(2152984822043819|3333|4444)$/.test(id)) return { id, from: { id: '999888' }, is_published: true }; // Meta đọc được nhưng không cho chạy ad
+      throw new Error('không có');
+    },
+    async getAll(path) {
+      return path === '/999888/posts' ? [{ id: '999888_76', attachments: { data: [{ target: { id: '1' } }] } }, { id: '999888_77', attachments: { data: [{ target: { id: '3333' } }] } }] : [];
+    },
+  };
+  const c = { ...client, ...reader, asPage: async () => reader };
+  test('nhận dạng link reel, video, watch', () => {
+    assert.deepEqual(videoRef('https://www.facebook.com/reel/2152984822043819', TEST_PAGES), { pageId: null, videoId: '2152984822043819' });
+    assert.deepEqual(videoRef('https://www.facebook.com/reel/2152984822043819/?mibextid=abc', TEST_PAGES), { pageId: null, videoId: '2152984822043819' });
+    assert.deepEqual(videoRef('https://www.facebook.com/KidsPlaza.vn/videos/ten-video/55', TEST_PAGES), { pageId: '999888', videoId: '55' });
+    assert.deepEqual(videoRef('https://www.facebook.com/watch/?v=66', TEST_PAGES), { pageId: null, videoId: '66' });
+    assert.equal(videoRef('https://www.facebook.com/KidsPlaza.vn/posts/1', TEST_PAGES), null);
+    assert.equal(videoRef('999888_1', TEST_PAGES), null);
+  });
+  test('link reel: lấy post_id của video ra ID bài thật', async () => {
+    assert.equal(await resolvePostRef(c, cfg, 'https://www.facebook.com/reel/2152984822043819'), '999888_1656727229821051');
+  });
+  test('video không trả post_id: tìm bài chứa video trong bài gần nhất của Page', async () => {
+    assert.equal(await resolvePostRef(c, cfg, 'https://www.facebook.com/KidsPlaza.vn/videos/3333'), '999888_77');
+  });
+  test('gửi thẳng <page>_<video_id> hoặc số reel: checkPost đổi ra ID bài thật', async () => {
+    assert.equal((await checkPost(c, cfg, '999888_2152984822043819', { campaignId: '777' })).storyId, '999888_1656727229821051');
+    assert.equal((await checkPost(c, cfg, '999888_1656727229821051', { campaignId: '777' })).storyId, '999888_1656727229821051');
+  });
+  test('không tra được bài của video => lỗi, không dùng video ID làm ID bài', async () => {
+    await assert.rejects(checkPost(c, cfg, 'https://www.facebook.com/reel/4444', { campaignId: '777' }), /video \/ reel ID, không phải ID bài.*không dùng video ID/s);
+    await assert.rejects(checkPost(c, cfg, '999888_4444', { campaignId: '777' }), /video \/ reel ID/);
   });
 });

@@ -521,7 +521,7 @@ const STATUS_EN = {
   approved: 'Approved, not run',
   applying: 'Publishing',
   done: 'Published',
-  stopped: 'Stopped partway',
+  stopped: 'Terminated', // lỗi giữa chừng: một phần đã gửi, phần còn lại không chạy
   rejected: 'Rejected',
   expired: 'Expired',
 };

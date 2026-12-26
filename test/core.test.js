@@ -268,3 +268,12 @@ describe('Apply: tạo ad đối chiếu Page của bài với track của camp 
     assert.equal(client.posts.length, 0);
   });
 });
+
+describe('Nhãn trạng thái góc trên trang duyệt', async () => {
+  const { STATUS_EN } = await import('../src/core/render.js');
+  test('từ chối => Rejected, lỗi giữa chừng => Terminated, chạy xong => Published', () => {
+    assert.equal(STATUS_EN.rejected, 'Rejected');
+    assert.equal(STATUS_EN.stopped, 'Terminated');
+    assert.equal(STATUS_EN.done, 'Published');
+  });
+});
