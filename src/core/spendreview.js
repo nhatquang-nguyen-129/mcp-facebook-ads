@@ -24,7 +24,7 @@ const vnText = (ms) => {
  * Trả { reference, rows: [{ ...adset, kind, advice, amount|null, canChangeAt|null }] }.
  *  - reference = số đã chi trung bình của các post đang chạy ở mức chuẩn (không ngày dừng); không có thì trung bình mọi post đang chạy không ngày dừng.
  *  - Post đang đuổi (ngân sách > chuẩn): đã kịp thì hạ về chuẩn; sẽ kịp trước lần đổi được tiếp theo (min_change_hours) thì hạ bớt để kịp vừa đúng lúc đó; còn xa thì giữ.
- *  - Post ở mức chuẩn mà tụt xa: gợi ý mức đuổi theo S18 (tăng quá bước 20% cần người dùng yêu cầu force).
+ *  - Post ở mức chuẩn mà tụt xa: gợi ý mức đuổi theo S18 (tăng quá bước META_MAX_BUDGET_STEP_PCT cần người dùng yêu cầu force).
  *  - Post có ngày dừng: dự kiến tới ngày dừng có qua short_target không.
  */
 export function reviewAdsets(s, { adsets, now, cap = null }) {

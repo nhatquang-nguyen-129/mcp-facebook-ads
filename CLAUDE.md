@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.1.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-25, `branch_1x`, version 1.1.1):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -54,7 +54,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 
 **Việc của người dùng:**
 - [ ] Prod (`ACCOUNT=main`): app `kids-app-mcp-ads-marketing` và system user `kids-su-mcp-ads-marketing` trên BM KidsPlaza (gán ad account và 8 Page có track), 5 secret `kids_secret_marketing_…_main` (nhập qua Console), share sheet ngân sách cho service account `sa-runtime-mcp-facebook-ads`,
-  thêm redirect URI của service main vào Google OAuth client, custom connector `Meta Ads · kids · marketing` trên claude.ai.
+  thêm redirect URI của service main vào Google OAuth client, custom connector `kids-connector-mcp-ads-marketing` trên claude.ai.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).

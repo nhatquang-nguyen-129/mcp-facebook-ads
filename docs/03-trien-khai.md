@@ -24,7 +24,7 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | Firestore database | `kids-firestore-mcp-facebook-ads-marketing-main` |
 | Secret | `kids_secret_marketing_…_main` |
 | Rule | `rules/kids/marketing/` (phần riêng tài khoản ở `accounts/main/`) |
-| Connector trên claude.ai | `Meta Ads · kids · marketing` |
+| Connector trên claude.ai | `kids-connector-mcp-ads-marketing` |
 
 | Tài nguyên | Mẫu tên | Code kiểm tra? |
 |---|---|---|
@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.1.0   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.1.1   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -187,6 +187,8 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 
 ### Biến môi trường
 
+> Mọi biến `META_MAX_*`: không đặt thì dùng mặc định, `0` = không giới hạn, số nguyên dương = giới hạn (test `config` kiểm tra mọi biến `META_MAX_*` trong code).
+
 | Biến | Bắt buộc | Mặc định | Ý nghĩa |
 |---|---|---|---|
 | `COMPANY` | ✓ | | Tiền tố công ty trong tên secret, service, database, thư mục rule (`kids`) |
@@ -197,7 +199,7 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
 | `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ), cũng là trần `bid_amount`. `0` = không giới hạn |
-| `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) |
+| `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) của ad set có sẵn; giảm không giới hạn. `0` = không giới hạn |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
@@ -216,7 +218,7 @@ Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 ## 7. Nối với Claude (gói Pro)
 
 1. claude.ai trên web → **Settings → Connectors → Add custom connector**.
-   Tên `Meta Ads · kids · marketing`, URL `https://<URL service>/mcp`. Tài khoản có `environment: test` thì mọi kết quả tool
+   Tên `kids-connector-mcp-ads-marketing` (cùng khuôn với Meta app `kids-app-mcp-ads-marketing`), URL `https://<URL service>/mcp`. Tài khoản có `environment: test` thì mọi kết quả tool
    và trang duyệt đều có nhãn **[TEST]**. Mỗi phiên chat chỉ bật một connector để Claude không gọi nhầm tài khoản.
 2. Claude mở trang đăng nhập Google: chọn email trong `ALLOWED_EMAILS`.
 3. Tạo **Project** "KidsPlaza Ads", phần hướng dẫn (instructions) ghi ngắn:
