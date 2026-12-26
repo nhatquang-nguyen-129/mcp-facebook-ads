@@ -403,7 +403,7 @@ ${plan.approval ? `<div class="alert ok">Approved by ${escapeHtml(plan.approval.
     // Plan đã được người này duyệt: chạy ngay. applyPlan tự kiểm tra kill switch, giới hạn/ngày, hash, hạn, preflight.
     try {
       const result = await applyPlan(store, client, cfg, id, { by: req.userEmail });
-      if (!result.ok) return fail(200, 'Stopped partway', applyMessage(result).text);
+      if (!result.ok) return fail(200, 'Terminated', applyMessage(result).text);
       return res.redirect(303, `${back}?published=1`);
     } catch (e) {
       return fail(409, 'Approved but not published', `${e.message}\nThe plan keeps its current status; reopen it to publish once the issue is resolved.`);
