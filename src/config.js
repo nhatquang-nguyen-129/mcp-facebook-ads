@@ -124,9 +124,10 @@ export function assertRuleDirs(rules, dep) {
 }
 
 /**
- * Trần tiền từ biến môi trường: không đặt => def; 0 => null (không giới hạn); số nguyên dương => trần (VNĐ, chấp nhận dấu chấm ngàn).
+ * Quy ước chung cho mọi biến META_MAX_* (trần tiền, bước tăng %): không đặt => def; 0 => null (không giới hạn);
+ * số nguyên dương => giới hạn (tiền VNĐ chấp nhận dấu chấm ngàn). Thêm biến META_MAX_* mới thì đọc bằng hàm này.
  */
-function capEnv(v, def, name) {
+export function capEnv(v, def, name) {
   if (v === undefined || v === '') return def;
   const s = String(v).replace(/\./g, '');
   if (!/^\d+$/.test(s)) throw new Error(`${name} phải là số nguyên không âm (0 = không giới hạn).`);
@@ -200,7 +201,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
     apiVersion,
     maxDailyBudget: capEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'), // trần ngân sách ngày; 0 => không giới hạn (null)
-    maxStepPct: intEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'),
+    maxStepPct: capEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'), // bước tăng ngân sách tối đa (%); 0 => không giới hạn (null)
     maxLifetimeBudget: capEnv(env.META_MAX_LIFETIME_BUDGET, null, 'META_MAX_LIFETIME_BUDGET'), // trần ngân sách trọn đời (Livestream); không đặt hoặc 0 => không giới hạn (null)
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,

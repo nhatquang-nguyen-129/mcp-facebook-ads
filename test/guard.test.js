@@ -86,6 +86,15 @@ describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
       assertWriteAllowed({ method: 'POST', path: '/act_111222333/adsets', params: { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 9_000_000 } }, { config: { ...CFG, maxDailyBudget: null }, now: NOW })
     );
   });
+  test('bước tăng = null (META_MAX_BUDGET_STEP_PCT = 0): tăng bao nhiêu cũng được, kể cả ad set chưa có ngân sách; trần ngày vẫn chặn', () => {
+    const free = (params, target) => assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: { ...CFG, maxStepPct: null }, target, now: NOW });
+    assert.doesNotThrow(() => free({ daily_budget: 2_000_000 }, adset({ daily_budget: '100000' })));
+    assert.doesNotThrow(() => free({ daily_budget: 500_000 }, adset({ daily_budget: undefined })));
+    rejects(() => free({ daily_budget: 2_000_001 }, adset({ daily_budget: '100000' })), 'BUDGET_CAP');
+    for (const v of [undefined, 0, -1, '20']) {
+      rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { daily_budget: 1_000_000 } }, { config: { ...CFG, maxStepPct: v }, target: adset(), now: NOW }), 'CONFIG');
+    }
+  });
   test('thiếu trần trong cấu hình (undefined) hay số sai => CONFIG, không tự hiểu là không giới hạn', () => {
     for (const v of [undefined, 0, -1, 1.5, '2000000']) {
       rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { daily_budget: 1_000_000 } }, { config: { ...CFG, maxDailyBudget: v }, target: adset(), now: NOW }), 'CONFIG');

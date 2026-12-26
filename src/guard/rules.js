@@ -239,6 +239,7 @@ function checkBudgetCap(field, amount, params, target, cfg, now) {
 }
 
 function checkBudgetStep(field, amount, target, cfg, force) {
+  if (cfg.maxStepPct === null) return; // META_MAX_BUDGET_STEP_PCT = 0: không giới hạn bước tăng (trần tiền vẫn áp dụng)
   const raw = target?.[field];
   const current = raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
   if (!current) {
@@ -304,7 +305,7 @@ function checkGuardConfig(cfg) {
   const okCap = (v) => v === null || (Number.isSafeInteger(v) && v > 0);
   if (!cfg || !okCap(cfg.maxDailyBudget)) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
   if (cfg.maxLifetimeBudget !== undefined && !okCap(cfg.maxLifetimeBudget)) fail('CONFIG', 'maxLifetimeBudget không hợp lệ.');
-  if (!Number.isFinite(cfg.maxStepPct) || cfg.maxStepPct < 0) fail('CONFIG', 'maxStepPct không hợp lệ.');
+  if (!okCap(cfg.maxStepPct)) fail('CONFIG', 'maxStepPct không hợp lệ.');
   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
   if (cfg.pageIds !== undefined && (!Array.isArray(cfg.pageIds) || cfg.pageIds.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)))) {
     fail('CONFIG', 'pageIds phải là mảng ID chỉ gồm chữ số.');

@@ -51,7 +51,7 @@ export async function check(client, cfg) {
     `- Scopes: ${r.granted.join(', ') || '(không có)'}`,
     `- Ad account: tasks=${r.tasks.join(',') || '—'} currency=${account.currency} tz=${account.timezone_name} status=${account.account_status}`,
     `- Pages: ${(pages || []).map((p) => `${p.name} [${(p.tasks || []).join(',')}]`).join('; ') || '(không có)'}`,
-    `- Giới hạn: trần ngày ${cfg.maxDailyBudget === null ? 'không giới hạn' : formatVnd(cfg.maxDailyBudget)} · trần trọn đời (live) ${cfg.maxLifetimeBudget ? formatVnd(cfg.maxLifetimeBudget) : 'không giới hạn'} · bước tăng ${cfg.maxStepPct}% · tiền tố "${cfg.namePrefix}"`,
+    `- Giới hạn: trần ngày ${cfg.maxDailyBudget === null ? 'không giới hạn' : formatVnd(cfg.maxDailyBudget)} · trần trọn đời (live) ${cfg.maxLifetimeBudget ? formatVnd(cfg.maxLifetimeBudget) : 'không giới hạn'} · bước tăng ${cfg.maxStepPct === null ? 'không giới hạn' : cfg.maxStepPct + '%'} · tiền tố "${cfg.namePrefix}"`,
     ...r.warnings.map((w) => `⚠️ ${w}`),
   ];
   if (r.errors.length) {

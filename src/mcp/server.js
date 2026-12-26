@@ -314,7 +314,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
     {
       title: 'Lập plan đổi ngân sách ngày',
       description:
-        'Lập plan đổi ngân sách NGÀY của ad set (VNĐ, số nguyên). Tăng quá bước cho phép (mặc định 20%) bị chặn, trừ khi force = true; ' +
+        'Lập plan đổi ngân sách NGÀY của ad set (VNĐ, số nguyên). Tăng quá bước cho phép (META_MAX_BUDGET_STEP_PCT, mặc định 20%, 0 = không giới hạn) bị chặn, trừ khi force = true; ' +
         'chỉ đặt force khi người dùng yêu cầu rõ ràng cho đúng ad set này. ' +
         'Ad set mới tạo hoặc agent vừa đổi ngân sách chưa đủ số giờ tối thiểu của rule (min_change_hours) thì bị từ chối; ' +
         'chỉ đặt allow_within_min_hours = true khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này. Không ghi gì lên Meta.',

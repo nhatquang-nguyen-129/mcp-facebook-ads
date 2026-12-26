@@ -1,8 +1,8 @@
 // Cấu hình: bí mật chỉ từ Secret Manager (giả lập), kiểm tra giá trị, che token.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadSecrets, buildConfig, loadLogo } from '../src/config.js';
-import { mkdtempSync, mkdirSync, writeFileSync as writeFile } from 'node:fs';
+import { loadSecrets, buildConfig, loadLogo, capEnv } from '../src/config.js';
+import { mkdtempSync, mkdirSync, writeFileSync as writeFile, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
 import { SECRETS as SECRET_DEFS } from '../src/deployment.js';
@@ -98,6 +98,24 @@ describe('buildConfig', () => {
     assert.equal(z.maxDailyBudget, null); // 0 = không giới hạn
     assert.equal(z.maxLifetimeBudget, null);
     assert.throws(() => buildConfig(secrets, { ...ENV, META_MAX_DAILY_BUDGET: '-1' }), /0 = không giới hạn/);
+  });
+  test('mọi biến META_MAX_* trong code: 0 = không giới hạn (null), không đặt = mặc định, số dương = giới hạn', () => {
+    const src = readFileSync(new URL('../src/config.js', import.meta.url), 'utf8');
+    const names = [...new Set(src.match(/META_MAX_[A-Z_]+/g))];
+    assert.ok(names.length >= 3, names.join(','));
+    for (const n of names) assert.match(src, new RegExp(`capEnv\\(env\\.${n},`), `${n} phải đọc bằng capEnv`);
+    const zero = Object.fromEntries(names.map((n) => [n, '0']));
+    const z = buildConfig(secrets, { ...ENV, ...zero });
+    assert.equal(z.maxDailyBudget, null);
+    assert.equal(z.maxLifetimeBudget, null);
+    assert.equal(z.maxStepPct, null);
+    const d = buildConfig(secrets, ENV);
+    assert.equal(d.maxStepPct, 20);
+    assert.equal(buildConfig(secrets, { ...ENV, META_MAX_BUDGET_STEP_PCT: '50' }).maxStepPct, 50);
+    assert.equal(capEnv('', 7, 'X'), 7);
+    assert.equal(capEnv('0', 7, 'X'), null);
+    assert.equal(capEnv('1.500.000', 7, 'X'), 1_500_000);
+    assert.throws(() => capEnv('-5', 7, 'X'), /0 = không giới hạn/);
   });
 });
 

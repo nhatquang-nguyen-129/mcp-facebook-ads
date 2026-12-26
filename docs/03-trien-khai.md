@@ -187,6 +187,8 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 
 ### Biến môi trường
 
+> Mọi biến `META_MAX_*`: không đặt thì dùng mặc định, `0` = không giới hạn, số nguyên dương = giới hạn (test `config` kiểm tra mọi biến `META_MAX_*` trong code).
+
 | Biến | Bắt buộc | Mặc định | Ý nghĩa |
 |---|---|---|---|
 | `COMPANY` | ✓ | | Tiền tố công ty trong tên secret, service, database, thư mục rule (`kids`) |
@@ -197,7 +199,7 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
 | `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ), cũng là trần `bid_amount`. `0` = không giới hạn |
-| `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) |
+| `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) của ad set có sẵn; giảm không giới hạn. `0` = không giới hạn |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
