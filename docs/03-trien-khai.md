@@ -24,7 +24,7 @@ vùng `asia-southeast1`. Tài khoản của KidsPlaza (bản test trên BM dự 
 | Firestore database | `kids-firestore-mcp-facebook-ads-marketing-main` |
 | Secret | `kids_secret_marketing_…_main` |
 | Rule | `rules/kids/marketing/` (phần riêng tài khoản ở `accounts/main/`) |
-| Connector trên claude.ai | `Meta Ads · kids · marketing` |
+| Connector trên claude.ai | `kids-connector-mcp-ads-marketing` |
 
 | Tài nguyên | Mẫu tên | Code kiểm tra? |
 |---|---|---|
@@ -216,7 +216,7 @@ Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 ## 7. Nối với Claude (gói Pro)
 
 1. claude.ai trên web → **Settings → Connectors → Add custom connector**.
-   Tên `Meta Ads · kids · marketing`, URL `https://<URL service>/mcp`. Tài khoản có `environment: test` thì mọi kết quả tool
+   Tên `kids-connector-mcp-ads-marketing` (cùng khuôn với Meta app `kids-app-mcp-ads-marketing`), URL `https://<URL service>/mcp`. Tài khoản có `environment: test` thì mọi kết quả tool
    và trang duyệt đều có nhãn **[TEST]**. Mỗi phiên chat chỉ bật một connector để Claude không gọi nhầm tài khoản.
 2. Claude mở trang đăng nhập Google: chọn email trong `ALLOWED_EMAILS`.
 3. Tạo **Project** "KidsPlaza Ads", phần hướng dẫn (instructions) ghi ngắn:
