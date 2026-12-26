@@ -55,11 +55,18 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
-  if (st === 'pending_approval') {
-    lines.push('', `Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan): ${approveUrl(cfg, plan.plan_id)}`);
-  }
   if (plan.approval) lines.push('', `Duyệt bởi ${plan.approval.by} lúc ${formatTimeVN(plan.approval.at)}.`);
   if (plan.result) lines.push('', `Kết quả: \`${JSON.stringify(plan.result)}\``);
+  // Link duyệt luôn ở dòng cuối, nổi bật, để người dùng dễ tìm; Claude chép nguyên dòng này xuống cuối câu trả lời.
+  if (st === 'pending_approval') {
+    lines.push(
+      '',
+      'Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan).',
+      '',
+      '---',
+      `**👉 LINK DUYỆT (HẾT HẠN ${formatTimeVN(plan.expires_at).toUpperCase()}): ${approveUrl(cfg, plan.plan_id)}**`
+    );
+  }
   return lines.join('\n');
 }
 
