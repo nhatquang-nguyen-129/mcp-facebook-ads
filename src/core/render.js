@@ -36,8 +36,14 @@ export function approveUrl(cfg, planId) {
   return `${cfg.publicUrl}/approve/${encodeURIComponent(planId)}`;
 }
 
+/**
+ * Kết quả plan cho Claude. Plan đang chờ duyệt: bản GỌN (chi tiết từng trường đã có trên trang duyệt, Claude không chép lại):
+ * mô tả, số thao tác mỗi phần, thay đổi chính, ngân sách một dòng, FORCE và cảnh báo, rồi link duyệt ở dòng cuối.
+ * Plan đã duyệt / đã chạy / bị từ chối (get_plan): bản đầy đủ kèm kết quả.
+ */
 export function planMarkdown(plan, cfg, now = Date.now()) {
   const st = effectiveStatus(plan, now);
+  if (st === 'pending_approval') return planMarkdownShort(plan, cfg);
   const lines = [
     `**PLAN ${plan.plan_id}**: ${plan.description}`,
     `Trạng thái: **${STATUS_VI[st] ?? st}** · hết hạn ${formatTimeVN(plan.expires_at)} · ${plan.ops.length} thao tác · tiền VND (1 đơn vị API = 1 ₫)`,
@@ -57,16 +63,35 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
   if (plan.approval) lines.push('', `Duyệt bởi ${plan.approval.by} lúc ${formatTimeVN(plan.approval.at)}.`);
   if (plan.result) lines.push('', `Kết quả: \`${JSON.stringify(plan.result)}\``);
-  // Link duyệt luôn ở dòng cuối, nổi bật, để người dùng dễ tìm; Claude chép nguyên dòng này xuống cuối câu trả lời.
-  if (st === 'pending_approval') {
-    lines.push(
-      '',
-      'Chưa có gì được gửi lên Meta. Người dùng mở link và bấm "Duyệt và chạy" (server chạy luôn, không cần gọi apply_plan).',
-      '',
-      '---',
-      `**👉 LINK DUYỆT (HẾT HẠN ${formatTimeVN(plan.expires_at).toUpperCase()}): ${approveUrl(cfg, plan.plan_id)}**`
-    );
+  return lines.join('\n');
+}
+
+/** Bản gọn của plan chờ duyệt. Link duyệt luôn ở dòng cuối, nổi bật; Claude chép nguyên dòng này xuống cuối câu trả lời. */
+function planMarkdownShort(plan, cfg) {
+  const g = planSections(plan);
+  const parts = [];
+  for (const sec of [...SECTIONS, { key: 'other', title: 'Khác' }]) {
+    const c = g[sec.key].create.length;
+    const u = g[sec.key].update.length;
+    if (!c && !u) {
+      if (sec.key === 'campaign' && plan.parent_campaign) parts.push(`Campaign có sẵn "${plan.parent_campaign.name ?? ''}"`);
+      continue;
+    }
+    parts.push(`${sec.title} ${[c ? `tạo mới ${c}` : '', u ? `điều chỉnh ${u}` : ''].filter(Boolean).join(', ')}`);
   }
+  const lines = [`**PLAN ${plan.plan_id}**: ${plan.description}`, `Chờ duyệt · ${plan.ops.length} thao tác: ${parts.join(' · ')}`];
+  const sum = planSummary(plan);
+  if (sum && plan.ops.some((o) => o.summary?.action !== 'Tạo')) lines.push(`Thay đổi: ${sum}`);
+  for (const b of budgetsOf(plan)) lines.push(budgetShort(b));
+  if (plan.ops.some((o) => o.force)) lines.push('⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
+  if (plan.warnings?.length) lines.push(...plan.warnings.map((w) => `⚠️ ${w}`));
+  lines.push(
+    '',
+    'Chi tiết từng trường (cũ → mới, mặc định đã áp) nằm trên trang duyệt, không chép lại. Chưa có gì được gửi lên Meta; người dùng bấm "Duyệt và chạy" thì server chạy luôn.',
+    '',
+    '---',
+    `**👉 LINK DUYỆT (HẾT HẠN ${formatTimeVN(plan.expires_at).toUpperCase()}): ${approveUrl(cfg, plan.plan_id)}**`
+  );
   return lines.join('\n');
 }
 
@@ -371,6 +396,14 @@ export function budgetMarkdown(b) {
   const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (tính cả ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
   return `Ngân sách ${b.campaign} (tab ${b.tab}, dòng ${b.row}): tổng ${formatVnd(b.total)} = ban đầu ${formatVnd(b.initial)} + điều chỉnh ${formatVnd(b.adjusted)} + bổ sung ${formatVnd(b.additional)}` +
     (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`) + many + proj + st;
+}
+
+/** Một dòng ngắn cho bản gọn của plan: còn / tổng và cảnh báo. */
+export function budgetShort(b) {
+  if (!b.found) return `Ngân sách ${b.campaign}: không tìm thấy dòng trên sheet${b.confirmed ? ' (người yêu cầu đã xác nhận tạo tiếp)' : ''}`;
+  const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG', low: ` · ⚠️ CÒN ${i.pct}%` })[i.code]).join('');
+  const left = b.remaining === null || b.remaining === undefined ? 'chưa đọc được số đã chi' : `còn ${formatVnd(b.remaining)}`;
+  return `Ngân sách ${b.campaign}: ${left} / tổng ${formatVnd(b.total)}${st}`;
 }
 
 /**

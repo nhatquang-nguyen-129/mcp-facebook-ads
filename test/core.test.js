@@ -32,9 +32,12 @@ describe('Lập plan', () => {
     assert.match(rec.plan_id, /^pl_\d{8}T\d{6}_[0-9a-f]{12}$/);
     assert.equal(rec.ops[0].params.daily_budget, '1100000'); // VND: không nhân 100
     const md = planMarkdown(rec, cfg);
-    assert.match(md, /1\.000\.000 ₫/);
-    assert.match(md, /1\.100\.000 ₫/);
+    assert.match(md, /ngân sách ngày \+100\.000 ₫/); // bản gọn: thay đổi chính, chi tiết cũ → mới nằm trên trang duyệt
+    assert.doesNotMatch(md, /\| Cũ \|/);
     assert.match(md, /http:\/\/localhost:8080\/approve\/pl_/);
+    const full = planMarkdown({ ...rec, status: 'done' }, cfg); // get_plan sau khi chạy: bản đầy đủ
+    assert.match(full, /1\.000\.000 ₫/);
+    assert.match(full, /1\.100\.000 ₫/);
   });
   test('guard chặn ngay lúc lập plan: bước tăng > 20%, camp ngoài Category', async () => {
     const cfg = testConfig();
@@ -218,7 +221,8 @@ describe('Trình bày cho điện thoại', () => {
     const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
     assert.match(adset, /<span class="cnt">1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">Edited<\/h3>/);
     assert.match(html.split('sec-ad"')[1], /<span class="cnt">No changes<\/span>[^]*?<\/summary><\/details><\/details>/);
-    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
+    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /Chờ duyệt · 1 thao tác: Ad set điều chỉnh 1\n/);
+    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'done', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });
 
@@ -286,6 +290,14 @@ describe('Link duyệt ở cuối kết quả plan', async () => {
     const last = md.trimEnd().split('\n').at(-1);
     assert.match(last, /^\*\*👉 LINK DUYỆT \(HẾT HẠN [^)]+\): http:\/\/localhost:8080\/approve\/pl_\S+\*\*$/);
     assert.equal(md.match(/\/approve\//g).length, 1);
+  });
+  test('plan chờ duyệt trả bản gọn: không bảng, không mặc định, vẫn giữ FORCE và cảnh báo', async () => {
+    const { rec, cfg } = await setup();
+    const md = planMarkdown({ ...rec, warnings: ['Camp đang tắt'], notes: ['UTM mặc định'], ops: rec.ops.map((o) => ({ ...o, force: true })) }, cfg);
+    assert.doesNotMatch(md, /\| # \||UTM mặc định/);
+    assert.match(md, /⚠️ Camp đang tắt/);
+    assert.match(md, /FORCE/);
+    assert.ok(md.split('\n').length <= 12, md);
   });
   test('plan đã duyệt hay đã chạy thì không còn link duyệt', async () => {
     const { rec, cfg } = await setup();
