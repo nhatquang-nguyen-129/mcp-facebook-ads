@@ -3,7 +3,7 @@
 import { mdTable, escapeHtml, formatTimeVN, formatTimeEN } from '../format.js';
 import { formatVnd } from '../guard/index.js';
 import { budgetState, budgetIssues } from '../budget.js';
-import { effectiveStatus } from './plans.js';
+import { effectiveStatus, sheetOpsOf, metaOpsOf } from './plans.js';
 
 const COLS = [
   { key: 'n', label: '#', align: 'right' },
@@ -49,7 +49,7 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
     `Trạng thái: **${STATUS_VI[st] ?? st}** · hết hạn ${formatTimeVN(plan.expires_at)} · ${plan.ops.length} thao tác · tiền VND (1 đơn vị API = 1 ₫)`,
   ];
   const g = planSections(plan);
-  for (const sec of [...SECTIONS, { key: 'other', title: plan.kind === 'sheet' ? 'Sheet ngân sách' : 'Khác' }]) {
+  for (const sec of [...SECTIONS, { key: 'other', title: sheetOpsOf(plan).length ? 'Sheet ngân sách' : 'Khác' }]) {
     if (plan.kind === 'sheet' && sec.key !== 'other') continue;
     const items = [...g[sec.key].create, ...g[sec.key].update].map(({ r }) => ({ ...r, action: r.action === 'Tạo' ? 'Tạo mới' : `Điều chỉnh: ${r.action}` }));
     if (sec.key === 'other' && !items.length) continue;
@@ -84,7 +84,8 @@ export function sheetPlanHtml(plan) {
     ? `<div class="kv"><span>Allocated (initial + adjusted)</span><b>${escapeHtml(formatVnd(t.pool[0]))} → ${escapeHtml(formatVnd(t.pool[1]))}</b><span>Initial cap</span><b>${cap(c.initial)}</b>
 <span>Additional</span><b>${escapeHtml(formatVnd(t.additional[0]))} → ${escapeHtml(formatVnd(t.additional[1]))}</b><span>Additional cap</span><b>${cap(c.additional)}</b></div>`
     : '';
-  const body = plan.ops
+  const cells = sheetOpsOf(plan);
+  const body = cells
     .map((op) => {
       const p = op.params;
       const d = p.new - p.old;
@@ -92,13 +93,15 @@ export function sheetPlanHtml(plan) {
     })
     .join('');
   return `<section class="panel info info-sheet"><h2>Budget sheet · tab ${escapeHtml(plan.sheet?.tab ?? '')}</h2>${tot}</section>
-<section class="panel sheet-ops"><h2>${plan.ops.length} ${plan.ops.length === 1 ? 'cell' : 'cells'} to write</h2><div class="tw"><table class="st"><thead><tr><th>Row</th><th>Line</th><th>Column</th><th>Old</th><th>New</th><th>Δ</th></tr></thead><tbody>${body}</tbody></table></div>
-<div class="soft">Before writing, the server re-reads the sheet and stops without writing anything if any of these cells or rows changed.</div></section>`;
+<section class="panel sheet-ops"><h2>${cells.length} ${cells.length === 1 ? 'cell' : 'cells'} to write</h2><div class="tw"><table class="st"><thead><tr><th>Row</th><th>Line</th><th>Column</th><th>Old</th><th>New</th><th>Δ</th></tr></thead><tbody>${body}</tbody></table></div>
+<div class="soft">Before writing, the server re-reads the sheet and stops without writing anything if any of these cells or rows changed.${cells.length < plan.ops.length ? ' The sheet is written first; the Meta changes below run only after it succeeds.' : ''}</div></section>`;
 }
 
 /** Bản gọn của plan chờ duyệt. Link duyệt luôn ở dòng cuối, nổi bật; Claude chép nguyên dòng này xuống cuối câu trả lời. */
 function planMarkdownShort(plan, cfg) {
-  const g = planSections(plan);
+  const sheetN = sheetOpsOf(plan).length;
+  const metaN = plan.ops.length - sheetN;
+  const g = planSections({ ...plan, ops: metaOpsOf(plan) });
   const parts = [];
   for (const sec of [...SECTIONS, { key: 'other', title: 'Khác' }]) {
     const c = g[sec.key].create.length;
@@ -109,16 +112,17 @@ function planMarkdownShort(plan, cfg) {
     }
     parts.push(`${sec.title} ${[c ? `tạo mới ${c}` : '', u ? `điều chỉnh ${u}` : ''].filter(Boolean).join(', ')}`);
   }
-  if (plan.kind === 'sheet') parts.splice(0, parts.length, `ghi ${plan.ops.length} ô trong tab ${plan.sheet?.tab ?? '?'}`);
+  if (!metaN) parts.length = 0;
+  if (sheetN) parts.unshift(`Sheet ngân sách ghi ${sheetN} ô (tab ${plan.sheet?.tab ?? '?'})`);
   const lines = [`**PLAN ${plan.plan_id}**: ${plan.description}`, `Chờ duyệt · ${plan.ops.length} thao tác: ${parts.join(' · ')}`];
-  if (plan.kind === 'sheet') lines.push(...sheetTotalsVi(plan));
+  if (sheetN) lines.push(...sheetTotalsVi(plan));
   const sum = planSummary(plan);
   if (sum && plan.ops.some((o) => o.summary?.action !== 'Tạo')) lines.push(`Thay đổi: ${sum}`);
   for (const b of budgetsOf(plan)) lines.push(budgetShort(b));
   if (plan.warnings?.length) lines.push(...plan.warnings.map((w) => `⚠️ ${w}`));
   lines.push(
     '',
-    'Chi tiết từng trường (cũ → mới, mặc định đã áp) nằm trên trang duyệt, không chép lại. Chưa có gì được gửi lên Meta; người dùng bấm "Duyệt và chạy" thì server chạy luôn.',
+    `Chi tiết từng trường (cũ → mới, mặc định đã áp) nằm trên trang duyệt, không chép lại. ${sheetN && metaN ? 'Một link cho cả yêu cầu: chưa ghi gì vào sheet, chưa gửi gì lên Meta; người dùng bấm "Duyệt và chạy" thì server ghi sheet trước rồi gửi Meta.' : sheetN ? 'Chưa ghi gì vào sheet; người dùng bấm "Duyệt và chạy" thì server ghi luôn.' : 'Chưa có gì được gửi lên Meta; người dùng bấm "Duyệt và chạy" thì server chạy luôn.'}`,
     '',
     '---',
     `**👉 LINK DUYỆT (HẾT HẠN ${formatTimeVN(plan.expires_at).toUpperCase()}): ${approveUrl(cfg, plan.plan_id)}**`
@@ -414,7 +418,7 @@ function budgetHtml(b, withName = false) {
   const na = (v) => (v === null || v === undefined ? 'Unavailable' : vnd(v));
   // Câu trạng thái đứng đầu thẻ, cùng chỗ với chấm trạng thái của thẻ Campaign / Ad set / Ad.
   return `${grp}<div class="op op-budget">${budgetSentence(b)}${name}<div class="kv">
-<span>Total budget</span><b>${vnd(b.total)}</b>
+<span>Total budget</span><b>${b.total_before !== undefined && b.total_before !== b.total ? `${vnd(b.total_before)} → <span class="chg">${vnd(b.total)}</span> <span class="soft">(after the sheet update)</span>` : vnd(b.total)}</b>
 <span>Spent this month</span><b>${na(b.spent)}</b>
 <span>Remaining</span><b class="${b.remaining < 0 ? 'neg' : ''}">${na(b.remaining)}</b></div></div>`;
 }
@@ -435,7 +439,8 @@ export function budgetShort(b) {
   if (!b.found) return `Ngân sách ${b.campaign}: không tìm thấy dòng trên sheet${b.confirmed ? ' (người yêu cầu đã xác nhận tạo tiếp)' : ''}`;
   const st = budgetIssues(b).map((i) => ({ used_up: ' · ⚠️ TỔNG ≤ 0', over: ' · ⚠️ ĐÃ CHI VƯỢT TỔNG', projected_over: ' · ⚠️ DỰ KIẾN VƯỢT TỔNG', low: ` · ⚠️ CÒN ${i.pct}%` })[i.code]).join('');
   const left = b.remaining === null || b.remaining === undefined ? 'chưa đọc được số đã chi' : `còn ${formatVnd(b.remaining)}`;
-  return `Ngân sách ${b.campaign}: ${left} / tổng ${formatVnd(b.total)}${st}`;
+  const tot = b.total_before !== undefined && b.total_before !== b.total ? `${formatVnd(b.total_before)} → ${formatVnd(b.total)} sau khi ghi sheet` : formatVnd(b.total);
+  return `Ngân sách ${b.campaign}: ${left} / tổng ${tot}${st}`;
 }
 
 /**
@@ -556,7 +561,8 @@ function levelHead(cls, title, n, name) {
 const nodeName = (node) => node.item?.op.params?.name ?? node.item?.op.target?.name ?? node.existing?.name ?? null;
 
 /** HTML các thay đổi: mỗi campaign một khung; ad set thụt vào một bậc, ad thụt thêm một bậc. */
-export function planHtmlSections(plan) {
+export function planHtmlSections(full) {
+  const plan = sheetOpsOf(full).length ? { ...full, ops: metaOpsOf(full) } : full; // ô sheet hiện ở bảng riêng (sheetPlanHtml)
   const t = planTree(plan);
   const card = (it) => opCard(it.op, it.n, it.o, it.isCreate, plan, it.creative ?? null);
   const one = (it) => `<h3 class="grp">${it.isCreate ? 'New' : 'Edited'}</h3>${card(it)}`;

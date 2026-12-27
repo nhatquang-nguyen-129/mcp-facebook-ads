@@ -139,6 +139,20 @@ async function findCampaigns(client, cfg, name) {
 }
 
 /**
+ * Ngân sách của dòng sau khi áp các ô của plan ngân sách sheet (chưa ghi). Plan không đụng dòng này thì báo sai plan.
+ * columns: { initial, adjusted, additional } → tên cột trong sheet.
+ */
+export function budgetAfterSheetOps(budget, ops, columns) {
+  const kindOf = Object.fromEntries(Object.entries(columns).map(([k, c]) => [c, k]));
+  const mine = (ops ?? []).filter((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row && kindOf[o.params.column]);
+  if (!mine.length) throw new Error(`Thay đổi ngân sách không đụng dòng ngân sách của campaign này (tab ${budget.tab}, dòng ${budget.row}): kiểm tra lại số dòng trong budget_change (đúng tab của tháng camp chạy).`);
+  const cells = { initial: budget.initial, adjusted: budget.adjusted, additional: budget.additional };
+  for (const o of mine) cells[kindOf[o.params.column]] = Number(o.params.new) || 0;
+  const total = cells.initial + cells.adjusted + cells.additional;
+  return { ...cells, total, remaining: budget.spent === null || budget.spent === undefined ? null : total - budget.spent };
+}
+
+/**
  * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, lastDayConfirmed?, now? }
  * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
  * trackByUser: true khi người dùng nói rõ track (không nhắc gợi ý HeroSKU…).
@@ -146,6 +160,8 @@ async function findCampaigns(client, cfg, name) {
  * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
  * live: { lifetimeBudget, endTime } => camp Livestream (C27): luôn tạo camp mới 1-1-1, ngân sách trọn đời ở ad set kèm end_time, chạy ngay, không spend_cap.
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
+ * budgetPlan: plan ghi sheet ngân sách đã lập (plan_budget_* builder) cho cùng yêu cầu: ô sheet gộp vào đầu plan này (một link duyệt),
+ *   ngân sách tổng và spend_cap tính theo số sau khi ghi.
  * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
  */
 export async function buildPostAdsPlan(client, cfg, opts) {
@@ -315,6 +331,16 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const budget = opts.budgetLookup
     ? await opts.budgetLookup(campaignName, { campaignIds: existing ? [String(existing.id)] : [], now })
     : { campaign: campaignName, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách.' };
+  // Cùng yêu cầu có đổi ngân sách trong sheet (budget_change): các ô sheet nằm luôn trong plan này (ghi trước khi gửi Meta),
+  // ngân sách tổng và spend_cap tính theo số SAU khi ghi.
+  const bp = opts.budgetPlan;
+  if (bp) {
+    if (!budget.found) throw new Error(`Campaign ${campaignName} không có dòng ngân sách (${budget.detail}) nên không gộp được thay đổi ngân sách: bỏ budget_change hoặc sửa sheet trước.`);
+    const before = budget.total;
+    Object.assign(budget, budgetAfterSheetOps(budget, bp.ops, cfg.budgetSheet?.budgetColumns ?? {}), { total_before: before });
+    notes.push(`Ngân sách tổng sau khi ghi sheet: ${formatVnd(before)} → ${formatVnd(budget.total)}; server ghi sheet trước rồi mới gửi Meta.`);
+    warnings.push(...(bp.warnings ?? []));
+  }
   if (budget.found) {
     // C16: tổng ≤ 0 không chặn (sheet có thể quên điều chỉnh), chỉ cảnh báo; trang duyệt hiện Not eligible.
     if (budget.total <= 0) warnings.push(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: báo người dùng kiểm tra lại sheet{rule:budget_sheet_total}.`);
@@ -521,6 +547,11 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     plan.parent_campaign = { id: String(existing.id), name: existing.name ?? null, ...Object.fromEntries(keep.filter((k) => existing[k] !== undefined).map((k) => [k, existing[k]])) };
     const adsetOp = ops.find((o) => o.ref === 'adset');
     adsetOp.display = { ...adsetOp.display, parent_campaign: plan.parent_campaign };
+  }
+  if (bp) {
+    ops.unshift(...bp.ops); // ghi sheet trước, rồi mới gửi Meta
+    plan.sheet = bp.sheet;
+    plan.description += `; ghi ${bp.ops.length} ô ngân sách trong tab ${bp.sheet?.tab ?? '?'}`;
   }
   plan.ops = ops;
   plan.warnings = warnings;

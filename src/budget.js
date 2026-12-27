@@ -514,6 +514,8 @@ export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minC
     out.rows.push({ id: c.id, name: c.name, on: false, counted: c.spent, basis: 'spent' });
   }
   const fmt = formatVnd;
+  // Muốn spend_cap đổi theo sheet thì ngân sách tổng phải đủ lớn: nêu số tối thiểu cần thêm (C22). Meta vẫn từ chối thì plan dừng, không thử lại.
+  const needMore = (extra) => (extra > 0 ? ` Muốn sửa cả spend_cap thì ngân sách tổng phải tăng thêm ít nhất ${fmt(extra)} (lên ${fmt(b.total + extra)}).` : '');
   for (const c of running) {
     if (c === newest) continue;
     if (c.cap > 0) {
@@ -530,7 +532,7 @@ export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minC
       used += c.spent;
       out.rows.push({ id: c.id, name: c.name, on: true, counted: c.spent, basis: 'spent' });
       out.warnings.push(left >= min
-        ? `Campaign ${c.id} đang bật, chưa có spend_cap; phần còn lại ${fmt(left)} chưa cao hơn số đã chi ${fmt(c.spent)} ít nhất ${fmt(min)} (Meta không cho) nên để trống.`
+        ? `Campaign ${c.id} đang bật, chưa có spend_cap; phần còn lại ${fmt(left)} chưa cao hơn số đã chi ${fmt(c.spent)} ít nhất ${fmt(min)} (Meta không cho) nên để trống.${needMore(used + min - b.total)}`
         : `Campaign ${c.id} đang bật, chưa có spend_cap; phần còn lại ${fmt(left)} dưới mức tối thiểu ${fmt(min)} nên để trống.`);
     }
   }
@@ -542,7 +544,7 @@ export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minC
       out.warnings.push(`Phần còn lại cho ${label}: ${fmt(left)}, dưới mức tối thiểu ${fmt(min)} nên không đặt spend_cap${final ? ` (giữ ${fmt(final)})` : ''}. Có thể hạ spend_cap của camp khác cùng dòng.`);
     } else if (!newest.isNew && left !== final && left < newest.spent + min) {
       // Meta chỉ cho sửa spend_cap khi mức mới cao hơn số đã chi ít nhất mức tối thiểu (2.000.000 ₫).
-      out.warnings.push(`Phần còn lại cho ${label} là ${fmt(left)}, chưa cao hơn số đã chi ${fmt(newest.spent)} ít nhất ${fmt(min)} (Meta không cho sửa): giữ spend_cap ${final ? fmt(final) : 'trống'}, kiểm tra lại sheet.`);
+      out.warnings.push(`Phần còn lại cho ${label} là ${fmt(left)}, chưa cao hơn số đã chi ${fmt(newest.spent)} ít nhất ${fmt(min)} (Meta không cho sửa): giữ spend_cap ${final ? fmt(final) : 'trống'}.${needMore(used + newest.spent + min - b.total)}`);
     } else {
       if (left !== final) out.caps.push(newest.isNew ? { ref: newest.ref, name: newest.name, old: 0, new: left } : { id: newest.id, name: newest.name, old: final, new: left });
       final = left;

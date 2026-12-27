@@ -22,11 +22,11 @@ import {
   colLetter,
   parseMonthArg,
 } from '../src/core/budgetsheet.js';
-import { savePlan, approvePlan, validatePlanStructure, STATUS } from '../src/core/plans.js';
+import { savePlan, approvePlan, validatePlanStructure, buildSetBudgetPlan, STATUS } from '../src/core/plans.js';
 import { applyPlan } from '../src/core/apply.js';
 import { createMemoryStore } from '../src/store/memory.js';
 import { planMarkdown, sheetPlanHtml } from '../src/core/render.js';
-import { testConfig, CAT } from './helpers.js';
+import { testConfig, fakeClient, CAT } from './helpers.js';
 
 const DIR = join(PATHS.rules, 'kids', 'marketing');
 const JSON_CONF = JSON.parse(readFileSync(join(DIR, 'budget-sheet.json'), 'utf8'));
@@ -267,10 +267,14 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
     assert.match(p([op({}, { old: 5 })]), /đã đổi từ 5 ₫ thành 0 ₫/);
     assert.match(p([op({ key: state.rows.get(4).key }, { row: 4, column: 'adjusted_budget', a1: 'O4' })]), /không thuộc KIDS · Facebook/);
   });
-  test('plan không trộn thao tác sheet với thao tác Meta', async () => {
+  test('plan gộp: ô sheet phải đứng trước thao tác Meta, cùng một tab', async () => {
     const cfg = cfgWith();
     const plan = await buildBudgetAllocationPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 6, amount: 1_000_000 }], now: NOW });
-    assert.throws(() => validatePlanStructure({ ...plan, ops: [...plan.ops, { method: 'POST', path: '/1', params: {} }] }, cfg), /sai định dạng/);
+    const meta = { method: 'POST', path: '/1', params: {} };
+    validatePlanStructure({ ...plan, ops: [...plan.ops, meta] }, cfg);
+    assert.throws(() => validatePlanStructure({ ...plan, ops: [meta, ...plan.ops] }, cfg), /sai định dạng/);
+    const other = { ...plan.ops[0], params: { ...plan.ops[0].params, tab: 'm012027' } };
+    assert.throws(() => validatePlanStructure({ ...plan, ops: [...plan.ops, other] }, cfg), /cùng một tab/);
   });
 });
 
@@ -281,7 +285,7 @@ describe('Hiển thị plan ghi sheet', () => {
     const plan = await buildBudgetAllocationPlan({ read: fakeIO().read, cfg, month: '2026-12', items: [{ row: 6, amount: 4_000_000 }], now: NOW });
     const rec = await savePlan(store, cfg, plan, { requestedBy: 'owner@example.com', now: NOW });
     const md = planMarkdown(rec, cfg, NOW);
-    assert.match(md, /Chờ duyệt · 1 thao tác: ghi 1 ô trong tab m122026\nĐã phân bổ \(initial \+ adjusted\): 18\.000\.000 ₫ → 22\.000\.000 ₫ \/ trần 25\.000\.000 ₫/);
+    assert.match(md, /Chờ duyệt · 1 thao tác: Sheet ngân sách ghi 1 ô \(tab m122026\)\nĐã phân bổ \(initial \+ adjusted\): 18\.000\.000 ₫ → 22\.000\.000 ₫ \/ trần 25\.000\.000 ₫/);
     assert.match(md.trimEnd().split('\n').at(-1), /LINK DUYỆT/);
     const html = sheetPlanHtml(rec);
     assert.match(html, /<td class="r">6<\/td><td>NAT · Fashion · Category · ThoiTrang · ThoiTrang · PPE<\/td><td><code>initial_budget<\/code><\/td><td class="r">0 ₫<\/td><td class="r chg">4\.000\.000 ₫<\/td>/);
@@ -340,6 +344,79 @@ describe('Apply plan ghi sheet', () => {
     const r = await applyPlan(store, null, cfg, id, { now: () => NOW, sheets: { read: io.read, write: async () => { throw new Error('403'); } } });
     assert.equal(r.ok, false);
     assert.equal((await store.getPlan(id)).status, STATUS.STOPPED);
+  });
+});
+
+describe('Một link cho cả yêu cầu: plan gộp ô sheet + thao tác Meta', () => {
+  async function mixed(io) {
+    const cfg = cfgWith();
+    const client = fakeClient(cfg);
+    const sheet = await buildBudgetAdditionalPlan({ read: io.read, cfg, month: '2026-12', items: [{ row: 2, amount: 1_000_000 }], now: NOW });
+    const meta = await buildSetBudgetPlan(client, cfg, '555', '1.100.000');
+    const plan = { ...meta, ops: [...sheet.ops, ...meta.ops], sheet: sheet.sheet };
+    validatePlanStructure(plan, cfg);
+    const store = createMemoryStore({ now: () => NOW });
+    const rec = await savePlan(store, cfg, plan, { requestedBy: 'owner@example.com', now: NOW });
+    await approvePlan(store, rec.plan_id, { by: 'owner@example.com', sha256: rec.sha256, now: NOW });
+    return { cfg, client, store, rec, id: rec.plan_id };
+  }
+  test('ghi sheet trước rồi gửi Meta, nhật ký đủ cả hai', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    const r = await applyPlan(store, client, cfg, id, { by: 'owner@example.com', now: () => NOW, sheets: io });
+    assert.equal(r.ok, true);
+    assert.deepEqual(io.writes, [[{ tab: 'm122026', a1: 'P2', value: 1_000_000 }]]);
+    assert.deepEqual(client.posts.map((p) => p.path), ['/555']);
+    assert.deepEqual(r.done.map((d) => d.n), [1, 2]);
+    const log = await store.listActions(id);
+    assert.deepEqual(log.map((x) => x.event), ['plan_created', 'plan_approved', 'plan_start', 'op', 'op', 'plan_done']);
+    assert.equal(log[3].method, 'SHEET');
+    assert.equal(log[4].endpoint, '/555');
+  });
+  test('ô sheet bị sửa trong lúc chờ duyệt: không ghi sheet, không gửi Meta', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    io.tabs.m122026[1][15] = 300_000;
+    await assert.rejects(applyPlan(store, client, cfg, id, { now: () => NOW, sheets: io }), (e) => e.code === 'PLAN_REJECTED' && /chưa ghi gì vào sheet, chưa gửi gì lên Meta/.test(e.message));
+    assert.deepEqual(io.writes, []);
+    assert.equal(client.posts.length, 0);
+  });
+  test('guard Meta từ chối lúc chạy: cũng không ghi sheet', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    client.db['555'].campaign_name = 'Camp khác';
+    await assert.rejects(applyPlan(store, client, cfg, id, { now: () => NOW, sheets: io }), (e) => e.code === 'PLAN_REJECTED');
+    assert.deepEqual(io.writes, []);
+  });
+  test('ghi sheet lỗi: dừng, không gửi Meta', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    const r = await applyPlan(store, client, cfg, id, { now: () => NOW, sheets: { read: io.read, write: async () => { throw new Error('403'); } } });
+    assert.equal(r.ok, false);
+    assert.equal(r.failedAt, 1);
+    assert.equal(client.posts.length, 0);
+    assert.equal((await store.getPlan(id)).status, STATUS.STOPPED);
+  });
+  test('Meta lỗi sau khi đã ghi sheet: dừng, kết quả ghi rõ ô sheet đã ghi', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    client.failNextPostOn('555');
+    const r = await applyPlan(store, client, cfg, id, { now: () => NOW, sheets: io });
+    assert.equal(r.ok, false);
+    assert.equal(r.failedAt, 2);
+    assert.deepEqual(r.done.map((d) => d.id), ['m122026!P2']);
+    assert.equal(io.writes.length, 1);
+  });
+  test('bản gọn cho Claude và trang duyệt hiện cả bảng ô sheet lẫn thao tác Meta trong một link', async () => {
+    const io = fakeIO();
+    const { cfg, rec } = await mixed(io);
+    const md = planMarkdown(rec, cfg, NOW);
+    assert.match(md, /Chờ duyệt · 2 thao tác: Sheet ngân sách ghi 1 ô \(tab m122026\) · Ad set điều chỉnh 1/);
+    assert.match(md, /server ghi sheet trước rồi gửi Meta/);
+    assert.equal((md.match(/LINK DUYỆT/g) ?? []).length, 1);
+    const html = sheetPlanHtml(rec);
+    assert.match(html, /1 cell to write/);
+    assert.match(html, /The sheet is written first/);
   });
 });
 

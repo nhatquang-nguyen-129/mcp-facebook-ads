@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.4.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_1x`, version `1.5.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -164,6 +164,7 @@ hoặc khi Claude gọi `apply_plan(plan_id)` theo yêu cầu chạy lại. Cả
 3. `control/halt.on = false`, kiểm tra lại trước **từng** thao tác.
 4. `account_id` khớp biến môi trường; `policy_version` khớp image đang chạy (deploy rule mới thì plan cũ phải lập lại).
 5. Preflight: đọc lại đối tượng từ Meta và chạy lại toàn bộ guard + policy, như v1.
+6. Plan gộp (op `SHEET` đứng đầu, sau đó op Meta; ví dụ `plan_post_ads` với `budget_change`, một yêu cầu một link): preflight đọc lại cả sheet lẫn Meta, có lỗi thì không ghi gì cả; khi chạy ghi sheet trước (một lệnh), ghi lỗi thì dừng, không gửi Meta; Meta lỗi giữa chừng thì sheet đã ghi giữ nguyên và nằm trong `result.done`.
 
 ### 4.4 So với v1
 

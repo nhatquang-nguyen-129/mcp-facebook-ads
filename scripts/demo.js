@@ -49,9 +49,9 @@ const cfg = Object.freeze({
   adDefaults: loadAdDefaults(rules.accountDir),
   postAds,
   budgetSheetId: '',
+  budgetSheet: loadBudgetSheet(rules.dir),
   apiVersion: 'v24.0',
   maxDailyBudget: 2_000_000,
-  maxStepPct: 20,
   namePrefix: '[AI]',
   publicUrl: `http://localhost:${PORT}`,
   allowedEmails: [EMAIL],
@@ -155,7 +155,15 @@ async function seed(store, client) {
     await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, adsetName: 'NOR|All|2244|Broad|Post|AWO|Catalog|TDP|Bobby' }),
     await buildSetBudgetPlan(client, cfg, '120000000000003', 480_000)
   )));
-  // 4. Chờ duyệt: tăng ngân sách ngày 20%
+  // 3b. Chờ duyệt: một yêu cầu "thêm 2tr ngân sách rồi chạy bài" => một link gồm ô sheet + spending limit + ad set + ad
+  const bc = cfg.budgetSheet.budgetColumns;
+  const budgetPlan = {
+    ops: [{ method: 'SHEET', path: `sheet:${budgetTab}!O2`, params: { tab: budgetTab, row: 2, column: bc.additional, a1: 'O2', old: 1_500_000, new: 3_500_000 }, key: {}, summary: { action: 'Bổ sung', object: 'Dòng 2 "Diaper · BimTa"', field: bc.additional, old: '1.500.000 ₫', new: '3.500.000 ₫', note: '' } }],
+    sheet: { tab: budgetTab, month: `${start.y}-${String(start.m).padStart(2, '0')}`, caps: { initial: null, additional: 5_000_000 }, totals: { pool: [10_000_000, 10_000_000], additional: [1_500_000, 3_500_000] } },
+    warnings: [],
+  };
+  created.push(await save(await buildPostAdsPlan(client, cfg, { ...opts, campaignName: CAMP_DIAPER, budgetPlan })));
+  // 4. Chờ duyệt: tăng ngân sách ngày
   created.push(await save(await buildSetBudgetPlan(client, cfg, '120000000000002', 120_000)));
   // 5. Đã chạy xong: hạ ngân sách
   const done = await save(await buildSetBudgetPlan(client, cfg, '120000000000003', 200_000));

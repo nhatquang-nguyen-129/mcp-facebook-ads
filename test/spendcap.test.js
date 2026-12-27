@@ -205,6 +205,7 @@ describe('Meta chỉ cho sửa spend_cap khi mức mới ≥ số đã chi + 2.0
     let r = allocateSpendCaps(row([camp('1', 'ACTIVE', 10 * M, 7 * M, '01')], { total: 8.5 * M }), { minCap: MIN });
     assert.deepEqual(r.caps, []);
     assert.match(r.warnings.join(' '), /8\.500\.000 ₫, chưa cao hơn số đã chi 7\.000\.000 ₫ ít nhất 2\.000\.000 ₫ \(Meta không cho sửa\): giữ spend_cap 10\.000\.000 ₫/);
+    assert.match(r.warnings.join(' '), /Muốn sửa cả spend_cap thì ngân sách tổng phải tăng thêm ít nhất 500\.000 ₫ \(lên 9\.000\.000 ₫\)/);
     // tổng 9tr = đã chi 7tr + 2tr: đúng ngưỡng thì được
     r = allocateSpendCaps(row([camp('1', 'ACTIVE', 10 * M, 7 * M, '01')], { total: 9 * M }), { minCap: MIN });
     assert.deepEqual(r.caps, [{ id: '1', name: CAT, old: 10 * M, new: 9 * M }]);
@@ -213,5 +214,35 @@ describe('Meta chỉ cho sửa spend_cap khi mức mới ≥ số đã chi + 2.0
     const r = allocateSpendCaps(row([camp('2', 'ACTIVE', 0, 7 * M, '03'), camp('3', 'ACTIVE', 0, 0, '05')], { total: 8 * M }), { minCap: MIN });
     assert.ok(!r.caps.some((c) => c.id === '2'));
     assert.match(r.warnings.join(' '), /Campaign 2 đang bật, chưa có spend_cap; phần còn lại 8\.000\.000 ₫ chưa cao hơn số đã chi 7\.000\.000 ₫/);
+    assert.match(r.warnings.join(' '), /tăng thêm ít nhất 1\.000\.000 ₫ \(lên 9\.000\.000 ₫\)/);
+  });
+});
+
+describe('plan_post_ads kèm đổi ngân sách sheet cùng yêu cầu (budget_change): một link', () => {
+  const COLS = { initial: 'initial_budget', adjusted: 'adjusted_budget', additional: 'additional_budget' };
+  const sheetOp = (row, column, old, value, tab = 'm122026') => ({ method: 'SHEET', path: `sheet:${tab}!K${row}`, params: { tab, row, column, a1: `K${row}`, old, new: value }, key: {}, summary: { action: 'Bổ sung' } });
+  const budgetPlan = (ops) => ({ ops, sheet: { tab: 'm122026', month: '2026-12', caps: {}, totals: null }, warnings: ['Chưa khai báo trần additional'] });
+  test('ô sheet đứng đầu plan, spend_cap tính theo tổng sau khi ghi, cùng một plan', async () => {
+    const a = { ...camp('777', 'ACTIVE', 10 * M, 3 * M, '01'), objective: 'OUTCOME_ENGAGEMENT' };
+    const s = setup([a]);
+    s.cfg.budgetSheet.budgetColumns = COLS;
+    const lookup = async () => row([a], { initial: 10 * M, adjusted: 0, additional: 0 });
+    const plan = await buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: lookup, budgetPlan: budgetPlan([sheetOp(5, 'additional_budget', 0, 5 * M)]), now: NOON });
+    assert.deepEqual(plan.ops.map((o) => o.method === 'SHEET' ? 'sheet' : o.ref ?? o.path), ['sheet', '/777', 'adset', 'creative', 'ad']);
+    assert.deepEqual(plan.ops[1].params, { spend_cap: '15000000' });
+    assert.equal(plan.budgets[0].total, 15 * M);
+    assert.equal(plan.budgets[0].total_before, 10 * M);
+    assert.equal(plan.sheet.tab, 'm122026');
+    assert.match(plan.description, /ghi 1 ô ngân sách trong tab m122026/);
+    assert.ok(plan.warnings.includes('Chưa khai báo trần additional'));
+    assert.ok(plan.notes.some((n) => /10\.000\.000 ₫ → 15\.000\.000 ₫/.test(n)));
+  });
+  test('thay đổi ngân sách không đụng dòng của camp, hoặc camp không có dòng: từ chối', async () => {
+    const a = { ...camp('777', 'ACTIVE', 10 * M, 3 * M, '01'), objective: 'OUTCOME_ENGAGEMENT' };
+    const s = setup([a]);
+    s.cfg.budgetSheet.budgetColumns = COLS;
+    const lookup = async () => row([a], { initial: 10 * M, adjusted: 0, additional: 0 });
+    await assert.rejects(buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: lookup, budgetPlan: budgetPlan([sheetOp(9, 'additional_budget', 0, M)]), now: NOON }), /không đụng dòng ngân sách/);
+    await assert.rejects(buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: async () => ({ found: false, detail: 'x' }), noBudgetRowConfirmed: true, budgetPlan: budgetPlan([sheetOp(5, 'additional_budget', 0, M)]), now: NOON }), /không gộp được/);
   });
 });
