@@ -205,6 +205,7 @@ describe('Meta chỉ cho sửa spend_cap khi mức mới ≥ số đã chi + 2.0
     let r = allocateSpendCaps(row([camp('1', 'ACTIVE', 10 * M, 7 * M, '01')], { total: 8.5 * M }), { minCap: MIN });
     assert.deepEqual(r.caps, []);
     assert.match(r.warnings.join(' '), /8\.500\.000 ₫, chưa cao hơn số đã chi 7\.000\.000 ₫ ít nhất 2\.000\.000 ₫ \(Meta không cho sửa\): giữ spend_cap 10\.000\.000 ₫/);
+    assert.match(r.warnings.join(' '), /Muốn sửa cả spend_cap thì ngân sách tổng phải tăng thêm ít nhất 500\.000 ₫ \(lên 9\.000\.000 ₫\)/);
     // tổng 9tr = đã chi 7tr + 2tr: đúng ngưỡng thì được
     r = allocateSpendCaps(row([camp('1', 'ACTIVE', 10 * M, 7 * M, '01')], { total: 9 * M }), { minCap: MIN });
     assert.deepEqual(r.caps, [{ id: '1', name: CAT, old: 10 * M, new: 9 * M }]);
@@ -213,6 +214,7 @@ describe('Meta chỉ cho sửa spend_cap khi mức mới ≥ số đã chi + 2.0
     const r = allocateSpendCaps(row([camp('2', 'ACTIVE', 0, 7 * M, '03'), camp('3', 'ACTIVE', 0, 0, '05')], { total: 8 * M }), { minCap: MIN });
     assert.ok(!r.caps.some((c) => c.id === '2'));
     assert.match(r.warnings.join(' '), /Campaign 2 đang bật, chưa có spend_cap; phần còn lại 8\.000\.000 ₫ chưa cao hơn số đã chi 7\.000\.000 ₫/);
+    assert.match(r.warnings.join(' '), /tăng thêm ít nhất 1\.000\.000 ₫ \(lên 9\.000\.000 ₫\)/);
   });
 });
 

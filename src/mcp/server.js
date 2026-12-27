@@ -424,7 +424,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
             allocation: rowAmounts.optional().describe('Như plan_budget_allocation: [{ row, amount }] ghi initial cho dòng còn trống'),
           })
           .optional()
-          .describe('Chỉ khi CÙNG yêu cầu có đổi ngân sách trong sheet cho dòng của camp này (ví dụ "thêm 5tr rồi chạy bài"): đúng một trong additional / transfers / allocation. Ô sheet nằm luôn trong plan này, một link duyệt: server ghi sheet trước rồi mới gửi Meta; spending limit tính theo tổng sau khi ghi. KHÔNG lập plan_budget_* hay plan_spend_cap riêng cho cùng yêu cầu'),
+          .describe('Chỉ khi CÙNG yêu cầu có đổi ngân sách trong sheet cho dòng của camp này (ví dụ "thêm 5tr rồi chạy bài"): đúng một trong additional / transfers / allocation. Ô sheet nằm luôn trong plan này, một link duyệt: server ghi sheet trước rồi mới gửi Meta; spending limit tính theo tổng sau khi ghi. KHÔNG lập plan_budget_* hay plan_spend_cap riêng cho cùng yêu cầu. Số phải đủ lớn để limit mới ≥ số đã chi + mức tối thiểu; plan cảnh báo số cần thêm thì báo người dùng, Meta vẫn từ chối thì thôi'),
         live: z
           .object({
             lifetime_budget_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ngân sách trọn đời của ad set live, người dùng nêu'),
