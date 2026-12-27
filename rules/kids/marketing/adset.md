@@ -83,7 +83,7 @@ trong phạm vi [campaign.md](campaign.md) C7. Giai đoạn 1 (C11) chưa cho t�
    **KHÔNG ĐƯỢC CHẠY** thì dừng, báo lý do, không lập plan. Người dùng chỉ gửi bài, không cần nói bài thuộc Page nào.
 6. Ad set mới có đúng 1 ad, chạy bài mới (`object_story_id`), creative tạo mới trong cùng plan. Trạng thái khi tạo theo campaign.md C1 (prod: `ACTIVE`).
    Guard kiểm tra lại Page với track ở lệnh tạo ad, cả lúc lập plan và lúc chạy plan đã duyệt.
-7. Trình plan gọn, chờ duyệt, rồi mới apply. **Một yêu cầu = một link duyệt:** cùng yêu cầu có thêm / điều chuyển / phân bổ ngân sách trong sheet cho dòng của camp (ví dụ "thêm 5tr rồi chạy bài") thì gộp vào `plan_post_ads` bằng `budget_change` (campaign.md C21, C29), không lập plan ngân sách hay plan spending limit riêng.
+7. Trình plan gọn, chờ duyệt, rồi mới apply. **Một lần đề xuất = một link duyệt:** nhiều bài thì một `plan_post_ads` với `items` (không lập từng bài); cùng đề xuất có thêm / điều chuyển / phân bổ ngân sách trong sheet cho dòng của camp (ví dụ "thêm 5tr rồi chạy bài") thì gộp vào `plan_post_ads` bằng `budget_change` (campaign.md C21, C29), không lập plan ngân sách hay plan spending limit riêng.
 
 **Công cụ:** `plan_post_ads` làm bước 2–7 (tìm campaign trùng tên kể cả camp đang tắt, thêm ad set + ad hoặc tạo camp mới, trạng thái theo C1); tham số setup ở [post-ads.json](post-ads.json).
 Chỉ tài khoản có `allow_create: true` (account.json) mới được tạo. Bước 1: tool tự tìm dòng ngân sách theo [budget-sheet.json](budget-sheet.json) (xem trước bằng `read_budget`); không tìm được thì hỏi xác nhận theo C25.

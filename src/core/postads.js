@@ -9,8 +9,10 @@ import { pageInstagramForGuard, pageById } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, finalizePlan, snapshot } from './plans.js';
-import { allocateSpendCaps } from '../budget.js';
+import { allocateSpendCaps, budgetAfterSheetOps } from '../budget.js';
 import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from './dailybudget.js';
+import { mergePlans } from './combine.js';
+import { addSpendCapsToSheetPlan } from './spendcap.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 
@@ -136,20 +138,6 @@ async function findCampaigns(client, cfg, name) {
   const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
   const suffix = cfg.postAds?.campaignName?.legacySuffix; // camp cũ lỡ có đuôi cũ vẫn coi là cùng tên
   return rows.filter((c) => c.name === name || (suffix && c.name === `${name}|${suffix}`));
-}
-
-/**
- * Ngân sách của dòng sau khi áp các ô của plan ngân sách sheet (chưa ghi). Plan không đụng dòng này thì báo sai plan.
- * columns: { initial, adjusted, additional } → tên cột trong sheet.
- */
-export function budgetAfterSheetOps(budget, ops, columns) {
-  const kindOf = Object.fromEntries(Object.entries(columns).map(([k, c]) => [c, k]));
-  const mine = (ops ?? []).filter((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row && kindOf[o.params.column]);
-  if (!mine.length) throw new Error(`Thay đổi ngân sách không đụng dòng ngân sách của campaign này (tab ${budget.tab}, dòng ${budget.row}): kiểm tra lại số dòng trong budget_change (đúng tab của tháng camp chạy).`);
-  const cells = { initial: budget.initial, adjusted: budget.adjusted, additional: budget.additional };
-  for (const o of mine) cells[kindOf[o.params.column]] = Number(o.params.new) || 0;
-  const total = cells.initial + cells.adjusted + cells.additional;
-  return { ...cells, total, remaining: budget.spent === null || budget.spent === undefined ? null : total - budget.spent };
 }
 
 /**
@@ -334,11 +322,18 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   // Cùng yêu cầu có đổi ngân sách trong sheet (budget_change): các ô sheet nằm luôn trong plan này (ghi trước khi gửi Meta),
   // ngân sách tổng và spend_cap tính theo số SAU khi ghi.
   const bp = opts.budgetPlan;
+  // budgetPlanAnyRow (nhiều bài một đề xuất): thay đổi ngân sách có thể chỉ đụng dòng của bài khác, khi đó bài này giữ tổng hiện tại.
   if (bp) {
-    if (!budget.found) throw new Error(`Campaign ${campaignName} không có dòng ngân sách (${budget.detail}) nên không gộp được thay đổi ngân sách: bỏ budget_change hoặc sửa sheet trước.`);
-    const before = budget.total;
-    Object.assign(budget, budgetAfterSheetOps(budget, bp.ops, cfg.budgetSheet?.budgetColumns ?? {}), { total_before: before });
-    notes.push(`Ngân sách tổng sau khi ghi sheet: ${formatVnd(before)} → ${formatVnd(budget.total)}; server ghi sheet trước rồi mới gửi Meta.`);
+    const touches = budget.found && bp.ops.some((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row);
+    if (!touches && !opts.budgetPlanAnyRow) {
+      if (!budget.found) throw new Error(`Campaign ${campaignName} không có dòng ngân sách (${budget.detail}) nên không gộp được thay đổi ngân sách: bỏ budget_change hoặc sửa sheet trước.`);
+      budgetAfterSheetOps(budget, bp.ops, cfg.budgetSheet?.budgetColumns ?? {}); // ném lỗi: thay đổi không đụng dòng của camp
+    }
+    if (touches) {
+      const before = budget.total;
+      Object.assign(budget, budgetAfterSheetOps(budget, bp.ops, cfg.budgetSheet?.budgetColumns ?? {}), { total_before: before });
+      notes.push(`Ngân sách tổng sau khi ghi sheet: ${formatVnd(before)} → ${formatVnd(budget.total)}; server ghi sheet trước rồi mới gửi Meta.`);
+    }
     warnings.push(...(bp.warnings ?? []));
   }
   if (budget.found) {
@@ -673,4 +668,42 @@ export async function buildAttachPostPlan(client, cfg, opts) {
   plan.warnings = warnings;
   plan.notes = notes;
   return finalizePlan(plan, cfg);
+}
+
+/**
+ * Một lần đề xuất nhiều bài (và / hoặc đổi ngân sách sheet) = MỘT plan, một link duyệt.
+ * items: [{ ...opts của buildPostAdsPlan } hoặc { post, adsetId }]; budgetPlan: plan ghi sheet dựng từ budget_change (một lần cho cả đề xuất).
+ * Từng bài kiểm tra như khi chạy riêng; bài nào không đạt thì cả đề xuất dừng, báo lý do theo thứ tự bài.
+ * Dòng ngân sách bị đổi mà không có bài nào thuộc dòng đó: vẫn tính lại spend_cap của camp thuộc dòng (cùng link).
+ */
+export async function buildPostAdsBatch(client, cfg, items, { budgetPlan = null, budgetLookup = null, now = Date.now() } = {}) {
+  if (!Array.isArray(items) || !items.length) throw new Error('Thiếu bài cần chạy.');
+  const many = items.length > 1;
+  const plans = [];
+  const separate = new Set();
+  for (const [i, it] of items.entries()) {
+    try {
+      const p = it.adsetId
+        ? await buildAttachPostPlan(client, cfg, { post: it.post, adsetId: it.adsetId })
+        : await buildPostAdsPlan(client, cfg, { ...it, budgetLookup, budgetPlan, budgetPlanAnyRow: many, now });
+      if (it.newCampaign) separate.add(plans.length);
+      plans.push(p);
+    } catch (e) {
+      if (!many) throw e;
+      e.message = `Bài ${i + 1} (${it.post}): ${e.message}`;
+      throw e;
+    }
+  }
+  if (budgetPlan) {
+    const covered = new Set(plans.flatMap((p) => (p.budgets ?? []).filter((b) => b.found).map((b) => `${b.tab}:${b.row}`)));
+    const rest = await addSpendCapsToSheetPlan({ ...budgetPlan, ops: [...budgetPlan.ops], warnings: [], notes: [], budgets: undefined }, { client, cfg, budgetLookup, now, skipRows: covered });
+    if (rest.ops.length > budgetPlan.ops.length || (rest.budgets ?? []).length) plans.push(rest);
+  }
+  if (plans.length === 1) return plans[0];
+  const posts = items.length;
+  return mergePlans(cfg, plans, {
+    description: `Đề xuất ${posts} bài${budgetPlan ? ` kèm ghi ${budgetPlan.ops.length} ô ngân sách trong tab ${budgetPlan.sheet?.tab ?? '?'}` : ''}: ${plans.filter((p) => p.action === 'post-ads').map((p) => p.description.replace(/^Chạy bài \S+: /, '')).join(' · ')}`,
+    action: 'post-ads',
+    keepSeparateCampaigns: separate,
+  });
 }

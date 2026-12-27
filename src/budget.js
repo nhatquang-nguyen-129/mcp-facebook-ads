@@ -559,6 +559,20 @@ export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minC
 }
 
 /**
+ * Ngân sách của dòng sau khi áp các ô của plan ngân sách sheet (chưa ghi). Plan không đụng dòng này thì báo sai plan.
+ * columns: { initial, adjusted, additional } → tên cột trong sheet.
+ */
+export function budgetAfterSheetOps(budget, ops, columns) {
+  const kindOf = Object.fromEntries(Object.entries(columns).map(([k, c]) => [c, k]));
+  const mine = (ops ?? []).filter((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row && kindOf[o.params.column]);
+  if (!mine.length) throw new Error(`Thay đổi ngân sách không đụng dòng ngân sách của campaign này (tab ${budget.tab}, dòng ${budget.row}): kiểm tra lại số dòng trong budget_change (đúng tab của tháng camp chạy).`);
+  const cells = { initial: budget.initial, adjusted: budget.adjusted, additional: budget.additional };
+  for (const o of mine) cells[kindOf[o.params.column]] = Number(o.params.new) || 0;
+  const total = cells.initial + cells.adjusted + cells.additional;
+  return { ...cells, total, remaining: budget.spent === null || budget.spent === undefined ? null : total - budget.spent };
+}
+
+/**
  * Tra bảng phân loại sản phẩm (tab taxonomy của file ngân sách, người dùng quản lý; repo chỉ giữ phần giải thích).
  * query: chữ cần tìm (không phân biệt hoa thường, dấu) trong mọi cột hiển thị. Không có query: số nhóm theo cột đầu tiên.
  */

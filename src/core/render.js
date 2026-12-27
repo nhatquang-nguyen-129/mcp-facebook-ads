@@ -107,7 +107,7 @@ function planMarkdownShort(plan, cfg) {
     const c = g[sec.key].create.length;
     const u = g[sec.key].update.length;
     if (!c && !u) {
-      if (sec.key === 'campaign' && plan.parent_campaign) parts.push(`Campaign có sẵn "${plan.parent_campaign.name ?? ''}"`);
+      if (sec.key === 'campaign' && plan.parent_campaign) parts.push(plan.parent_campaigns?.length > 1 ? `${plan.parent_campaigns.length} campaign có sẵn` : `Campaign có sẵn "${plan.parent_campaign.name ?? ''}"`);
       continue;
     }
     parts.push(`${sec.title} ${[c ? `tạo mới ${c}` : '', u ? `điều chỉnh ${u}` : ''].filter(Boolean).join(', ')}`);
@@ -219,7 +219,8 @@ function frequency(specs) {
 function parentText(v, refText, plan) {
   if (typeof v !== 'string') return null;
   if (v.startsWith('$ref:')) return refText;
-  if (plan.parent_campaign && plan.parent_campaign.id === v) return `${plan.parent_campaign.name ?? ''} (ID ${v})`;
+  const parent = [plan.parent_campaign, ...(plan.parent_campaigns ?? [])].find((p) => p && p.id === v);
+  if (parent) return `${parent.name ?? ''} (ID ${v})`;
   return `ID ${v}`;
 }
 
@@ -275,7 +276,7 @@ function createFields(cls, p, op, plan, creative = null) {
     const c = creative ?? {};
     if (creative) {
       const pageId = c.object_story_id ? String(c.object_story_id).split('_')[0] : null;
-      const page = plan.page?.id && plan.page.id === pageId ? plan.page : null;
+      const page = [plan.page, ...(plan.pages ?? [])].find((p) => p?.id && p.id === pageId) ?? null;
       if (pageId) out.push(['Facebook Page', page?.name ? `${page.name} (ID ${pageId})` : `ID ${pageId}`]);
       out.push(['Instagram account', c.instagram_user_id ? `Page's Instagram account (ID ${c.instagram_user_id})` : 'Use Facebook Page']);
       if (c.object_story_id) {
@@ -482,6 +483,7 @@ export function planTree(plan) {
   const existing = new Map();
   const remember = (c) => c?.id && existing.set(String(c.id), c);
   remember(plan.parent_campaign);
+  for (const p of plan.parent_campaigns ?? []) remember(p);
   for (const op of plan.ops) remember(op.display?.parent_campaign);
 
   const camps = new Map();

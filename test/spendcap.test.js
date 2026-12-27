@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { allocateSpendCaps } from '../src/budget.js';
 import { buildSpendCapPlan } from '../src/core/spendcap.js';
-import { buildPostAdsPlan } from '../src/core/postads.js';
+import { buildPostAdsPlan, buildPostAdsBatch } from '../src/core/postads.js';
 import { planHtmlSections } from '../src/core/render.js';
 import { testConfig, CAT } from './helpers.js';
 import { readFileSync } from 'node:fs';
@@ -244,5 +244,31 @@ describe('plan_post_ads kèm đổi ngân sách sheet cùng yêu cầu (budget_c
     const lookup = async () => row([a], { initial: 10 * M, adjusted: 0, additional: 0 });
     await assert.rejects(buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: lookup, budgetPlan: budgetPlan([sheetOp(9, 'additional_budget', 0, M)]), now: NOON }), /không đụng dòng ngân sách/);
     await assert.rejects(buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: async () => ({ found: false, detail: 'x' }), noBudgetRowConfirmed: true, budgetPlan: budgetPlan([sheetOp(5, 'additional_budget', 0, M)]), now: NOON }), /không gộp được/);
+  });
+});
+
+describe('plan_post_ads nhiều bài (items): một đề xuất = một plan', () => {
+  const ADSET2 = 'NOR|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+  test('hai bài vào camp chưa có: một lệnh tạo campaign, hai ad set nối vào', async () => {
+    const s = setup([]);
+    const items = [ADSET, ADSET2].map((adsetName) => ({ post: '999888_1', campaignName: CAT, adsetName }));
+    const plan = await buildPostAdsBatch(s.client, s.cfg, items, { budgetLookup: lookupOf([]), now: NOON });
+    assert.deepEqual(plan.ops.map((o) => o.ref), ['campaign', 'adset', 'creative', 'ad', 'adset_2', 'creative_2', 'ad_2']);
+    assert.equal(plan.ops.find((o) => o.ref === 'adset_2').params.campaign_id, '$ref:campaign');
+    assert.equal(plan.ops[0].params.spend_cap, '10000000');
+    assert.match(plan.description, /^Đề xuất 2 bài/);
+    assert.equal(plan.budgets.length, 1);
+  });
+  test('hai bài vào camp có sẵn chưa có limit: đặt spend_cap một lần', async () => {
+    const a = { ...camp('777', 'PAUSED', 0, 1 * M, '01'), objective: 'OUTCOME_ENGAGEMENT' };
+    const s = setup([a]);
+    const items = [ADSET, ADSET2].map((adsetName) => ({ post: '999888_1', campaignName: CAT, adsetName }));
+    const plan = await buildPostAdsBatch(s.client, s.cfg, items, { budgetLookup: lookupOf([a]), now: NOON });
+    assert.deepEqual(plan.ops.map((o) => o.ref ?? o.path), ['/777', 'adset', 'creative', 'ad', 'adset_2', 'creative_2', 'ad_2']);
+  });
+  test('một bài không đạt: cả đề xuất dừng, báo đúng bài', async () => {
+    const s = setup([]);
+    const items = [{ post: '999888_1', campaignName: CAT, adsetName: ADSET }, { post: '999888_1', campaignName: 'Sai|ten', adsetName: ADSET2 }];
+    await assert.rejects(buildPostAdsBatch(s.client, s.cfg, items, { budgetLookup: lookupOf([]), now: NOON }), /^Error: Bài 2 \(999888_1\): /);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '../src/core/budgetsheet.js';
 import { savePlan, approvePlan, validatePlanStructure, buildSetBudgetPlan, STATUS } from '../src/core/plans.js';
 import { applyPlan } from '../src/core/apply.js';
+import { addSpendCapsToSheetPlan } from '../src/core/spendcap.js';
 import { createMemoryStore } from '../src/store/memory.js';
 import { planMarkdown, sheetPlanHtml } from '../src/core/render.js';
 import { testConfig, fakeClient, CAT } from './helpers.js';
@@ -417,6 +418,54 @@ describe('Một link cho cả yêu cầu: plan gộp ô sheet + thao tác Meta',
     const html = sheetPlanHtml(rec);
     assert.match(html, /1 cell to write/);
     assert.match(html, /The sheet is written first/);
+  });
+});
+
+describe('Plan ngân sách tự kèm spend_cap của camp thuộc dòng bị đổi (một link)', () => {
+  const M = 1_000_000;
+  const setup = (over = {}, spent = 3 * M) => {
+    const cfg = cfgWith({ allowCreate: true, budgetSheet: { ...CONF, minSpendCap: 2 * M }, ...over });
+    const client = fakeClient(cfg, { 778: { id: '778', type: 'campaign', name: CAT, account_id: cfg.accountId, status: 'ACTIVE', spend_cap: String(10 * M), created_time: '2026-12-05T08:00:00+0700' } });
+    const lookup = async (name) => ({ found: true, campaign: name, tab: 'm122026', row: 2, initial: 10 * M, adjusted: 0, additional: 0, total: 10 * M, spent,
+      campaigns: [{ id: '777', name, status: 'PAUSED', spend_cap: 0, spent: 0, created_time: '2026-12-01T08:00:00+0700' }, { id: '778', name, status: 'ACTIVE', spend_cap: 10 * M, spent, created_time: '2026-12-05T08:00:00+0700' }] });
+    return { cfg, client, lookup };
+  };
+  const additional = (cfg, io, amount) => buildBudgetAdditionalPlan({ read: io.read, cfg, month: '2026-12', items: [{ row: 2, amount }], now: NOW });
+  test('thêm 1tr cho dòng: cùng plan có ô sheet và đổi spend_cap camp đang chạy lên tổng mới', async () => {
+    const { cfg, client, lookup } = setup();
+    const io = fakeIO();
+    const plan = await addSpendCapsToSheetPlan(await additional(cfg, io, M), { client, cfg, budgetLookup: lookup, now: NOW });
+    assert.deepEqual(plan.ops.map((o) => o.method === 'SHEET' ? 'sheet' : o.path), ['sheet', '/778']);
+    assert.deepEqual(plan.ops[1].params, { spend_cap: String(11 * M) });
+    assert.equal(plan.kind, undefined);
+    assert.equal(plan.budgets[0].total, 11 * M);
+    assert.equal(plan.budgets[0].total_before, 10 * M);
+    assert.match(plan.description, /đổi spend_cap 1 campaign theo tổng mới/);
+    const md = planMarkdown({ ...plan, plan_id: 'pl_x', status: STATUS.PENDING, expires_at: new Date(NOW + 300_000).toISOString() }, cfg, NOW);
+    assert.equal((md.match(/LINK DUYỆT/g) ?? []).length, 1);
+    assert.match(md, /Sheet ngân sách ghi 1 ô \(tab m122026\) · Campaign điều chỉnh 1/);
+  });
+  test('tổng mới chưa đủ đã chi + 2tr: chỉ ghi sheet, cảnh báo số cần thêm', async () => {
+    const { cfg, client, lookup } = setup({}, 9.5 * M);
+    const io = fakeIO();
+    // đã chi 9,5tr, thêm 1tr => tổng 11tr < 9,5tr + 2tr: Meta không cho sửa, cần thêm ít nhất 500.000 ₫ nữa
+    const plan = await addSpendCapsToSheetPlan(await additional(cfg, io, M), { client, cfg, budgetLookup: lookup, now: NOW });
+    assert.ok(plan.ops.every((o) => o.method === 'SHEET'));
+    assert.match(plan.warnings.join(' '), /Muốn sửa cả spend_cap thì ngân sách tổng phải tăng thêm ít nhất 500\.000 ₫ \(lên 11\.500\.000 ₫\)/);
+  });
+  test('dòng đã có bài trong cùng đề xuất tính spend_cap (skipRows): không tính lại', async () => {
+    const { cfg, client, lookup } = setup();
+    const io = fakeIO();
+    const plan = await addSpendCapsToSheetPlan(await additional(cfg, io, M), { client, cfg, budgetLookup: lookup, now: NOW, skipRows: new Set(['m122026:2']) });
+    assert.equal(plan.kind, 'sheet');
+    assert.equal(plan.ops.length, 1);
+  });
+  test('tài khoản chưa cho tạo mới: giữ plan chỉ ghi sheet như cũ', async () => {
+    const { cfg, client, lookup } = setup({ allowCreate: false });
+    const io = fakeIO();
+    const plan = await addSpendCapsToSheetPlan(await additional(cfg, io, M), { client, cfg, budgetLookup: lookup, now: NOW });
+    assert.equal(plan.kind, 'sheet');
+    assert.equal(plan.ops.length, 1);
   });
 });
 

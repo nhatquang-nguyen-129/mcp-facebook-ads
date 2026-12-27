@@ -224,7 +224,7 @@ export function planCampaignNames(plan) {
     if (/\/campaigns$/.test(op.path ?? '') && op.params?.name) names.add(op.params.name);
     else if (op.target?.type === 'campaign' && op.target.name) names.add(op.target.name);
   }
-  if (plan.parent_campaign?.name) names.add(plan.parent_campaign.name);
+  for (const p of [plan.parent_campaign, ...(plan.parent_campaigns ?? [])]) if (p?.name) names.add(p.name);
   return [...names];
 }
 
