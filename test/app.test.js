@@ -283,3 +283,59 @@ describe('Màn hình Publish thành công', () => {
     assert.deepEqual(planCampaignNames({ ops: [{ path: '/5', target: { type: 'adset' } }] }), []);
   });
 });
+
+describe('Plan ngân sách ghi sheet qua MCP và trang duyệt', () => {
+  test('plan_budget_allocation → trang duyệt hiện bảng ô → Publish ghi sheet', async () => {
+    const { parseBudgetSheet } = await import('../src/budget.js');
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { PATHS } = await import('../src/config.js');
+    const { vnYm } = await import('../src/guard/index.js');
+    const budgetSheet = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'budget-sheet.json'), 'utf8')));
+    const { y, m } = vnYm(Date.now()); // tab tháng hiện tại theo giờ VN: test không phụ thuộc ngày chạy
+    const mm = String(m).padStart(2, '0');
+    const tab = `m${mm}${y}`;
+    const head = ['budget_group', 'region', 'category_level_1', 'track', 'pillar', 'group', 'month', 'platform', 'objective', 'optimization', 'initial_budget', 'adjusted_budget', 'additional_budget'];
+    const tabs = {
+      [tab]: [head, ['KIDS', 'NAT', 'Fashion', 'Category', 'ThoiTrang', 'ThoiTrang', `${y}-${mm}`, 'Facebook', 'Engage', 'PPE', '', '', '']],
+      budget_cap: [['month', 'budget_group', 'platform', 'cap_type', 'cap_budget'], [`${y}-${mm}`, 'KIDS', 'Facebook', 'initial', 5_000_000]],
+    };
+    const writes = [];
+    const sheets = { read: async (t) => tabs[t] ?? null, write: async (u) => writes.push(u) };
+    let srv;
+    await new Promise((resolve) => {
+      srv = createApp({ cfg, store, client, google: fakeGoogle() }).listen(0, resolve);
+    });
+    const port = srv.address().port;
+    srv.close();
+    const c2 = testConfig({ publicUrl: `http://localhost:${port}`, budgetSheet });
+    await new Promise((resolve) => {
+      srv = createApp({ cfg: c2, store, client: fakeClient(c2), google: fakeGoogle(), sheets }).listen(port, resolve);
+    });
+    const oldBase = base;
+    base = c2.publicUrl;
+    try {
+      const t = await connectorToken();
+      const planned = await callTool(t.access_token, 'plan_budget_allocation', { items: [{ row: 2, amount: 3_000_000 }] });
+      assert.ok(!planned.isError, planned.content[0].text);
+      assert.match(planned.content[0].text, new RegExp(`ghi 1 ô trong tab ${tab}`));
+      const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
+      const { cookie } = await webSession();
+      const page = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
+      assert.match(page, /Budget sheet · tab /);
+      assert.match(page, /<td class="r chg">3\.000\.000 ₫<\/td>/);
+      const csrf = page.match(/name="csrf" value="([^"]+)"/)[1];
+      const sha = page.match(/name="sha256" value="([0-9a-f]{64})"/)[1];
+      const ok = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
+      assert.equal(ok.status, 303);
+      assert.deepEqual(writes, [[{ tab, a1: 'K2', value: 3_000_000 }]]);
+      assert.equal((await store.getPlan(planId)).status, 'done');
+      assert.match(await (await get(`/approve/${planId}`, { Cookie: cookie })).text(), /Published 1\/1 changes to the budget sheet/);
+      const report = await callTool(t.access_token, 'report_budget', {});
+      assert.ok(!report.isError, report.content[0].text);
+    } finally {
+      base = oldBase;
+      srv.close();
+    }
+  });
+});

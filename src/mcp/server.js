@@ -10,7 +10,7 @@ import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
 import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
-import { attachBudgets } from '../budget.js';
+import { attachBudgets, readTaxonomy } from '../budget.js';
 import { buildSpendCapPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
 import { budgetMarkdown } from '../core/render.js';
@@ -23,6 +23,18 @@ import {
   savePlan,
 } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
+import {
+  parseMonthArg,
+  budgetOverview,
+  budgetReportMarkdown,
+  suggestAllocation,
+  allocationMarkdown,
+  suggestTransfers,
+  transfersMarkdown,
+  buildBudgetAllocationPlan,
+  buildBudgetTransferPlan,
+  buildBudgetAdditionalPlan,
+} from '../core/budgetsheet.js';
 import { planMarkdown } from '../core/render.js';
 import { startOfDayVN, formatTimeVN } from '../format.js';
 
@@ -63,7 +75,7 @@ const emailOf = (extra) => extra?.authInfo?.extra?.email ?? null;
 const READ = { readOnlyHint: true, openWorldHint: true };
 const PLAN = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 
-export function createMcpServer({ store, client, cfg, budget = null }) {
+export function createMcpServer({ store, client, cfg, budget = null, sheets = null }) {
   const banner = envBanner(cfg);
   const refs = cfg.agent?.refs ?? {};
   const text = (t) => ({ content: [{ type: 'text', text: banner + resolveRuleText(t, refs) }] });
@@ -229,6 +241,107 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     run(async ({ campaign_name, campaign_id }) => budgetMarkdown(budget ? await budget(campaign_name, { campaignIds: campaign_id ? [campaign_id] : [] }) : { campaign: campaign_name, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách (thiếu secret ID sheet hoặc budget-sheet.json).' }))
+  );
+
+  // ---------- quản lý ngân sách trong sheet (mục manage của budget-sheet.json) ----------
+  const sheetIO = () => {
+    if (!sheets || !cfg.budgetSheet?.manage) throw new Error('Chưa cấu hình quản lý ngân sách (secret ID sheet và mục manage của budget-sheet.json).');
+    return sheets;
+  };
+  const monthArg = z.string().regex(/^\d{4}-\d{1,2}$/).optional().describe('Tháng dạng YYYY-MM; bỏ trống = tháng hiện tại (giờ VN)');
+  const rowAmounts = z.array(z.object({ row: z.number().int().min(2), amount: z.number().int().positive() })).min(1).max(200);
+  const SHEET_SCOPE = 'Chỉ dòng của nền tảng và nhóm ngân sách service quản lý; không bao giờ đụng nền tảng khác, không thêm / xoá dòng.';
+
+  registerTool(
+    'report_budget',
+    {
+      title: 'Báo cáo ngân sách theo sheet',
+      description: `Báo cáo ngân sách của tháng từ file ngân sách: trần, đã phân bổ, chưa phân bổ, từng dòng tổng / đã chi trên Meta / còn / dự kiến cuối tháng / số bài đang chạy. Chỉ đọc. ${SHEET_SCOPE} Thiếu tab tháng hay trần thì báo nhắc (không chặn).`,
+      inputSchema: { month: monthArg, filter: z.string().max(100).optional().describe('Lọc dòng theo chữ trong nhãn (ví dụ tên ngành hay vùng)') },
+      annotations: READ,
+    },
+    run(async ({ month, filter }) => budgetReportMarkdown(cfg, await budgetOverview({ read: sheetIO().read, client, cfg, ym: parseMonthArg(month) }), { filter }))
+  );
+
+  registerTool(
+    'suggest_budget_allocation',
+    {
+      title: 'Gợi ý phân bổ ngân sách đầu tháng',
+      description: `Gợi ý số tiền initial cho các dòng còn trống của tháng, chia phần trần initial chưa phân bổ theo lịch sử các tháng trước (tỷ trọng đã phân bổ và số chi thực tế). Chỉ đọc, KHÔNG lập plan. Trình bày gọn; người dùng đồng ý (có thể sửa số) thì gọi plan_budget_allocation. ${SHEET_SCOPE}`,
+      inputSchema: { month: monthArg },
+      annotations: READ,
+    },
+    run(async ({ month }) => allocationMarkdown(cfg, await suggestAllocation({ read: sheetIO().read, client, cfg, ym: parseMonthArg(month) })))
+  );
+
+  registerTool(
+    'suggest_budget_transfers',
+    {
+      title: 'Gợi ý điều chuyển ngân sách trong tháng',
+      description: `Gợi ý điều chuyển giữa các dòng theo tình hình thực tế: dòng dự kiến chi thiếu (tốc độ chi gần đây, ngân sách ngày đang chạy) nhận từ dòng dự kiến dư (ưu tiên dòng không còn bài chạy) hoặc phần trần chưa phân bổ. Chỉ đọc, KHÔNG lập plan. Người dùng đồng ý thì gọi plan_budget_transfer. ${SHEET_SCOPE}`,
+      inputSchema: { month: monthArg },
+      annotations: READ,
+    },
+    run(async ({ month }) => {
+      const ov = await budgetOverview({ read: sheetIO().read, client, cfg, ym: parseMonthArg(month) });
+      return transfersMarkdown(cfg, ov, suggestTransfers(cfg, ov));
+    })
+  );
+
+  registerTool(
+    'read_taxonomy',
+    {
+      title: 'Tra bảng phân loại sản phẩm',
+      description: 'Tra bảng phân loại sản phẩm 3 cấp (ngành, nhóm, pillar, mã ad thực tế, mã chi tiết) trong file ngân sách theo tên sản phẩm, mã hay pillar. Chỉ đọc. Dùng khi đặt tên campaign / ad set (pillar, content).',
+      inputSchema: { query: z.string().max(100).optional().describe('Ví dụ: tã, sữa bột, DPR, AnDam; bỏ trống = số nhóm theo ngành') },
+      annotations: READ,
+    },
+    run(async ({ query }) => readTaxonomy(sheetIO().read, cfg.budgetSheet, { query }))
+  );
+
+  registerTool(
+    'plan_budget_allocation',
+    {
+      title: 'Lập plan phân bổ ngân sách đầu tháng',
+      description: `Lập plan ghi initial vào các dòng còn trống (ô trống hoặc 0) của tháng hiện tại hoặc tháng sau; tổng không vượt trần initial (trần chưa khai báo thì chỉ cảnh báo). Không ghi gì cho tới khi người duyệt; lúc chạy server đọc lại sheet, ô nào đổi thì dừng. ${SHEET_SCOPE}`,
+      inputSchema: { month: monthArg, items: rowAmounts.describe('[{ row: số dòng trong tab, amount: VNĐ }]') },
+      annotations: PLAN,
+    },
+    run(async ({ month, items }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildBudgetAllocationPlan({ read: sheetIO().read, cfg, month, items }), extra);
+    })
+  );
+
+  registerTool(
+    'plan_budget_transfer',
+    {
+      title: 'Lập plan điều chuyển ngân sách',
+      description: `Lập plan điều chuyển ngân sách giữa các dòng (ghi cột adjusted): mỗi khoản trừ dòng nguồn, cộng dòng đích; bỏ from_row = lấy từ phần trần initial chưa phân bổ. Dòng nguồn không được xuống dưới số đã chi. Chỉ tháng hiện tại hoặc tháng sau. ${SHEET_SCOPE}`,
+      inputSchema: {
+        month: monthArg,
+        transfers: z.array(z.object({ from_row: z.number().int().min(2).optional(), to_row: z.number().int().min(2), amount: z.number().int().positive() })).min(1).max(100),
+      },
+      annotations: PLAN,
+    },
+    run(async ({ month, transfers }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildBudgetTransferPlan({ read: sheetIO().read, client, cfg, month, transfers }), extra);
+    })
+  );
+
+  registerTool(
+    'plan_budget_additional',
+    {
+      title: 'Lập plan chia khoản ngân sách xin thêm',
+      description: `Lập plan cộng thêm vào cột additional của các dòng (khoản xin thêm giữa tháng, ngoài trần initial); tổng additional không vượt tổng các dòng trần additional (chưa có thì chỉ cảnh báo, nhắc người dùng ghi khoản xin thêm vào tab trần). ${SHEET_SCOPE}`,
+      inputSchema: { month: monthArg, items: rowAmounts.describe('[{ row, amount: số cộng thêm VNĐ }]') },
+      annotations: PLAN,
+    },
+    run(async ({ month, items }, extra) => {
+      await assertNotHalted();
+      return saveAndShow(await buildBudgetAdditionalPlan({ read: sheetIO().read, cfg, month, items }), extra);
+    })
   );
 
   registerTool(
@@ -415,7 +528,7 @@ export function createMcpServer({ store, client, cfg, budget = null }) {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     run(async ({ plan_id }, extra) => {
-      const r = await applyPlan(store, client, cfg, plan_id, { by: emailOf(extra) });
+      const r = await applyPlan(store, client, cfg, plan_id, { by: emailOf(extra), sheets });
       const doneList = r.done.map((d) => `- ✓ #${d.n} ${d.what} → ${d.id}`).join('\n');
       if (r.ok) return `Hoàn tất ${r.done.length}/${r.total} thao tác.\n${doneList}`;
       return [

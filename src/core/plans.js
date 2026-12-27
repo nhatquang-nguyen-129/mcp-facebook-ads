@@ -53,10 +53,19 @@ export function planHash(record) {
   return createHash('sha256').update(canonical(body)).digest('hex');
 }
 
-/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST. Dùng cho cả lúc lập plan và lúc apply. */
+/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST (plan Meta) hoặc chỉ SHEET (plan ngân sách). Dùng cho cả lúc lập plan và lúc apply. */
 export function validatePlanStructure(plan, cfg) {
   if (!plan || plan.schema_version !== SCHEMA_VERSION || !Array.isArray(plan.ops) || plan.ops.length === 0) throw new Error('Plan sai định dạng.');
   if (String(plan.account_id) !== cfg.accountId) throw new Error('Plan dành cho tài khoản quảng cáo khác cấu hình hiện tại.');
+  // Plan ghi sheet ngân sách (op SHEET) không trộn với thao tác Meta: hai đường apply khác nhau.
+  const sheet = plan.ops[0]?.method === 'SHEET';
+  if (sheet) {
+    plan.ops.forEach((op, i) => {
+      const p = op.params;
+      if (op.method !== 'SHEET' || !p || typeof p.tab !== 'string' || !Number.isInteger(p.row) || typeof p.column !== 'string' || !/^[A-Z]+\d+$/.test(p.a1 ?? '') || op.ref) throw new Error(`Op #${i + 1} sai định dạng.`);
+    });
+    return;
+  }
   const defined = new Set();
   plan.ops.forEach((op, i) => {
     if (op.method !== 'POST' || typeof op.path !== 'string' || !op.params) throw new Error(`Op #${i + 1} sai định dạng.`);

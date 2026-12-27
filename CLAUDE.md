@@ -8,7 +8,7 @@ Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có 
 
 ## Phạm vi
 
-- ĐƯỢC: đọc báo cáo; tạo campaign / adset / ad / adcreative; bật/tắt; đổi ngân sách, bid, targeting, end_time; Campaign spending limit (`spend_cap` của campaign, theo sheet ngân sách).
+- ĐƯỢC: đọc báo cáo; tạo campaign / adset / ad / adcreative; bật/tắt; đổi ngân sách, bid, targeting, end_time; Campaign spending limit (`spend_cap` của campaign, theo sheet ngân sách); sửa 3 cột ngân sách trong sheet ngân sách cho dòng KIDS · Facebook qua plan (campaign.md C29: phân bổ, điều chuyển, bổ sung; không bao giờ chuyển tiền giữa các nền tảng).
 - CẤM TUYỆT ĐỐI: cài đặt tài khoản quảng cáo, thanh toán, funding source, spend_cap của tài khoản,
   người dùng/phân quyền, Business Manager, đăng bài Page, nhắn tin. Không đề xuất cách làm vòng các việc này.
 - Tiền tệ **VND, không có số lẻ**: 1 đơn vị API = 1 VNĐ. Không bao giờ nhân/chia 100. Viết tiền có dấu chấm ngàn: 1.500.000 ₫.
@@ -57,6 +57,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   thêm redirect URI của service main vào Google OAuth client, custom connector `kids-connector-mcp-ads-marketing` trên claude.ai.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
+- [ ] Sheet ngân sách: đổi quyền của service account `sa-runtime-mcp-facebook-ads` thành **Editor** (để ghi plan ngân sách đã duyệt), điền tab `budget_cap` mỗi tháng (dòng `initial` đầu tháng, dòng `additional` khi xin thêm), xoá tab `category_level_2_backup` sau khi kiểm tra.
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
 - [ ] `instagram_id` của Page chính (`cuahangmevabekidsplaza`) còn trống trong `pages.json`: chưa có thì ad của Page chính không gửi tài khoản Instagram (không bắt buộc).
@@ -70,6 +71,8 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Đọc sheet ngân sách (`read_budget`, tự gắn vào mọi plan, trang duyệt hiện tổng / đã chi / còn lại): cấu hình ở `budget-sheet.json`. Chưa thử với sheet thật: tên tab `mMMYYYY`, tên cột ở hàng 1, cột `platform`, định dạng cột `month`. Nhiều dòng khớp thì coi như không tìm thấy. Thẻ ngân sách nằm đầu khung mỗi campaign, gọn: tổng / đã chi / còn lại, cuối thẻ là Eligible hoặc cảnh báo (gần hết khi còn ≤ `low_remaining_pct`, dự kiến vượt, đã vượt, hết tiền); cộng chi mọi campaign cùng dòng (tìm theo tên trên tài khoản) và dự kiến chi đến cuối tháng theo C14 (ad set mới tính riêng). Dòng cuối là đúng một câu (Eligible / Eligible with only …% left / Not eligible due to …). Ngân sách chỉ hiển thị, không chặn gì, kể cả tổng ≤ 0 (C16, người dùng chốt 2026-12-25). Chưa tính camp đã archive khi cộng chi và khi chia spend_cap.
+- [ ] Quản lý ngân sách trong sheet (campaign.md C29, mục `manage` của `budget-sheet.json`): `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `plan_budget_allocation` / `_transfer` / `_additional` (op `SHEET`, guard `src/guard/sheet.js`, apply đọc lại ô rồi ghi một lệnh). Chưa thử với sheet thật: quyền ghi của service account, định dạng ô sau khi ghi (RAW), tốc độ đọc adset cả tài khoản. Chưa tính camp đã archive.
+- [ ] Bảng phân loại: nguồn duy nhất là tab `category_level_2` của file ngân sách, agent tra bằng `read_taxonomy`; `taxonomy-san-pham.md` chỉ còn phần giải thích.
 - [ ] Chưa có tool: `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo số đã chi của các post đang chạy trong camp; `plan_set_budget` chặn đổi trong 48 giờ (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Hạ về 100.000 ₫ khi đuổi kịp vẫn do Claude đề xuất, chưa có lịch tự động.
@@ -87,7 +90,7 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại. Ad set đã tạo mà chưa có ad: người dùng yêu cầu thì gắn bài bằng `plan_post_ads` với `adset_id` (adset.md S25).
 
-Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `review_spend`, `get_plan`) không cần duyệt.
+Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `read_taxonomy`, `review_spend`, `get_plan`) không cần duyệt.
 
 ## Cấm với agent
 

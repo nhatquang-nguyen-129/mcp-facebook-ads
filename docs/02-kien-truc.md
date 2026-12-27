@@ -187,12 +187,15 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
 | `read_post(url_or_id)` | Không | Định dạng, công khai, thuộc Page nào (ad.md A8–A10) |
 | `read_budget(campaign_name)` | Không | Dòng ngân sách trong sheet: tổng, đã chi, còn lại |
+| `report_budget(month?)`, `suggest_budget_allocation(month?)`, `suggest_budget_transfers(month?)` | Không | Ngân sách của nhóm và nền tảng service quản lý trong sheet: trần, đã phân bổ, đã chi, dự kiến; gợi ý phân bổ đầu tháng và điều chuyển (rule business, KidsPlaza campaign.md C29) |
+| `read_taxonomy(query?)` | Không | Tra bảng phân loại sản phẩm ở tab taxonomy của file ngân sách |
+| `plan_budget_allocation`, `plan_budget_transfer`, `plan_budget_additional` | Không | Plan ghi sheet ngân sách (op `SHEET`): chỉ 3 cột ngân sách, dòng của nền tảng + nhóm được quản lý, tháng hiện tại / tháng sau, trong trần; lúc chạy đọc lại ô, đổi thì dừng (guard `src/guard/sheet.js`) |
 | `review_spend(campaign_id)` | Không | Chi tiêu tháng từng ad set của một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19); không lập plan |
 | `plan_set_status`, `plan_set_budget`, `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
 | `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
 | `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |
 | `get_plan(plan_id)` | Không | Xem bảng và trạng thái |
-| `apply_plan(plan_id)` | **Có** | Chỉ chạy khi đủ điều kiện mục 4.3 |
+| `apply_plan(plan_id)` | **Có** | Chỉ chạy khi đủ điều kiện mục 4.3; plan ngân sách thì ghi sheet thay vì Meta |
 
 Không có tool cho: duyệt plan, `halt`/`panic`, đọc hay đổi secret, đổi trần, đổi rule. Những việc đó chỉ con người làm.
 
@@ -201,8 +204,8 @@ Không có tool cho: duyệt plan, `halt`/`panic`, đọc hay đổi secret, đ�
 ```
 1. Người   : (Project KidsPlaza Ads) "set ads bài <link> cho Bỉm, 500.000 ₫/ngày"
 2. Claude  : get_rules → read_post → list_campaigns → hỏi lại chỗ thiếu (ngành, camp nào…)
-3. Claude  : plan_… → server chạy guard + policy → lưu plan → trả bảng + link /approve/<plan_id>
-4. Claude  : trình bảng trong chat, nêu cảnh báo, nhắc bấm link duyệt
+3. Claude  : plan_… → server chạy guard + policy → lưu plan → trả bản gọn + link /approve/<plan_id>
+4. Claude  : tóm tắt 1–3 dòng, nêu cảnh báo, link duyệt ở dòng cuối (chi tiết nằm trên trang duyệt)
 5. Người   : chạm link (phiên đăng nhập giữ 30 ngày) → đọc tóm tắt và thẻ thay đổi (do server dựng, không phải Claude)
              → chạm "Duyệt và chạy"
 6. Server  : duyệt → kiểm tra 4.3 → gửi Meta → trang hiện kết quả ngay

@@ -1,5 +1,5 @@
 {
-  "_note": "Cấu hình máy đọc file ngân sách (campaign.md C15, C25; naming mục 1). ID của sheet nằm ở Secret Manager (…_budget_account_id_…), không ghi ở đây. Service account của Cloud Run phải được share quyền xem sheet.",
+  "_note": "Cấu hình máy đọc và ghi file ngân sách (campaign.md C15, C25, C29; naming mục 1). ID của sheet nằm ở Secret Manager (…_budget_account_id_…), không ghi ở đây. Service account của Cloud Run phải được share quyền chỉnh sửa (Editor) để ghi plan ngân sách đã duyệt.",
   "tab": "m{MM}{YYYY}",
   "header_row": 1,
   "filters": {
@@ -55,5 +55,70 @@
     "initial": "initial_budget",
     "adjusted": "adjusted_budget",
     "additional": "additional_budget"
+  },
+  "manage": {
+    "_note": "Quản lý ngân sách trong sheet (campaign.md C29): báo cáo, gợi ý và lập plan phân bổ / điều chuyển / bổ sung. Service chỉ đọc, ghi dòng có platform_column bằng giá trị trong filters (Facebook) và budget_group thuộc budget_groups; không bao giờ chuyển tiền giữa các nền tảng. Chỉ ghi 3 cột budget_columns, chỉ tab tháng hiện tại hoặc tháng sau, không thêm / xoá dòng.",
+    "platform_column": "platform",
+    "group_column": "budget_group",
+    "budget_groups": [
+      "KIDS"
+    ],
+    "label_columns": [
+      "region",
+      "category_level_1",
+      "track",
+      "pillar",
+      "group",
+      "optimization"
+    ],
+    "protected_tabs": [
+      "budget_cap",
+      "category_level_2",
+      "Taxonomy"
+    ],
+    "cap": {
+      "_note": "Tab trần ngân sách: mỗi dòng một khoản. cap_type initial = trần phân bổ đầu tháng (initial_budget + adjusted_budget của mọi dòng không vượt tổng các dòng initial); additional = khoản xin thêm giữa tháng (additional_budget không vượt tổng các dòng additional, cộng dồn).",
+      "tab": "budget_cap",
+      "columns": {
+        "month": "month",
+        "budget_group": "budget_group",
+        "platform": "platform",
+        "cap_type": "cap_type",
+        "amount": "cap_budget"
+      },
+      "types": {
+        "initial": "initial",
+        "additional": "additional"
+      }
+    },
+    "history_months": 3,
+    "_history_months": "Số tháng trước dùng để gợi ý phân bổ đầu tháng.",
+    "history_spend_pct": 50,
+    "_history_spend_pct": "Tỷ trọng số chi thực tế trên Meta khi gợi ý phân bổ; phần còn lại theo tỷ trọng đã phân bổ trong sheet.",
+    "round_to": 100000,
+    "transfer": {
+      "pace_days": 7,
+      "_pace_days": "Số ngày gần nhất (trong tháng) để tính tốc độ chi.",
+      "buffer_pct": 10,
+      "_buffer_pct": "Phần đệm giữ lại ở mỗi dòng (theo % ngân sách tổng) khi tính dư / thiếu.",
+      "min_transfer": 500000,
+      "_min_transfer": "Khoản điều chuyển nhỏ hơn mức này thì không gợi ý."
+    },
+    "max_ops_per_plan": 200
+  },
+  "taxonomy": {
+    "_note": "Bảng phân loại sản phẩm 3 cấp (taxonomy-san-pham.md giải thích cách dùng). Người dùng sửa trực tiếp trên sheet; agent tra bằng read_taxonomy, không bao giờ ghi.",
+    "tab": "category_level_2",
+    "show_columns": [
+      "category_level_1",
+      "category_level_2_code",
+      "category_level_2_name",
+      "pillar",
+      "ad_code_actual",
+      "ad_code",
+      "category_level_3_name",
+      "category_level_3_name_en"
+    ],
+    "max_rows": 60
   }
 }

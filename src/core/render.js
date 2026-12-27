@@ -49,7 +49,8 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
     `Trạng thái: **${STATUS_VI[st] ?? st}** · hết hạn ${formatTimeVN(plan.expires_at)} · ${plan.ops.length} thao tác · tiền VND (1 đơn vị API = 1 ₫)`,
   ];
   const g = planSections(plan);
-  for (const sec of [...SECTIONS, { key: 'other', title: 'Khác' }]) {
+  for (const sec of [...SECTIONS, { key: 'other', title: plan.kind === 'sheet' ? 'Sheet ngân sách' : 'Khác' }]) {
+    if (plan.kind === 'sheet' && sec.key !== 'other') continue;
     const items = [...g[sec.key].create, ...g[sec.key].update].map(({ r }) => ({ ...r, action: r.action === 'Tạo' ? 'Tạo mới' : `Điều chỉnh: ${r.action}` }));
     if (sec.key === 'other' && !items.length) continue;
     lines.push('', `**${sec.title}**`);
@@ -66,6 +67,36 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   return lines.join('\n');
 }
 
+/** Tổng trước → sau so với trần của plan ghi sheet, mỗi loại trần một dòng. */
+function sheetTotalsVi(plan) {
+  const t = plan.sheet?.totals;
+  const c = plan.sheet?.caps ?? {};
+  if (!t) return [];
+  const line = (name, [a, b], cap) => (a === b ? null : `${name}: ${formatVnd(a)} → ${formatVnd(b)} / trần ${cap === null || cap === undefined ? 'chưa khai báo' : formatVnd(cap)}`);
+  return [line('Đã phân bổ (initial + adjusted)', t.pool, c.initial), line('Đã bổ sung (additional)', t.additional, c.additional)].filter(Boolean);
+}
+
+/** Trang duyệt của plan ghi sheet ngân sách: bảng ô sẽ ghi (dòng, cột, cũ → mới) và tổng so với trần. */
+export function sheetPlanHtml(plan) {
+  const t = plan.sheet?.totals;
+  const c = plan.sheet?.caps ?? {};
+  const cap = (v) => (v === null || v === undefined ? 'Not set' : escapeHtml(formatVnd(v)));
+  const tot = t
+    ? `<div class="kv"><span>Allocated (initial + adjusted)</span><b>${escapeHtml(formatVnd(t.pool[0]))} → ${escapeHtml(formatVnd(t.pool[1]))}</b><span>Initial cap</span><b>${cap(c.initial)}</b>
+<span>Additional</span><b>${escapeHtml(formatVnd(t.additional[0]))} → ${escapeHtml(formatVnd(t.additional[1]))}</b><span>Additional cap</span><b>${cap(c.additional)}</b></div>`
+    : '';
+  const body = plan.ops
+    .map((op) => {
+      const p = op.params;
+      const d = p.new - p.old;
+      return `<tr><td class="r">${escapeHtml(p.row)}</td><td>${escapeHtml(String(op.summary?.object ?? '').replace(/^Dòng \d+ /, '').replace(/^"|"$/g, ''))}</td><td><code>${escapeHtml(p.column)}</code></td><td class="r">${escapeHtml(formatVnd(p.old))}</td><td class="r chg">${escapeHtml(formatVnd(p.new))}</td><td class="r">${d > 0 ? '+' : ''}${escapeHtml(formatVnd(d))}</td></tr>`;
+    })
+    .join('');
+  return `<section class="panel info info-sheet"><h2>Budget sheet · tab ${escapeHtml(plan.sheet?.tab ?? '')}</h2>${tot}</section>
+<section class="panel sheet-ops"><h2>${plan.ops.length} ${plan.ops.length === 1 ? 'cell' : 'cells'} to write</h2><div class="tw"><table class="st"><thead><tr><th>Row</th><th>Line</th><th>Column</th><th>Old</th><th>New</th><th>Δ</th></tr></thead><tbody>${body}</tbody></table></div>
+<div class="soft">Before writing, the server re-reads the sheet and stops without writing anything if any of these cells or rows changed.</div></section>`;
+}
+
 /** Bản gọn của plan chờ duyệt. Link duyệt luôn ở dòng cuối, nổi bật; Claude chép nguyên dòng này xuống cuối câu trả lời. */
 function planMarkdownShort(plan, cfg) {
   const g = planSections(plan);
@@ -79,7 +110,9 @@ function planMarkdownShort(plan, cfg) {
     }
     parts.push(`${sec.title} ${[c ? `tạo mới ${c}` : '', u ? `điều chỉnh ${u}` : ''].filter(Boolean).join(', ')}`);
   }
+  if (plan.kind === 'sheet') parts.splice(0, parts.length, `ghi ${plan.ops.length} ô trong tab ${plan.sheet?.tab ?? '?'}`);
   const lines = [`**PLAN ${plan.plan_id}**: ${plan.description}`, `Chờ duyệt · ${plan.ops.length} thao tác: ${parts.join(' · ')}`];
+  if (plan.kind === 'sheet') lines.push(...sheetTotalsVi(plan));
   const sum = planSummary(plan);
   if (sum && plan.ops.some((o) => o.summary?.action !== 'Tạo')) lines.push(`Thay đổi: ${sum}`);
   for (const b of budgetsOf(plan)) lines.push(budgetShort(b));
@@ -306,6 +339,7 @@ const FIELD_EN = { spend_cap: 'campaign spending limit', status: 'status', daily
  * Ví dụ "New: 1 campaign, 1 ad set, 1 ad" hoặc "Edited: 1 ad set (daily budget)". Creative đi kèm ad nên không đếm riêng.
  */
 export function planHeadline(plan) {
+  if (plan.kind === 'sheet') return `Update ${plan.ops.length} budget ${plan.ops.length === 1 ? 'cell' : 'cells'} in tab ${plan.sheet?.tab ?? '?'}`;
   const g = planSections(plan);
   const count = (kind) =>
     Object.keys(COUNT_NOUN)

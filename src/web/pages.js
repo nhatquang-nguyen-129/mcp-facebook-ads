@@ -7,7 +7,7 @@ import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeEN, startOfDayVN } from '../format.js';
-import { planHeadline, planHtmlInfo, planHtmlSections, STATUS_EN } from '../core/render.js';
+import { planHeadline, planHtmlInfo, planHtmlSections, sheetPlanHtml, STATUS_EN } from '../core/render.js';
 import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
@@ -140,6 +140,7 @@ details.tree:not([open]){padding-bottom:12px}.lv-h .lvl{font-size:14px;padding:3
 .grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin:14px 0 8px}.lv-h+.grp{margin-top:10px}
 .none{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 .soft{background:var(--amber-bg);color:var(--amber);border-radius:6px;padding:8px 10px;font-size:14px}
+.tw{overflow-x:auto}.st{border-collapse:collapse;width:100%;font-size:13px}.st th,.st td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}.st td.r,.st th:nth-child(n+4){text-align:right}.st td:nth-child(2){white-space:normal;min-width:160px}.st .chg{font-weight:700}
 .op-budget .kv{font-size:14px}.bst{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:13px;font-weight:600;color:#444950}.bst i{width:8px;height:8px;border-radius:50%;flex:none;background:#8a8d91}.bst-ok i{background:var(--green)}.bst-warn{color:#b26b00}.bst-warn i{background:#f0a400}.bst-bad{color:var(--red)}.bst-bad i{background:var(--red)}.grp-warn{color:#b26b00!important}.grp-bad{color:var(--red)!important}.info .kv{margin-top:0;font-size:14px}.bname{font-weight:600;font-size:13px;margin:10px 0 6px;overflow-wrap:anywhere}.bname:first-of-type{margin-top:0}.neg{color:var(--red)!important}
 /* Bấm Publish: phủ mờ màn hình và quay vòng chờ đến khi server chạy xong plan */
 .ov{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(240,242,245,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}.ov[hidden]{display:none}
@@ -245,7 +246,7 @@ function applyMessage(r) {
   return { kind: 'bad', text: `STOPPED at change #${r.failedAt}/${r.total}: ${r.error}. ${r.done.length} changes were published; the remaining changes were NOT run.` };
 }
 
-export function createWebRouter({ cfg, store, client }) {
+export function createWebRouter({ cfg, store, client, sheets = null }) {
   const r = express.Router();
   // Môi trường thử: dải cảnh báo đầu mọi trang và tiền tố tiêu đề, để người duyệt không nhầm với tài khoản thật.
   const isTest = cfg.environment && cfg.environment !== 'prod';
@@ -345,7 +346,7 @@ export function createWebRouter({ cfg, store, client }) {
     }
     const resultBox = plan.result
       ? st === STATUS.DONE
-        ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to Meta.</div>`
+        ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to ${plan.kind === 'sheet' ? 'the budget sheet' : 'Meta'}.</div>`
         : `<div class="alert bad">Result: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
       : '';
     const nonce = st === STATUS.PENDING || st === STATUS.APPROVED ? randomBytes(12).toString('base64') : null;
@@ -364,8 +365,8 @@ export function createWebRouter({ cfg, store, client }) {
 <span>Request</span><code>${escapeHtml(plan.plan_id)}</code>
 <span>Created</span><b>${escapeHtml(formatTimeEN(plan.created_at))} by ${escapeHtml(plan.requested_by ?? '?')}</b>
 <span>Signed in as</span><b>${escapeHtml(req.userEmail)}</b></div></section>
-${planHtmlInfo(plan, await accountInfo())}
-${planHtmlSections(plan)}
+${plan.kind === 'sheet' ? sheetPlanHtml(plan) : `${planHtmlInfo(plan, await accountInfo())}
+${planHtmlSections(plan)}`}
 ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}
 ${resultBox}
@@ -402,7 +403,7 @@ ${plan.approval ? `<div class="alert ok">Approved by ${escapeHtml(plan.approval.
     }
     // Plan đã được người này duyệt: chạy ngay. applyPlan tự kiểm tra kill switch, giới hạn/ngày, hash, hạn, preflight.
     try {
-      const result = await applyPlan(store, client, cfg, id, { by: req.userEmail });
+      const result = await applyPlan(store, client, cfg, id, { by: req.userEmail, sheets });
       if (!result.ok) return fail(200, 'Terminated', applyMessage(result).text);
       return res.redirect(303, `${back}?published=1`);
     } catch (e) {

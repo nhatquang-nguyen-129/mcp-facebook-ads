@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { GoogleAuth } from 'google-auth-library';
 import { formatVnd } from './guard/index.js';
+import { mdTable } from './format.js';
 
 function bad(msg) {
   throw new Error(`budget-sheet.json: ${msg}`);
@@ -51,6 +52,14 @@ export function parseBudgetSheet(json) {
     if (!Object.keys(values).length) bad('suggest_tracks.values trống.');
     suggest = Object.freeze({ column: str(st.column, 'suggest_tracks.column'), values: Object.freeze(values) });
   }
+  const manage = parseManage(json.manage, filters);
+  let taxonomy = null;
+  if (json.taxonomy) {
+    const t = json.taxonomy;
+    const show = t.show_columns;
+    if (!Array.isArray(show) || !show.length) bad('taxonomy.show_columns phải là danh sách cột.');
+    taxonomy = Object.freeze({ tab: str(t.tab, 'taxonomy.tab'), showColumns: Object.freeze(show.map((c, i) => str(c, `taxonomy.show_columns[${i}]`))), maxRows: intIn(t.max_rows, 60, 1, 500, 'taxonomy.max_rows') });
+  }
   const minCap = json.min_spend_cap ?? null;
   if (minCap !== null && (!Number.isSafeInteger(minCap) || minCap <= 0)) bad('min_spend_cap phải là số nguyên VNĐ dương.');
   return Object.freeze({
@@ -67,6 +76,50 @@ export function parseBudgetSheet(json) {
     suggestTracks: suggest,
     filters: Object.freeze(filters),
     budgetColumns: Object.freeze({ initial: str(bc.initial, 'budget_columns.initial'), adjusted: str(bc.adjusted, 'budget_columns.adjusted'), additional: str(bc.additional, 'budget_columns.additional') }),
+    manage,
+    taxonomy,
+  });
+}
+
+const intIn = (v, def, lo, hi, where) => {
+  const x = v ?? def;
+  if (!Number.isInteger(x) || x < lo || x > hi) bad(`${where} phải là số nguyên từ ${lo} đến ${hi}.`);
+  return x;
+};
+
+/**
+ * Mục manage của budget-sheet.json: quản lý ngân sách trong sheet (báo cáo, phân bổ, điều chuyển, bổ sung).
+ * Không có mục này => các tool quản lý ngân sách tắt. Nền tảng của service lấy từ filters[platform_column]: chỉ đọc / ghi dòng của nền tảng đó.
+ */
+function parseManage(m, filters) {
+  if (m === undefined || m === null) return null;
+  if (typeof m !== 'object' || Array.isArray(m)) bad('manage phải là object.');
+  const cap = m.cap ?? bad('thiếu manage.cap.');
+  const cc = cap.columns ?? bad('thiếu manage.cap.columns.');
+  const capColumns = Object.freeze(Object.fromEntries(['month', 'budget_group', 'platform', 'cap_type', 'amount'].map((k) => [k, str(cc[k], `manage.cap.columns.${k}`)])));
+  const ct = cap.types ?? bad('thiếu manage.cap.types.');
+  const platformColumn = str(m.platform_column, 'manage.platform_column');
+  const pf = filters.find((x) => x.column === platformColumn);
+  if (!pf) bad(`manage.platform_column (${platformColumn}) phải có trong filters để service chỉ đụng tới dòng của một nền tảng.`);
+  if (!Array.isArray(m.budget_groups) || !m.budget_groups.length) bad('manage.budget_groups phải là danh sách.');
+  const t = m.transfer ?? {};
+  return Object.freeze({
+    capTab: str(cap.tab, 'manage.cap.tab'),
+    capColumns,
+    capTypes: Object.freeze({ initial: str(ct.initial, 'manage.cap.types.initial'), additional: str(ct.additional, 'manage.cap.types.additional') }),
+    groupColumn: str(m.group_column, 'manage.group_column'),
+    platformColumn,
+    platform: pf.value,
+    budgetGroups: Object.freeze(m.budget_groups.map((g, i) => str(g, `manage.budget_groups[${i}]`))),
+    labelColumns: Object.freeze((m.label_columns ?? []).map((c, i) => str(c, `manage.label_columns[${i}]`))),
+    protectedTabs: Object.freeze((m.protected_tabs ?? []).map((c, i) => str(c, `manage.protected_tabs[${i}]`))),
+    historyMonths: intIn(m.history_months, 3, 1, 12, 'manage.history_months'),
+    historySpendPct: intIn(m.history_spend_pct, 50, 0, 100, 'manage.history_spend_pct'),
+    roundTo: intIn(m.round_to, 100_000, 1, 100_000_000, 'manage.round_to'),
+    bufferPct: intIn(t.buffer_pct, 10, 0, 100, 'manage.transfer.buffer_pct'),
+    minTransfer: intIn(t.min_transfer, 500_000, 0, 1_000_000_000, 'manage.transfer.min_transfer'),
+    paceDays: intIn(t.pace_days, 7, 1, 31, 'manage.transfer.pace_days'),
+    maxOpsPerPlan: intIn(m.max_ops_per_plan, 200, 1, 1000, 'manage.max_ops_per_plan'),
   });
 }
 
@@ -78,8 +131,8 @@ export function loadBudgetSheet(rulesDir) {
 }
 
 /** Đọc một tab bằng Sheets API với service account của Cloud Run (ADC). Tab không có => null. */
-export function createSheetsFetcher(sheetId) {
-  const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'] });
+export function createSheetsFetcher(sheetId, { scopes = ['https://www.googleapis.com/auth/spreadsheets.readonly'] } = {}) {
+  const auth = new GoogleAuth({ scopes });
   return async (tab) => {
     const client = await auth.getClient();
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${encodeURIComponent(`'${tab}'`)}?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING`;
@@ -94,10 +147,31 @@ export function createSheetsFetcher(sheetId) {
   };
 }
 
-const norm = (v) => String(v ?? '').trim();
+/**
+ * Đọc và ghi sheet ngân sách cho plan ngân sách đã được người duyệt. Chỉ ghi giá trị ô (values:batchUpdate, RAW), không thêm / xoá dòng hay tab.
+ * Giới hạn ô nào được ghi nằm ở guard (src/guard/sheet.js), kiểm tra lại ngay trước khi gọi hàm này.
+ */
+export function createSheetsIO(sheetId) {
+  const scopes = ['https://www.googleapis.com/auth/spreadsheets'];
+  const read = createSheetsFetcher(sheetId, { scopes });
+  const auth = new GoogleAuth({ scopes });
+  async function write(updates) {
+    const client = await auth.getClient();
+    const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values:batchUpdate`;
+    try {
+      const r = await client.request({ url, method: 'POST', data: { valueInputOption: 'RAW', data: updates.map((u) => ({ range: `'${u.tab}'!${u.a1}`, values: [[u.value]] })) } });
+      return { updated: r.data?.totalUpdatedCells ?? null };
+    } catch (e) {
+      throw new Error(`Không ghi được file ngân sách (${e.response?.status ?? 'lỗi mạng'}): kiểm tra service account đã được share quyền chỉnh sửa (Editor).`);
+    }
+  }
+  return { read, write };
+}
+
+export const norm = (v) => String(v ?? '').trim();
 
 /** "2026-12", "2026-12-01", "12/2026", "01/12/2026" → { y, m }. */
-function yearMonth(v) {
+export function yearMonth(v) {
   const s = norm(v);
   let m = s.match(/^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/);
   if (m) return { y: Number(m[1]), m: Number(m[2]) };
@@ -106,7 +180,7 @@ function yearMonth(v) {
   return null;
 }
 
-function amount(v) {
+export function amount(v) {
   if (v === undefined || v === null || v === '') return 0;
   if (typeof v === 'number') return Math.round(v);
   const s = String(v).replace(/[.,\s₫đ]/g, '');
@@ -130,7 +204,7 @@ function fold(v) {
 const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Ngày VN dạng YYYY-MM-DD. */
-function vnDate(ms) {
+export function vnDate(ms) {
   return new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
 }
 
@@ -480,4 +554,31 @@ export function allocateSpendCaps(b, { targetId = null, newCampaign = null, minC
   const listed = [...out.rows.map((r) => `${r.id} ${r.on ? 'bật' : 'tắt'} tính ${fmt(r.counted)} (${r.basis === 'cap' ? 'spend_cap' : 'đã chi'})`)];
   if (listed.length) out.notes.push(`Camp cùng dòng ngân sách: ${listed.join('; ')}.`);
   return out;
+}
+
+/**
+ * Tra bảng phân loại sản phẩm (tab taxonomy của file ngân sách, người dùng quản lý; repo chỉ giữ phần giải thích).
+ * query: chữ cần tìm (không phân biệt hoa thường, dấu) trong mọi cột hiển thị. Không có query: số nhóm theo cột đầu tiên.
+ */
+export async function readTaxonomy(read, conf, { query = '' } = {}) {
+  const t = conf?.taxonomy;
+  if (!t) throw new Error('Chưa cấu hình bảng phân loại (mục taxonomy của budget-sheet.json).');
+  const values = await read(t.tab);
+  if (values === null) return `Không có tab ${t.tab} trong file ngân sách.`;
+  const header = (values[0] ?? []).map(norm);
+  const idx = t.showColumns.map((c) => header.indexOf(c));
+  const missing = t.showColumns.filter((_, i) => idx[i] < 0);
+  if (missing.length) return `Tab ${t.tab} thiếu cột: ${missing.join(', ')}.`;
+  const rows = values.slice(1).map((r) => idx.map((i) => norm(r[i]))).filter((r) => r.some(Boolean));
+  const q = fold(query).trim();
+  if (!q) {
+    const by = new Map();
+    for (const r of rows) by.set(r[0], (by.get(r[0]) ?? 0) + 1);
+    return [`Bảng phân loại (tab ${t.tab}): ${rows.length} nhóm.`, ...[...by].map(([k, n]) => `- ${k || '(trống)'}: ${n}`), 'Truyền query (tên sản phẩm, mã, pillar…) để xem chi tiết.'].join('\n');
+  }
+  const hit = rows.filter((r) => r.some((v) => fold(v).includes(q)));
+  if (!hit.length) return `Không có nhóm nào khớp "${query}" trong tab ${t.tab}.`;
+  const cols = t.showColumns.map((c, i) => ({ key: String(i), label: c }));
+  const shown = hit.slice(0, t.maxRows).map((r) => Object.fromEntries(r.map((v, i) => [String(i), v])));
+  return [`${hit.length} nhóm khớp "${query}" (tab ${t.tab})${hit.length > t.maxRows ? `, hiện ${t.maxRows} nhóm đầu: thu hẹp query` : ''}:`, '', mdTable(shown, cols)].join('\n');
 }
