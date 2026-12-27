@@ -28,7 +28,7 @@ const STATUS_VI = {
 function rows(plan) {
   return plan.ops.map((op, i) => {
     const s = op.summary || {};
-    return { n: i + 1, action: s.action, object: s.object, field: s.field, old: s.old, new: s.new, note: [s.note, op.force ? 'FORCE' : ''].filter(Boolean).join(' ') };
+    return { n: i + 1, action: s.action, object: s.object, field: s.field, old: s.old, new: s.new, note: s.note ?? '' };
   });
 }
 
@@ -38,7 +38,7 @@ export function approveUrl(cfg, planId) {
 
 /**
  * Kết quả plan cho Claude. Plan đang chờ duyệt: bản GỌN (chi tiết từng trường đã có trên trang duyệt, Claude không chép lại):
- * mô tả, số thao tác mỗi phần, thay đổi chính, ngân sách một dòng, FORCE và cảnh báo, rồi link duyệt ở dòng cuối.
+ * mô tả, số thao tác mỗi phần, thay đổi chính, ngân sách một dòng, cảnh báo, rồi link duyệt ở dòng cuối.
  * Plan đã duyệt / đã chạy / bị từ chối (get_plan): bản đầy đủ kèm kết quả.
  */
 export function planMarkdown(plan, cfg, now = Date.now()) {
@@ -59,7 +59,6 @@ export function planMarkdown(plan, cfg, now = Date.now()) {
   }
   const budgets = budgetsOf(plan);
   if (budgets.length) lines.push('', ...budgets.map((b) => `- ${budgetMarkdown(b)}`));
-  if (plan.ops.some((o) => o.force)) lines.push('', '⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push('', ...plan.warnings.map((w) => `⚠️ ${w}`));
   if (plan.notes?.length) lines.push('', 'Mặc định đã áp theo rule (chỉ thông báo):', ...plan.notes.map((n) => `- ℹ️ ${n}`));
   if (plan.approval) lines.push('', `Duyệt bởi ${plan.approval.by} lúc ${formatTimeVN(plan.approval.at)}.`);
@@ -116,7 +115,6 @@ function planMarkdownShort(plan, cfg) {
   const sum = planSummary(plan);
   if (sum && plan.ops.some((o) => o.summary?.action !== 'Tạo')) lines.push(`Thay đổi: ${sum}`);
   for (const b of budgetsOf(plan)) lines.push(budgetShort(b));
-  if (plan.ops.some((o) => o.force)) lines.push('⚠️ Plan có thao tác **FORCE** (vượt bước tăng ngân sách).');
   if (plan.warnings?.length) lines.push(...plan.warnings.map((w) => `⚠️ ${w}`));
   lines.push(
     '',
@@ -327,7 +325,7 @@ function opCard(op, n, o, isCreate, plan, creative = null) {
   const id = !isCreate && o.id ? `<div class="fid">ID ${escapeHtml(o.id)}</div>` : '';
   const note = !isCreate && op.summary?.note && !/^Δ/.test(op.summary.note) ? `<div class="op-note">${escapeHtml(NOTE_EN[op.summary.note] ?? op.summary.note)}</div>` : '';
   return `<div class="op">
-<div class="op-h">${status ? statusDot(status) : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}${op.force ? '<span class="force">FORCE</span>' : ''}</div>
+<div class="op-h">${status ? statusDot(status) : `<span class="lvl lvl-${cls}">${escapeHtml(o.level ?? 'Object')}</span>`}</div>
 ${fields.map(fieldHtml).join('')}${id}${note}</div>`;
 }
 

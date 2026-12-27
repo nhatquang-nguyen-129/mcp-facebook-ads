@@ -109,7 +109,6 @@ h1{font-size:20px;font-weight:700;margin:8px 0 6px;line-height:1.3;overflow-wrap
 .fv.chg{background:#fff;border-color:var(--blue);display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;color:var(--text)}
 .fid{margin-top:8px;font-size:12px;color:var(--muted)}.op-note{margin-top:8px;font-size:13px;color:var(--muted)}
 .stt{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:#444950}.stt i{width:8px;height:8px;border-radius:50%;background:#8a8d91}.stt-on i{background:var(--green)}
-.force{font-size:12px;font-weight:700;color:var(--red);background:var(--red-bg);padding:2px 6px;border-radius:4px}
 details.panel summary{cursor:pointer;font-weight:600;font-size:14px}details.panel ul{margin:10px 0 0;padding-left:18px}details.panel li{margin:4px 0;font-size:14px;color:#444950}
 .row{display:block;color:inherit}.row:hover{text-decoration:none;border-color:#b0b3b8}
 .row .op-name{margin:6px 0 4px}
@@ -326,7 +325,6 @@ export function createWebRouter({ cfg, store, client, sheets = null }) {
     }
     // Cảnh báo về bảng ngân sách đã nằm ở phần Ngân sách nên không lặp lại ở đây.
     const warnings = [
-      ...(plan.ops.some((o) => o.force) ? ['This plan includes a FORCE change (budget increase above the step limit).'] : []),
       ...(plan.warnings || []).filter((w) => !/dòng ngân sách|bảng ngân sách/.test(w)),
     ];
     const csrf = csrfToken(cfg, req.userEmail, `approve:${plan.plan_id}`);

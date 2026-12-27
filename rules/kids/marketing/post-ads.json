@@ -229,6 +229,11 @@
       "_note": "adset.md S18 d: không đọc được số đã chi của các post trong camp (ví dụ Meta giới hạn số lần gọi) thì ước theo ngày đặt trong tháng: mức chuẩn + step cho mỗi step_days ngày đã qua, tối đa max. Ví dụ ngày 1–5: 100.000 ₫, ngày 6–10: 150.000 ₫, ngày 11–15: 200.000 ₫…",
       "step_days": 5,
       "step": 50000
+    },
+    "under_delivery": {
+      "_note": "adset.md S26: tối ưu chi tiêu hằng ngày. Bài chạy đủ số ngày mà trung bình chi các ngày trọn gần nhất dưới pct% ngân sách ngày thì không tiêu hết: không gợi ý tăng (tăng cũng không chi thêm), chỉ cảnh báo kèm gợi ý điều chuyển phần dư.",
+      "days": 3,
+      "pct": 70
     }
   },
   "late_start_hour": 20

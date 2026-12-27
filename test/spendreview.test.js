@@ -34,12 +34,12 @@ describe('reviewAdsets', () => {
     const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 300_000, 1_960_000)], now: NOW });
     assert.equal(row(r, '3').amount, 100_000);
   });
-  test('post ở mức chuẩn tụt xa: gợi ý mức đuổi theo S18, nhắc bước tăng của guard', () => {
+  test('post ở mức chuẩn tụt xa: gợi ý mức đuổi theo S18, không giới hạn bước tăng', () => {
     const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('2', 100_000, 2_000_000), a('4', 100_000, 300_000)], now: NOW });
     const x = row(r, '4'); // mức chung 1.433.333 (trung bình 3 post ở chuẩn), thiếu 1.133.333 → 100k + /7 → 300.000
     assert.equal(x.kind, 'raise');
     assert.equal(x.amount, 300_000);
-    assert.match(x.advice, /force/);
+    assert.doesNotMatch(x.advice, /force/);
   });
   test('ad set mới tạo / agent vừa đổi chưa đủ 48 giờ: ghi giờ được đổi', () => {
     const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 250_000, 2_050_000, { lastAgentChange: '2026-12-19T03:00:00.000Z' })], now: NOW });

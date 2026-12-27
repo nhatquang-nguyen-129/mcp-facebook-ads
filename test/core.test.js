@@ -39,10 +39,11 @@ describe('Lập plan', () => {
     assert.match(full, /1\.000\.000 ₫/);
     assert.match(full, /1\.100\.000 ₫/);
   });
-  test('guard chặn ngay lúc lập plan: bước tăng > 20%, camp ngoài Category', async () => {
+  test('guard chặn ngay lúc lập plan: vượt trần ngày, camp ngoài Category; không giới hạn bước tăng', async () => {
     const cfg = testConfig();
     const client = fakeClient(cfg);
-    await rejectsCode(buildSetBudgetPlan(client, cfg, '555', 1_300_000), 'BUDGET_STEP');
+    await buildSetBudgetPlan(client, cfg, '555', 2_000_000); // 1.000.000 → 2.000.000 (+100%): được
+    await rejectsCode(buildSetBudgetPlan(client, cfg, '555', 2_000_001), 'BUDGET_CAP');
     await rejectsCode(buildSetBudgetPlan(client, cfg, '888', 1_000_000), 'OUT_OF_SCOPE');
   });
 });
@@ -109,7 +110,7 @@ describe('Apply', () => {
   test('dữ liệu trên Meta đổi sau khi duyệt => preflight chặn, plan rejected', async () => {
     const { store, client, cfg, rec } = await setup();
     await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
-    client.db['555'].daily_budget = '800000'; // giờ 1.100.000 là tăng 37,5%
+    client.db['555'].name = 'Ad set bị chuyển'; client.db['555'].campaign_name = 'Camp khác'; // giờ ad set không còn thuộc camp được phép
     await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_REJECTED');
     assert.equal(client.posts.length, 0);
     assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.REJECTED);
@@ -237,9 +238,9 @@ describe('Apply: tạo ad đối chiếu Page của bài với track của camp 
       ...base,
       action: 'create-post-ad',
       ops: [
-        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000', targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } } }, force: false },
-        { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId, url_tags: cfg.adDefaults.urlTags, contextual_multi_ads: { enroll_status: 'OPT_OUT' } }, force: false },
-        { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' }, tracking_specs: cfg.adDefaults.trackingSpecs }, force: false },
+        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000', targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } } } },
+        { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId, url_tags: cfg.adDefaults.urlTags, contextual_multi_ads: { enroll_status: 'OPT_OUT' } } },
+        { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' }, tracking_specs: cfg.adDefaults.trackingSpecs } },
       ],
     };
     const rec = await savePlan(store, cfg, plan, { requestedBy: OWNER });
@@ -291,12 +292,11 @@ describe('Link duyệt ở cuối kết quả plan', async () => {
     assert.match(last, /^\*\*👉 LINK DUYỆT \(HẾT HẠN [^)]+\): http:\/\/localhost:8080\/approve\/pl_\S+\*\*$/);
     assert.equal(md.match(/\/approve\//g).length, 1);
   });
-  test('plan chờ duyệt trả bản gọn: không bảng, không mặc định, vẫn giữ FORCE và cảnh báo', async () => {
+  test('plan chờ duyệt trả bản gọn: không bảng, không mặc định, vẫn giữ cảnh báo', async () => {
     const { rec, cfg } = await setup();
-    const md = planMarkdown({ ...rec, warnings: ['Camp đang tắt'], notes: ['UTM mặc định'], ops: rec.ops.map((o) => ({ ...o, force: true })) }, cfg);
+    const md = planMarkdown({ ...rec, warnings: ['Camp đang tắt'], notes: ['UTM mặc định'], }, cfg);
     assert.doesNotMatch(md, /\| # \||UTM mặc định/);
     assert.match(md, /⚠️ Camp đang tắt/);
-    assert.match(md, /FORCE/);
     assert.ok(md.split('\n').length <= 12, md);
   });
   test('plan đã duyệt hay đã chạy thì không còn link duyệt', async () => {

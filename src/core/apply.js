@@ -62,7 +62,7 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
     try {
       let target;
       if (/^\/\d+$/.test(op.path)) target = await client.fetchTarget(op.path.slice(1), { expect: op.target?.type });
-      assertWriteAllowed({ method: op.method, path: op.path, params: op.params, force: !!op.force }, { config: gcfg, target, now: now(), adLink: adLinks[i] });
+      assertWriteAllowed({ method: op.method, path: op.path, params: op.params }, { config: gcfg, target, now: now(), adLink: adLinks[i] });
       targets[i] = target;
     } catch (e) {
       problems.push(`#${i + 1}: ${e.message}`);
@@ -84,7 +84,7 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
     try {
       await assertNotHalted(store); // kill switch bật giữa chừng => dừng ngay
       params = resolveRefs(op.params, refs);
-      const res = await client.postGuarded(op.path, params, { target: targets[i], force: !!op.force, adLink: adLinks[i] });
+      const res = await client.postGuarded(op.path, params, { target: targets[i], adLink: adLinks[i] });
       if (op.ref && res.id) refs[op.ref] = String(res.id);
       await store.appendAction({ ...entry, payload: params, result: { ok: true, response: res } });
       done.push({ n: i + 1, id: String(res.id || op.path.slice(1)), what: op.summary?.object ?? op.path });

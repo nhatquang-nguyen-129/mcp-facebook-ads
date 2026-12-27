@@ -199,7 +199,6 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
 | `META_MAX_DAILY_BUDGET` | | `2000000` | Trần ngân sách ngày (VNĐ), cũng là trần `bid_amount`. `0` = không giới hạn |
-| `META_MAX_BUDGET_STEP_PCT` | | `20` | Bước tăng ngân sách tối đa (%) của ad set có sẵn; giảm không giới hạn. `0` = không giới hạn |
 | `META_API_VERSION` | | `v24.0` | Phiên bản Graph API |
 | `PLAN_TTL_MINUTES` | | `5` | Link duyệt (và plan) hết hạn sau số phút này kể từ lúc lập plan |
 | `MAX_APPLIES_PER_DAY` | | `20` | Số plan apply tối đa mỗi ngày |
@@ -223,7 +222,7 @@ Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 2. Claude mở trang đăng nhập Google: chọn email trong `ALLOWED_EMAILS`.
 3. Tạo **Project** "KidsPlaza Ads", phần hướng dẫn (instructions) ghi ngắn:
    > Trước khi lập plan, gọi get_rules. Mọi thay đổi: plan → trình bảng → đưa link duyệt →
-   > tôi bấm "Duyệt và chạy" trên trang duyệt → khi tôi quay lại, get_plan để báo kết quả. Không tự đặt force.
+   > tôi bấm "Duyệt và chạy" trên trang duyệt → khi tôi quay lại, get_plan để báo kết quả.
 4. Bật connector trong Project. Từ đây dùng được trên app điện thoại.
 
 Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho tới khi `check` không còn cảnh báo đỏ.

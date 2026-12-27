@@ -6,7 +6,7 @@ import { guardConfig } from '../src/config.js';
 import { createClient } from '../src/meta.js';
 import { TEST_POSTADS, TEST_NAME_SHAPE } from './helpers.js';
 
-const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'], postAds: TEST_POSTADS });
+const CFG = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'], postAds: TEST_POSTADS });
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|12|PPE|Category|SuaBot|SuaBot';
 const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|12|PPE|Local|HoChiMinh|SuaBot';
 const camp = (name, over = {}) => ({ id: '555', type: 'campaign', name, account_id: '111222333', daily_budget: '1000000', ...over });
@@ -22,9 +22,9 @@ describe('Phạm vi agent', () => {
   });
   test('code không gắn cứng track nào: thiếu account.json tracks hoặc cấu trúc tên => chặn mọi thao tác theo track', () => {
     assert.deepEqual(AGENT_SCOPE.tracks, []);
-    const noTracks = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, postAds: TEST_POSTADS });
+    const noTracks = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, namePrefix: '[AI]', allowActivate: true, postAds: TEST_POSTADS });
     assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'ACTIVE' } }, { config: noTracks, target: camp(CAT) }), (e) => e.code === 'OUT_OF_SCOPE' && /account\.json tracks/.test(e.message));
-    const noShape = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'] });
+    const noShape = guardConfig({ accountId: '111222333', maxDailyBudget: 2_000_000, namePrefix: '[AI]', allowActivate: true, accountTracks: ['Category'] });
     assert.throws(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { status: 'ACTIVE' } }, { config: noShape, target: camp(CAT) }), (e) => e.code === 'OUT_OF_SCOPE' && /campaign_name/.test(e.message));
   });
   test('đọc track theo cấu trúc tên của business, có / không có đuôi cũ', () => {
@@ -49,8 +49,7 @@ describe('Phạm vi agent', () => {
   test('ad set thuộc camp track khác, hoặc không rõ camp, bị chặn', () => {
     for (const n of [LOCAL, 'Camp cũ', undefined]) rejects(() => update(adset(n), { daily_budget: 1_000_000 }));
   });
-  test('trần và bước ngân sách vẫn áp dụng', () => {
-    rejects(() => update(adset(CAT), { daily_budget: 1_300_000 }), 'BUDGET_STEP');
+  test('trần ngân sách vẫn áp dụng', () => {
     rejects(() => update(adset(CAT, { daily_budget: '1900000' }), { daily_budget: 2_100_000 }), 'BUDGET_CAP');
   });
   test('fetchTarget trả tên campaign chứa ad set (fetch giả, không gọi mạng)', async (t) => {

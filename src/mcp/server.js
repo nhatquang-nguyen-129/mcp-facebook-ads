@@ -13,10 +13,12 @@ import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
 import { attachBudgets, readTaxonomy } from '../budget.js';
 import { buildSpendCapPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
+import { optimizeSpend, optimizeMarkdown, GOALS } from '../core/optimize.js';
 import { budgetMarkdown } from '../core/render.js';
 import {
   buildSetStatusPlan,
   buildSetBudgetPlan,
+  buildSetBudgetsPlan,
   buildRenameCampaignPlan,
   buildCreatePlan,
   loadTemplate,
@@ -46,7 +48,7 @@ export function instructions(cfg) {
   return `${ctx}Vận hành Meta Ads (VND, 1 đơn vị API = 1 ₫, giờ Asia/Saigon).
 Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
-2. Gọi plan_* (không ghi gì lên Meta). Trả lời NGẮN: 1–3 dòng tóm tắt plan làm gì (từ dòng "Thay đổi", tiền có dấu chấm ngàn), nêu rõ FORCE và mọi cảnh báo ⚠️. KHÔNG dựng bảng hay chép lại chi tiết từng trường: trang duyệt đã hiện đủ.
+2. Gọi plan_* (không ghi gì lên Meta). Trả lời NGẮN: 1–3 dòng tóm tắt plan làm gì (từ dòng "Thay đổi", tiền có dấu chấm ngàn), nêu rõ mọi cảnh báo ⚠️. KHÔNG dựng bảng hay chép lại chi tiết từng trường: trang duyệt đã hiện đủ.
 3. Đưa link duyệt cho người dùng (mỗi plan một link riêng, hết hạn sau ${cfg?.planTtlMinutes ?? 5} phút kể từ lúc lập plan; quá hạn thì lập plan mới).
    Link duyệt đặt ở CUỐI CÙNG câu trả lời, riêng một dòng, chép nguyên dòng "👉 LINK DUYỆT …" mà plan trả về (in đậm, chữ hoa);
    không chèn link vào giữa câu, không nhắc link ở chỗ khác, sau dòng đó không viết thêm gì.
@@ -59,7 +61,6 @@ Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy 
 soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
 Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
 để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
-Không dùng force nếu người dùng chưa yêu cầu rõ việc vượt bước tăng ngân sách cho đúng đối tượng đó.
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
 Nếu server báo ĐÃ DỪNG KHẨN CẤP: dừng mọi việc và báo người dùng.${cfg?.agent?.instructions ? `\n${cfg.agent.instructions}` : ''}`;
 }
@@ -225,6 +226,27 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
       annotations: READ,
     },
     run(async ({ campaign_id }) => spendReviewMarkdown(await reviewCampaignSpend(client, cfg, store, campaign_id), cfg.postAds.budgetSuggestion))
+  );
+
+  const filterKeys = cfg.budgetSheet ? cfg.budgetSheet.match.map((x) => x.column) : [];
+  registerTool(
+    'optimize_spend',
+    {
+      title: 'Tối ưu chi tiêu quảng cáo',
+      description:
+        'Tối ưu ngân sách ngày các bài đang chạy, mục tiêu chi tiêu đều giữa các bài trong mỗi camp (barem budget_suggestion của rule). ' +
+        'Không nêu camp hay thành phần tên thì quét mọi camp đang chạy của tháng thuộc các track agent được làm. ' +
+        'Bài không tiêu hết ngân sách hay dòng ngân sách dự kiến vượt tổng: chỉ cảnh báo kèm gợi ý điều chuyển, không chặn. ' +
+        'Chỉ đọc, KHÔNG lập plan. Trình bày gọn; người dùng đồng ý thì gọi plan_set_budget với items (một plan cho mọi ad set).' +
+        (filterKeys.length ? ` Lọc theo thành phần tên campaign: ${filterKeys.join(', ')}.` : ''),
+      inputSchema: {
+        goal: z.enum(GOALS).optional().describe('Mục tiêu tối ưu; hiện chỉ có spend (mặc định)'),
+        campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ một campaign'),
+        filters: z.record(z.string(), z.string()).optional().describe('Ví dụ { "category_level_1": "Nutrition" }'),
+      },
+      annotations: READ,
+    },
+    run(async ({ goal, campaign_id, filters }) => optimizeMarkdown(cfg, await optimizeSpend({ client, cfg, store, sheets, goal: goal ?? 'spend', campaignId: campaign_id ?? null, filters: filters ?? {} })))
   );
 
   registerTool(
@@ -440,21 +462,31 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     {
       title: 'Lập plan đổi ngân sách ngày',
       description:
-        'Lập plan đổi ngân sách NGÀY của ad set (VNĐ, số nguyên). Tăng quá bước cho phép (META_MAX_BUDGET_STEP_PCT, mặc định 20%, 0 = không giới hạn) bị chặn, trừ khi force = true; ' +
-        'chỉ đặt force khi người dùng yêu cầu rõ ràng cho đúng ad set này. ' +
+        'Lập plan đổi ngân sách NGÀY của một hoặc nhiều ad set (VNĐ, số nguyên) trong MỘT plan, một link duyệt: một ad set thì truyền adset_id + amount_vnd, nhiều ad set (ví dụ sau optimize_spend) thì truyền items. ' +
+        'Không giới hạn bước tăng; chỉ bị trần ngân sách ngày của tài khoản. ' +
         'Ad set mới tạo hoặc agent vừa đổi ngân sách chưa đủ số giờ tối thiểu của rule (min_change_hours) thì bị từ chối; ' +
         'chỉ đặt allow_within_min_hours = true khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này. Không ghi gì lên Meta.',
       inputSchema: {
-        adset_id: z.string().regex(/^\d+$/),
-        amount_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ví dụ 600000 hoặc "600.000"'),
-        force: z.boolean().optional(),
+        adset_id: z.string().regex(/^\d+$/).optional(),
+        amount_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ví dụ 600000 hoặc "600.000"'),
         allow_within_min_hours: z.boolean().optional().describe('Chỉ khi người dùng yêu cầu rõ đổi ngân sách sớm cho đúng ad set này'),
+        items: z
+          .array(z.object({ adset_id: z.string().regex(/^\d+$/), amount_vnd: z.union([z.number().int().positive(), z.string()]), allow_within_min_hours: z.boolean().optional() }))
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Nhiều ad set trong một plan; khi có thì bỏ adset_id / amount_vnd'),
       },
       annotations: PLAN,
     },
-    run(async ({ adset_id, amount_vnd, force, allow_within_min_hours }, extra) => {
+    run(async ({ adset_id, amount_vnd, allow_within_min_hours, items }, extra) => {
       await assertNotHalted();
-      return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { force: !!force, store, allowWithinMinHours: !!allow_within_min_hours }), extra);
+      if (items) {
+        if (adset_id || amount_vnd !== undefined) throw new Error('Truyền items hoặc adset_id + amount_vnd, không cả hai.');
+        return saveAndShow(await buildSetBudgetsPlan(client, cfg, items, { store }), extra);
+      }
+      if (!adset_id || amount_vnd === undefined) throw new Error('Thiếu adset_id và amount_vnd (hoặc items).');
+      return saveAndShow(await buildSetBudgetPlan(client, cfg, adset_id, amount_vnd, { store, allowWithinMinHours: !!allow_within_min_hours }), extra);
     })
   );
 

@@ -125,7 +125,7 @@ export function softWarnings(conf, state, caps, ym, { needAdditional = false } =
 // ---------- đọc Meta ----------
 
 /** Thành phần khớp của tên campaign (theo match_columns) nếu tên đúng cấu trúc và đúng tháng; không thì null. */
-function matchOfName(conf, name, ym) {
+export function matchOfName(conf, name, ym) {
   const p = String(name ?? '').split('|');
   if (p.length !== conf.segments || Number(p[conf.yearIndex]) !== ym.y || conf.months.indexOf(p[conf.monthIndex]) + 1 !== ym.m) return null;
   return conf.match.map((x) => p[x.index]).join('|');
@@ -492,7 +492,6 @@ function cellOp(conf, state, r, kind, value, action, note = '') {
     path: `sheet:${state.tab}!${a1}`,
     params: { tab: state.tab, row: r.row, column, a1, old: r.cells[kind], new: value },
     key: r.key,
-    force: false,
     summary: { action, object: `Dòng ${r.row} "${r.label}"`, field: column, old: formatVnd(r.cells[kind]), new: formatVnd(value), note },
   };
 }

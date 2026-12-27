@@ -402,7 +402,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const capOps = [];
   for (const c of alloc.caps.filter((x) => x.id)) {
     const t = await client.fetchTarget(c.id, { expect: 'campaign' });
-    const op = { method: 'POST', path: `/${t.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(t) };
+    const op = { method: 'POST', path: `/${t.id}`, params: { spend_cap: String(c.new) }, target: snapshot(t) };
     assertWriteAllowed(op, { config: gcfg, target: t, now });
     op.summary = { action: 'Đổi spend cap', object: `Campaign "${t.name}" (${t.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng{rule:spend_cap_update}' : 'camp chưa có spend_cap{rule:spend_cap}' };
     capOps.push(op);
@@ -416,7 +416,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   }
   const ops = [];
   if (!existing) {
-    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(live ? live.campaignParams : {}), ...(newCap ? { spend_cap: String(newCap.new) } : {}), status }, force: false });
+    ops.push({ ref: 'campaign', method: 'POST', path: `/act_${cfg.accountId}/campaigns`, params: { name: campaignName, objective: obj.objective, ...pa.campaignParams, ...(live ? live.campaignParams : {}), ...(newCap ? { spend_cap: String(newCap.new) } : {}), status } });
   }
   const { optimization_goal, ...optExtra } = opt;
   ops.push({
@@ -439,7 +439,6 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     },
     // chỉ để trang duyệt hiện tên tỉnh và tên advertiser, không gửi Meta
     display: { locations: `${locCode}: ${provinces.map((x) => x.name).join(', ')}`, ...(cfg.adDefaults?.regulationIdentitiesLabel ? { transparency: cfg.adDefaults.regulationIdentitiesLabel } : {}) },
-    force: false,
   });
   ops.push({
     ref: 'creative',
@@ -452,7 +451,6 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       contextual_multi_ads: { enroll_status: 'OPT_OUT' },
       ...(igId ? { instagram_user_id: igId } : {}),
     },
-    force: false,
   });
   ops.push({
     ref: 'ad',
@@ -465,7 +463,6 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       ...(trackingSpecs ? { tracking_specs: trackingSpecs } : {}),
       status,
     },
-    force: false,
   });
 
   const structure = oneAdPerAdsetProblems(ops);
@@ -614,7 +611,6 @@ export async function buildAttachPostPlan(client, cfg, opts) {
         contextual_multi_ads: { enroll_status: 'OPT_OUT' },
         ...(igId ? { instagram_user_id: igId } : {}),
       },
-      force: false,
     },
     {
       ref: 'ad',
@@ -627,7 +623,6 @@ export async function buildAttachPostPlan(client, cfg, opts) {
         ...(trackingSpecs ? { tracking_specs: trackingSpecs } : {}),
         status,
       },
-      force: false,
     },
   ];
   const structure = oneAdPerAdsetProblems(ops);
