@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.3.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_1x`, version `1.4.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -80,7 +80,7 @@ Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, 
 - **Token và ID tài khoản quảng cáo chỉ đi qua Secret Manager** (quyết định của người dùng 2026-12-22): không ghi vào repo, không gõ
   vào terminal hay tham số lệnh, không đặt làm biến môi trường dạng chữ thường của Cloud Run.
 - Page ID và Instagram ID không bí mật (quyết định 2026-12-23): nằm trong `rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}/pages.json` cùng track được dùng mỗi Page.
-- `META_API_VERSION` và các trần (`META_MAX_DAILY_BUDGET`, `META_MAX_BUDGET_STEP_PCT`) không bí mật: là biến môi trường của Cloud Run,
+- `META_API_VERSION` và các trần (`META_MAX_DAILY_BUDGET`, `META_MAX_LIFETIME_BUDGET`; không còn bước tăng ngân sách) không bí mật: là biến môi trường của Cloud Run,
   đổi phải deploy lại, giống v1 chỉ đọc từ `.env`.
 - **Không chạy server trên máy khi phát triển:** `npm test` giả lập Meta, Google và Firestore; thử thật thì dùng môi trường test trên
   Cloud Run (BM dự phòng). Không chạy `gcloud auth application-default login` (ghi đè đăng nhập của project khác trên máy). Không còn file `.env`.
@@ -128,7 +128,7 @@ Plan v2 là **một document trong Firestore** thay cho file JSON + `plans/.inde
   "account_id": "…",                             // act_ id, đối chiếu với biến môi trường lúc apply
   "action": "set-budget",
   "description": "Đổi ngân sách ngày ad set … 500.000 ₫ → 600.000 ₫",
-  "ops": [ /* giữ nguyên cấu trúc v1: method, path, params, ref, summary, force */ ],
+  "ops": [ /* giữ nguyên cấu trúc v1: method, path, params, ref, summary */ ],
   "warnings": [ "…" ],                           // cảnh báo của policy (vd. Đồ chơi, STORE+NAT) để hiện trong bảng
   "sha256": "…",                                 // băm của bản chuẩn hoá {context, policy_version, account_id, ops}
   "status": "pending_approval",
@@ -187,12 +187,16 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | `list_campaigns(filter)` | Không | Lệnh còn thiếu ở v1 |
 | `read_post(url_or_id)` | Không | Định dạng, công khai, thuộc Page nào (ad.md A8–A10) |
 | `read_budget(campaign_name)` | Không | Dòng ngân sách trong sheet: tổng, đã chi, còn lại |
+| `report_budget(month?)`, `suggest_budget_allocation(month?)`, `suggest_budget_transfers(month?)` | Không | Ngân sách của nhóm và nền tảng service quản lý trong sheet: trần, đã phân bổ, đã chi, dự kiến; gợi ý phân bổ đầu tháng và điều chuyển (rule business, KidsPlaza campaign.md C29) |
+| `read_taxonomy(query?)` | Không | Tra bảng phân loại sản phẩm ở tab taxonomy của file ngân sách |
+| `plan_budget_allocation`, `plan_budget_transfer`, `plan_budget_additional` | Không | Plan ghi sheet ngân sách (op `SHEET`): chỉ 3 cột ngân sách, dòng của nền tảng + nhóm được quản lý, tháng hiện tại / tháng sau, trong trần; lúc chạy đọc lại ô, đổi thì dừng (guard `src/guard/sheet.js`) |
+| `optimize_spend(goal?, campaign_id?, filters?)` | Không | Tối ưu chi tiêu hằng ngày nhiều camp (rule business, KidsPlaza adset.md S26): gợi ý ngân sách ngày, cảnh báo bài không tiêu hết / dự kiến vượt tổng kèm gợi ý điều chuyển |
 | `review_spend(campaign_id)` | Không | Chi tiêu tháng từng ad set của một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19); không lập plan |
-| `plan_set_status`, `plan_set_budget`, `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
+| `plan_set_status`, `plan_set_budget` (một hoặc nhiều ad set), `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
 | `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
 | `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |
 | `get_plan(plan_id)` | Không | Xem bảng và trạng thái |
-| `apply_plan(plan_id)` | **Có** | Chỉ chạy khi đủ điều kiện mục 4.3 |
+| `apply_plan(plan_id)` | **Có** | Chỉ chạy khi đủ điều kiện mục 4.3; plan ngân sách thì ghi sheet thay vì Meta |
 
 Không có tool cho: duyệt plan, `halt`/`panic`, đọc hay đổi secret, đổi trần, đổi rule. Những việc đó chỉ con người làm.
 
@@ -201,8 +205,8 @@ Không có tool cho: duyệt plan, `halt`/`panic`, đọc hay đổi secret, đ�
 ```
 1. Người   : (Project KidsPlaza Ads) "set ads bài <link> cho Bỉm, 500.000 ₫/ngày"
 2. Claude  : get_rules → read_post → list_campaigns → hỏi lại chỗ thiếu (ngành, camp nào…)
-3. Claude  : plan_… → server chạy guard + policy → lưu plan → trả bảng + link /approve/<plan_id>
-4. Claude  : trình bảng trong chat, nêu cảnh báo, nhắc bấm link duyệt
+3. Claude  : plan_… → server chạy guard + policy → lưu plan → trả bản gọn + link /approve/<plan_id>
+4. Claude  : tóm tắt 1–3 dòng, nêu cảnh báo, link duyệt ở dòng cuối (chi tiết nằm trên trang duyệt)
 5. Người   : chạm link (phiên đăng nhập giữ 30 ngày) → đọc tóm tắt và thẻ thay đổi (do server dựng, không phải Claude)
              → chạm "Duyệt và chạy"
 6. Server  : duyệt → kiểm tra 4.3 → gửi Meta → trang hiện kết quả ngay

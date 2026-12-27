@@ -13,7 +13,7 @@ import { TEST_PAGES, TEST_AD_DEFAULTS, TEST_POSTADS, CAT } from './helpers.js';
 import { parsePages } from '../src/pages.js';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
-const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true }, postAds: TEST_POSTADS };
+const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true }, postAds: TEST_POSTADS };
 
 describe('Template tin-nhan-chi-nhanh', () => {
   const tpl = JSON.parse(readFileSync(join(ROOT, 'rules/kids/marketing/templates/tin-nhan-chi-nhanh.json'), 'utf8'));

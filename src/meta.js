@@ -143,8 +143,8 @@ export function createClient(cfg) {
   }
 
   /** Lệnh ghi duy nhất. Guard chạy ngay trước khi gửi, không có đường vòng. */
-  async function postGuarded(path, params, { target, force = false, emergency = false, adLink } = {}) {
-    assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency, adLink });
+  async function postGuarded(path, params, { target, emergency = false, adLink } = {}) {
+    assertWriteAllowed({ method: 'POST', path, params }, { config: guardConfig(cfg), target, emergency, adLink });
     return request('POST', path, params);
   }
 

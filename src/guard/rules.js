@@ -259,24 +259,6 @@ function checkBudgetCap(field, amount, params, target, cfg, now) {
   }
 }
 
-function checkBudgetStep(field, amount, target, cfg, force) {
-  if (cfg.maxStepPct === null) return; // META_MAX_BUDGET_STEP_PCT = 0: không giới hạn bước tăng (trần tiền vẫn áp dụng)
-  const raw = target?.[field];
-  const current = raw === undefined || raw === null || raw === '' ? 0 : Number(raw);
-  if (!current) {
-    if (!force) fail('BUDGET_NO_CURRENT', `Đối tượng hiện không có ${field} (đọc từ API) — không tính được % thay đổi. Cần --force.`);
-    return;
-  }
-  if (amount <= current) return; // giảm thì tự do; chỉ tăng mới bị giới hạn bước
-  const pct = ((amount - current) / current) * 100;
-  if (pct > cfg.maxStepPct + 1e-9 && !force) {
-    fail(
-      'BUDGET_STEP',
-      `${field}: ${formatVnd(current)} → ${formatVnd(amount)} (${pct.toFixed(1)}%) vượt bước tăng tối đa ${cfg.maxStepPct}%. Cần --force.`
-    );
-  }
-}
-
 /**
  * Campaign spending limit (campaign.md C6, C19, C22): số nguyên VNĐ dương, không nhỏ hơn mức tối thiểu Meta cho phép (minSpendCap từ rule).
  * Không có trần theo file ngân sách (người dùng chốt 2026-12-25): limit chỉ giới hạn chi, đặt cao hơn sheet không làm chi nhiều hơn.
@@ -326,7 +308,6 @@ function checkGuardConfig(cfg) {
   const okCap = (v) => v === null || (Number.isSafeInteger(v) && v > 0);
   if (!cfg || !okCap(cfg.maxDailyBudget)) fail('CONFIG', 'maxDailyBudget không hợp lệ.');
   if (cfg.maxLifetimeBudget !== undefined && !okCap(cfg.maxLifetimeBudget)) fail('CONFIG', 'maxLifetimeBudget không hợp lệ.');
-  if (!okCap(cfg.maxStepPct)) fail('CONFIG', 'maxStepPct không hợp lệ.');
   if (typeof cfg.namePrefix !== 'string' || cfg.namePrefix.trim() === '') fail('CONFIG', 'namePrefix trống.');
   if (cfg.pageIds !== undefined && (!Array.isArray(cfg.pageIds) || cfg.pageIds.some((id) => typeof id !== 'string' || !/^\d+$/.test(id)))) {
     fail('CONFIG', 'pageIds phải là mảng ID chỉ gồm chữ số.');
@@ -338,8 +319,8 @@ function checkGuardConfig(cfg) {
 /**
  * Kiểm tra một lệnh ghi. Ném GuardError nếu không được phép.
  *
- * req: { method, path, params, force? }
- * ctx: { config: { accountId, maxDailyBudget, maxStepPct, namePrefix, minSpendCap?, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, createActive?, scope },
+ * req: { method, path, params } (không có bước tăng ngân sách: trần ngân sách ngày là giới hạn duy nhất về số tiền, người dùng chốt 2026-12-27)
+ * ctx: { config: { accountId, maxDailyBudget, namePrefix, minSpendCap?, pageIds?, pagesByTrack?, pageInstagram?, urlTags?, trackingSpecs?, allowActivate?, createActive?, scope },
  *        adLink?: { campaignName, objectStoryId } | { problem } — bắt buộc khi tạo ad (core/adlink.js),
  *        emergency?: true chỉ do panic truyền vào,
  *        target?: { id, type, account_id, name, daily_budget, lifetime_budget, start_time, end_time, stop_time },
@@ -349,7 +330,7 @@ export function assertWriteAllowed(req, ctx) {
   const cfg = ctx?.config;
   checkGuardConfig(cfg);
   const now = ctx.now ?? Date.now();
-  const { method, path, params, force = false } = req ?? {};
+  const { method, path, params } = req ?? {};
 
   if (method !== 'POST') fail('FORBIDDEN_METHOD', `Phương thức ${method} bị cấm (chỉ POST theo allowlist).`);
   if (!params || typeof params !== 'object' || Array.isArray(params)) fail('INVALID_PARAMS', 'Payload phải là object.');
@@ -455,7 +436,6 @@ export function assertWriteAllowed(req, ctx) {
     if (!(f in params)) continue;
     const amount = parseVnd(params[f], f);
     checkBudgetCap(f, amount, params, target, cfg, now);
-    checkBudgetStep(f, amount, target, cfg, force);
   }
   if ('bid_amount' in params) {
     const bid = parseVnd(params.bid_amount, 'bid_amount');

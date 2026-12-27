@@ -124,7 +124,7 @@ describe('Giới hạn số lần gọi của Meta', () => {
     ));
   test('lệnh ghi bị giới hạn: không tự gửi lại', () =>
     withFetch([LIMIT, { id: '1' }], async (urls) => {
-      const c = createClient({ ...cfg, accountId: '111', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]' });
+      const c = createClient({ ...cfg, accountId: '111', maxDailyBudget: 2_000_000, namePrefix: '[AI]' });
       await assert.rejects(c.postGuarded('/act_111/campaigns', {}, {}), () => true);
       assert.ok(urls.filter((u) => u.method === 'POST').length <= 1);
     }));

@@ -27,11 +27,12 @@ const DEC = { y: 2026, m: 12, cap: 2_000_000 };
 
 describe('post-ads.json budget_suggestion', () => {
   test('bản trong rules: chuẩn 100.000, tối đa 400.000, làm tròn 50.000, đuổi 7 ngày, post ngắn 1.000.000, chặn 48 giờ', () => {
-    assert.deepEqual({ ...S, unknownSpend: { ...S.unknownSpend } }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48, unknownSpend: { stepDays: 5, step: 50_000 } });
+    assert.deepEqual({ ...S, unknownSpend: { ...S.unknownSpend }, underDelivery: { ...S.underDelivery } }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48, unknownSpend: { stepDays: 5, step: 50_000 }, underDelivery: { days: 3, pct: 70 } });
   });
   test('từ chối cấu hình sai; không khai báo thì null', () => {
     assert.throws(() => postAds((j) => { j.budget_suggestion.max = 50_000; }), /max/);
     assert.throws(() => postAds((j) => { j.budget_suggestion.catch_up_days = 0; }), /catch_up_days/);
+    assert.throws(() => postAds((j) => { j.budget_suggestion.under_delivery.pct = 100; }), /under_delivery.pct/);
     assert.equal(postAds((j) => { delete j.budget_suggestion; }).budgetSuggestion, null);
   });
 });

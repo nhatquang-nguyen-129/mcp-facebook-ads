@@ -32,14 +32,18 @@ describe('Lập plan', () => {
     assert.match(rec.plan_id, /^pl_\d{8}T\d{6}_[0-9a-f]{12}$/);
     assert.equal(rec.ops[0].params.daily_budget, '1100000'); // VND: không nhân 100
     const md = planMarkdown(rec, cfg);
-    assert.match(md, /1\.000\.000 ₫/);
-    assert.match(md, /1\.100\.000 ₫/);
+    assert.match(md, /ngân sách ngày \+100\.000 ₫/); // bản gọn: thay đổi chính, chi tiết cũ → mới nằm trên trang duyệt
+    assert.doesNotMatch(md, /\| Cũ \|/);
     assert.match(md, /http:\/\/localhost:8080\/approve\/pl_/);
+    const full = planMarkdown({ ...rec, status: 'done' }, cfg); // get_plan sau khi chạy: bản đầy đủ
+    assert.match(full, /1\.000\.000 ₫/);
+    assert.match(full, /1\.100\.000 ₫/);
   });
-  test('guard chặn ngay lúc lập plan: bước tăng > 20%, camp ngoài Category', async () => {
+  test('guard chặn ngay lúc lập plan: vượt trần ngày, camp ngoài Category; không giới hạn bước tăng', async () => {
     const cfg = testConfig();
     const client = fakeClient(cfg);
-    await rejectsCode(buildSetBudgetPlan(client, cfg, '555', 1_300_000), 'BUDGET_STEP');
+    await buildSetBudgetPlan(client, cfg, '555', 2_000_000); // 1.000.000 → 2.000.000 (+100%): được
+    await rejectsCode(buildSetBudgetPlan(client, cfg, '555', 2_000_001), 'BUDGET_CAP');
     await rejectsCode(buildSetBudgetPlan(client, cfg, '888', 1_000_000), 'OUT_OF_SCOPE');
   });
 });
@@ -106,7 +110,7 @@ describe('Apply', () => {
   test('dữ liệu trên Meta đổi sau khi duyệt => preflight chặn, plan rejected', async () => {
     const { store, client, cfg, rec } = await setup();
     await approvePlan(store, rec.plan_id, { by: OWNER, sha256: rec.sha256 });
-    client.db['555'].daily_budget = '800000'; // giờ 1.100.000 là tăng 37,5%
+    client.db['555'].name = 'Ad set bị chuyển'; client.db['555'].campaign_name = 'Camp khác'; // giờ ad set không còn thuộc camp được phép
     await rejectsCode(applyPlan(store, client, cfg, rec.plan_id), 'PLAN_REJECTED');
     assert.equal(client.posts.length, 0);
     assert.equal((await store.getPlan(rec.plan_id)).status, STATUS.REJECTED);
@@ -218,7 +222,8 @@ describe('Trình bày cho điện thoại', () => {
     const adset = html.split('sec-adset')[1].split('sec-ad"')[0];
     assert.match(adset, /<span class="cnt">1 change<\/span>[\s\S]*?<\/summary><h3 class="grp">Edited<\/h3>/);
     assert.match(html.split('sec-ad"')[1], /<span class="cnt">No changes<\/span>[^]*?<\/summary><\/details><\/details>/);
-    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
+    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /Chờ duyệt · 1 thao tác: Ad set điều chỉnh 1\n/);
+    assert.match(planMarkdown({ ...b, plan_id: 'pl_x', status: 'done', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg), /\*\*Campaign\*\*\nKhông thay đổi[\s\S]*\*\*Ad set\*\*[\s\S]*Điều chỉnh: Đổi ngân sách ngày[\s\S]*\*\*Ad\*\*\nKhông thay đổi/);
   });
 });
 
@@ -233,9 +238,9 @@ describe('Apply: tạo ad đối chiếu Page của bài với track của camp 
       ...base,
       action: 'create-post-ad',
       ops: [
-        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000', targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } } }, force: false },
-        { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId, url_tags: cfg.adDefaults.urlTags, contextual_multi_ads: { enroll_status: 'OPT_OUT' } }, force: false },
-        { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' }, tracking_specs: cfg.adDefaults.trackingSpecs }, force: false },
+        { ref: 'as', method: 'POST', path: `${A}/adsets`, params: { name: 'NAT|Catalog', status: 'PAUSED', campaign_id: campaignId, daily_budget: '200000', targeting: { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } } } },
+        { ref: 'cr', method: 'POST', path: `${A}/adcreatives`, params: { name: '[AI] Ad', object_story_id: storyId, url_tags: cfg.adDefaults.urlTags, contextual_multi_ads: { enroll_status: 'OPT_OUT' } } },
+        { ref: 'ad', method: 'POST', path: `${A}/ads`, params: { name: '[AI] Ad', status: 'PAUSED', adset_id: '$ref:as', creative: { creative_id: '$ref:cr' }, tracking_specs: cfg.adDefaults.trackingSpecs } },
       ],
     };
     const rec = await savePlan(store, cfg, plan, { requestedBy: OWNER });
@@ -286,6 +291,13 @@ describe('Link duyệt ở cuối kết quả plan', async () => {
     const last = md.trimEnd().split('\n').at(-1);
     assert.match(last, /^\*\*👉 LINK DUYỆT \(HẾT HẠN [^)]+\): http:\/\/localhost:8080\/approve\/pl_\S+\*\*$/);
     assert.equal(md.match(/\/approve\//g).length, 1);
+  });
+  test('plan chờ duyệt trả bản gọn: không bảng, không mặc định, vẫn giữ cảnh báo', async () => {
+    const { rec, cfg } = await setup();
+    const md = planMarkdown({ ...rec, warnings: ['Camp đang tắt'], notes: ['UTM mặc định'], }, cfg);
+    assert.doesNotMatch(md, /\| # \||UTM mặc định/);
+    assert.match(md, /⚠️ Camp đang tắt/);
+    assert.ok(md.split('\n').length <= 12, md);
   });
   test('plan đã duyệt hay đã chạy thì không còn link duyệt', async () => {
     const { rec, cfg } = await setup();

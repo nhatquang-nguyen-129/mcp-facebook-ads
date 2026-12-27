@@ -208,7 +208,6 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     budgetSheetId: (secrets.BUDGET_SHEET_ID || '').trim(), // không phải bí mật lớn nhưng vẫn để ở Secret Manager theo quy ước; KHÔNG log
     apiVersion,
     maxDailyBudget: capEnv(env.META_MAX_DAILY_BUDGET, 2_000_000, 'META_MAX_DAILY_BUDGET'), // trần ngân sách ngày; 0 => không giới hạn (null)
-    maxStepPct: capEnv(env.META_MAX_BUDGET_STEP_PCT, 20, 'META_MAX_BUDGET_STEP_PCT'), // bước tăng ngân sách tối đa (%); 0 => không giới hạn (null)
     maxLifetimeBudget: capEnv(env.META_MAX_LIFETIME_BUDGET, null, 'META_MAX_LIFETIME_BUDGET'), // trần ngân sách trọn đời (Livestream); không đặt hoặc 0 => không giới hạn (null)
     namePrefix: env.META_NAME_PREFIX || '[AI]',
     publicUrl,
@@ -228,7 +227,6 @@ export function guardConfig(cfg) {
   return {
     accountId: cfg.accountId,
     maxDailyBudget: cfg.maxDailyBudget,
-    maxStepPct: cfg.maxStepPct,
     maxLifetimeBudget: cfg.maxLifetimeBudget ?? null,
     namePrefix: cfg.namePrefix,
     pageIds: configuredPages(cfg.pages).map((p) => p.id),

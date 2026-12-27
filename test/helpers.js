@@ -50,7 +50,6 @@ export function testConfig(over = {}) {
     adDefaults: TEST_AD_DEFAULTS,
     apiVersion: 'v24.0',
     maxDailyBudget: 2_000_000,
-    maxStepPct: 20,
     allowActivate: true,
     accountTracks: ['Category'], // như account.json; test cần track khác thì truyền
     postAds: TEST_POSTADS,
@@ -99,8 +98,8 @@ export function fakeClient(cfg, objects = {}) {
       if (path.endsWith('/campaigns')) return Object.values(db).filter((o) => o.type === 'campaign');
       return [];
     },
-    async postGuarded(path, params, { target, force = false, emergency = false, adLink } = {}) {
-      assertWriteAllowed({ method: 'POST', path, params, force }, { config: guardConfig(cfg), target, emergency, adLink });
+    async postGuarded(path, params, { target, emergency = false, adLink } = {}) {
+      assertWriteAllowed({ method: 'POST', path, params }, { config: guardConfig(cfg), target, emergency, adLink });
       const id = path.slice(1);
       if (failOn === id) {
         failOn = null;

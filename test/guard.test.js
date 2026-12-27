@@ -10,12 +10,11 @@ import {
 } from '../src/guard/index.js';
 
 const URL_TAGS = 'utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}';
-const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, maxStepPct: 20, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, allowActivate: true, scope: { tracks: null, fields: null, create: true, name: { segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' } } };
+const CFG = { accountId: '111222333', maxDailyBudget: 2_000_000, namePrefix: '[AI]', pageIds: ['999888', '777666'], pagesByTrack: { Category: [{ id: '999888', alias: 'kidsplaza' }], Local: [] }, pageInstagram: { 999888: '17841400000000000' }, urlTags: URL_TAGS, allowActivate: true, scope: { tracks: null, fields: null, create: true, name: { segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' } } };
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const ctx = (target) => ({ config: CFG, target, now: NOW });
 const adset = (over = {}) => ({ id: '555', type: 'adset', name: '[AI] Q1', account_id: '111222333', daily_budget: '1000000', ...over });
-const update = (params, target = adset(), force = false) =>
-  assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params, force }, ctx(target));
+const update = (params, target = adset()) => assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, ctx(target));
 const create = (edge, params) => assertWriteAllowed({ method: 'POST', path: `/act_111222333/${edge}`, params }, ctx());
 const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
 const TGT = { geo_locations: { countries: ['VN'] }, targeting_automation: { advantage_audience: 0 } };
@@ -60,9 +59,9 @@ describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   test('tạo mới vượt trần bị chặn', () => {
     rejects(() => create('adsets', { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 2_000_001 }), 'BUDGET_CAP');
   });
-  test('cập nhật vượt trần bị chặn kể cả --force', () => {
+  test('cập nhật vượt trần bị chặn', () => {
     const t = adset({ daily_budget: '1900000' });
-    rejects(() => update({ daily_budget: 2_100_000 }, t, true), 'BUDGET_CAP');
+    rejects(() => update({ daily_budget: 2_100_000 }, t), 'BUDGET_CAP');
   });
   test('lifetime_budget (ad set có sẵn) quy đổi theo số ngày, thiếu end_time thì chặn', () => {
     const noEnd = adset({ daily_budget: undefined, lifetime_budget: '5000000' });
@@ -75,25 +74,16 @@ describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   test('bid_amount vượt trần bị chặn', () => {
     rejects(() => update({ bid_amount: 3_000_000 }), 'BUDGET_CAP');
   });
-  test('trần = null (biến môi trường đặt 0): không giới hạn số tiền, bước tăng 20% vẫn áp dụng', () => {
+  test('trần = null (biến môi trường đặt 0): không giới hạn số tiền', () => {
     const free = (params, target = adset()) =>
       assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: { ...CFG, maxDailyBudget: null }, target, now: NOW });
     const t = adset({ daily_budget: '5000000' });
     assert.doesNotThrow(() => free({ daily_budget: 6_000_000 }, t));
-    rejects(() => free({ daily_budget: 6_000_001 }, t), 'BUDGET_STEP');
+    assert.doesNotThrow(() => free({ daily_budget: 60_000_000 }, t));
     assert.doesNotThrow(() => free({ bid_amount: 3_000_000 }));
     assert.doesNotThrow(() =>
       assertWriteAllowed({ method: 'POST', path: '/act_111222333/adsets', params: { name: '[AI] a', status: 'PAUSED', targeting: TGT, daily_budget: 9_000_000 } }, { config: { ...CFG, maxDailyBudget: null }, now: NOW })
     );
-  });
-  test('bước tăng = null (META_MAX_BUDGET_STEP_PCT = 0): tăng bao nhiêu cũng được, kể cả ad set chưa có ngân sách; trần ngày vẫn chặn', () => {
-    const free = (params, target) => assertWriteAllowed({ method: 'POST', path: `/${target.id}`, params }, { config: { ...CFG, maxStepPct: null }, target, now: NOW });
-    assert.doesNotThrow(() => free({ daily_budget: 2_000_000 }, adset({ daily_budget: '100000' })));
-    assert.doesNotThrow(() => free({ daily_budget: 500_000 }, adset({ daily_budget: undefined })));
-    rejects(() => free({ daily_budget: 2_000_001 }, adset({ daily_budget: '100000' })), 'BUDGET_CAP');
-    for (const v of [undefined, 0, -1, '20']) {
-      rejects(() => assertWriteAllowed({ method: 'POST', path: '/555', params: { daily_budget: 1_000_000 } }, { config: { ...CFG, maxStepPct: v }, target: adset(), now: NOW }), 'CONFIG');
-    }
   });
   test('thiếu trần trong cấu hình (undefined) hay số sai => CONFIG, không tự hiểu là không giới hạn', () => {
     for (const v of [undefined, 0, -1, 1.5, '2000000']) {
@@ -103,24 +93,12 @@ describe('Trần ngân sách META_MAX_DAILY_BUDGET', () => {
   });
 });
 
-describe('Bước thay đổi META_MAX_BUDGET_STEP_PCT (20%)', () => {
-  test('≤ 20% được phép', () => {
-    assert.doesNotThrow(() => update({ daily_budget: 1_200_000 }));
-    assert.doesNotThrow(() => update({ daily_budget: 800_000 }));
-  });
-  test('tăng > 20% bị chặn', () => {
-    rejects(() => update({ daily_budget: 1_200_001 }), 'BUDGET_STEP');
-  });
-  test('giảm bao nhiêu cũng được phép', () => {
-    assert.doesNotThrow(() => update({ daily_budget: 500_000 }));
+describe('Không giới hạn bước tăng ngân sách (người dùng chốt 2026-12-27): chỉ trần ngày', () => {
+  test('tăng bao nhiêu cũng được trong trần, kể cả ad set chưa đọc được ngân sách; giảm tự do', () => {
+    assert.doesNotThrow(() => update({ daily_budget: 2_000_000 }, adset({ daily_budget: '100000' })));
+    assert.doesNotThrow(() => update({ daily_budget: 500_000 }, adset({ daily_budget: undefined })));
     assert.doesNotThrow(() => update({ daily_budget: 100_000 }));
-  });
-  test('--force cho phép vượt bước nhưng không vượt trần', () => {
-    assert.doesNotThrow(() => update({ daily_budget: 1_900_000 }, adset(), true));
-  });
-  test('không đọc được ngân sách hiện tại => cần --force', () => {
-    rejects(() => update({ daily_budget: 500_000 }, adset({ daily_budget: undefined })), 'BUDGET_NO_CURRENT');
-    assert.doesNotThrow(() => update({ daily_budget: 500_000 }, adset({ daily_budget: undefined }), true));
+    rejects(() => update({ daily_budget: 2_000_001 }, adset({ daily_budget: '100000' })), 'BUDGET_CAP');
   });
 });
 

@@ -101,7 +101,8 @@ describe('Gắn ngân sách vào plan và hiện trên trang duyệt', () => {
     assert.doesNotMatch(html, /Adjusted|Initial|Days left/); // thẻ gọn: chỉ tổng, đã chi, còn lại
     assert.match(html, /<div class="bst bst-ok"><i><\/i>Eligible<\/div>/);
     const md = planMarkdown({ ...plan, plan_id: 'pl_x', status: 'pending_approval', expires_at: new Date(Date.now() + 60000).toISOString() }, cfg);
-    assert.match(md, /tổng 11\.500\.000 ₫ = ban đầu 12\.000\.000 ₫ \+ điều chỉnh -2\.000\.000 ₫ \+ bổ sung 1\.500\.000 ₫ · đã chi trong tháng 4\.000\.000 ₫ · còn 7\.500\.000 ₫/);
+    assert.match(md, /Ngân sách [^\n]*: còn 7\.500\.000 ₫ \/ tổng 11\.500\.000 ₫\n/);
+    assert.match(planMarkdown({ ...plan, plan_id: 'pl_x', status: 'done', expires_at: new Date().toISOString() }, cfg), /tổng 11\.500\.000 ₫ = ban đầu 12\.000\.000 ₫ \+ điều chỉnh -2\.000\.000 ₫ \+ bổ sung 1\.500\.000 ₫ · đã chi trong tháng 4\.000\.000 ₫ · còn 7\.500\.000 ₫/);
   });
   test('chưa cấu hình file ngân sách => ghi không tìm thấy', async () => {
     const cfg = testConfig();

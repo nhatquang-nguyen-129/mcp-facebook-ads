@@ -53,10 +53,19 @@ export function planHash(record) {
   return createHash('sha256').update(canonical(body)).digest('hex');
 }
 
-/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST. Dùng cho cả lúc lập plan và lúc apply. */
+/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST (plan Meta) hoặc chỉ SHEET (plan ngân sách). Dùng cho cả lúc lập plan và lúc apply. */
 export function validatePlanStructure(plan, cfg) {
   if (!plan || plan.schema_version !== SCHEMA_VERSION || !Array.isArray(plan.ops) || plan.ops.length === 0) throw new Error('Plan sai định dạng.');
   if (String(plan.account_id) !== cfg.accountId) throw new Error('Plan dành cho tài khoản quảng cáo khác cấu hình hiện tại.');
+  // Plan ghi sheet ngân sách (op SHEET) không trộn với thao tác Meta: hai đường apply khác nhau.
+  const sheet = plan.ops[0]?.method === 'SHEET';
+  if (sheet) {
+    plan.ops.forEach((op, i) => {
+      const p = op.params;
+      if (op.method !== 'SHEET' || !p || typeof p.tab !== 'string' || !Number.isInteger(p.row) || typeof p.column !== 'string' || !/^[A-Z]+\d+$/.test(p.a1 ?? '') || op.ref) throw new Error(`Op #${i + 1} sai định dạng.`);
+    });
+    return;
+  }
   const defined = new Set();
   plan.ops.forEach((op, i) => {
     if (op.method !== 'POST' || typeof op.path !== 'string' || !op.params) throw new Error(`Op #${i + 1} sai định dạng.`);
@@ -111,7 +120,7 @@ export async function buildSetStatusPlan(client, cfg, status, ids) {
   const plan = newPlan(cfg, 'set-status', `Đổi trạng thái ${uniq.length} đối tượng → ${status}`);
   for (const id of uniq) {
     const t = await client.fetchTarget(id);
-    const op = { method: 'POST', path: `/${t.id}`, params: { status }, force: false, target: snapshot(t) };
+    const op = { method: 'POST', path: `/${t.id}`, params: { status }, target: snapshot(t) };
     assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
     op.summary = {
       action: status === 'ACTIVE' ? 'Bật' : 'Tắt',
@@ -127,14 +136,14 @@ export async function buildSetStatusPlan(client, cfg, status, ids) {
 }
 
 // ---------- set-budget ----------
-export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = false, store = null, now = Date.now(), allowWithinMinHours = false } = {}) {
+/** Một thao tác đổi ngân sách ngày của ad set: guard (trần ngày) + số giờ tối thiểu giữa hai lần đổi (rule business, KidsPlaza: adset.md S19). */
+async function setBudgetOp(client, cfg, id, amountRaw, { store, now, allowWithinMinHours }) {
   if (!id || amountRaw === undefined) throw new Error('Thiếu ID hoặc số tiền.');
   const amount = parseVnd(amountRaw);
   const field = 'daily_budget'; // quy tắc: luôn ngân sách ngày ở ad set, không dùng lifetime
   const t = await client.fetchTarget(id, { expect: 'adset' });
-  const op = { method: 'POST', path: `/${t.id}`, params: { [field]: String(amount) }, force: !!force, target: snapshot(t) };
+  const op = { method: 'POST', path: `/${t.id}`, params: { [field]: String(amount) }, target: snapshot(t) };
   assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
-  // Không đổi ngân sách một ad set khi chưa qua min_change_hours kể từ lúc tạo hoặc lần đổi trước của agent (rule business, KidsPlaza: adset.md S19).
   const warnings = [];
   const minHours = cfg.postAds?.budgetSuggestion?.minChangeHours ?? null;
   if (minHours) {
@@ -148,7 +157,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
       if (!allowWithinMinHours) {
         throw new GuardError('BUDGET_TOO_SOON', `Không đổi ngân sách ${objLabel(t)}: mới ${why}, cần ít nhất ${minHours} giờ{rule:budget_change}. Đợi đủ ${minHours} giờ; chỉ khi người dùng yêu cầu rõ đổi sớm cho đúng ad set này mới gọi lại với allow_within_min_hours = true.`);
       }
-      warnings.push(`Đổi ngân sách khi chưa qua ${minHours} giờ (${why}), theo yêu cầu rõ của người dùng{rule:budget_change}.`);
+      warnings.push(`${objLabel(t)}: đổi ngân sách khi chưa qua ${minHours} giờ (${why}), theo yêu cầu rõ của người dùng{rule:budget_change}.`);
     }
   }
   const old = Number(t[field] || 0);
@@ -161,9 +170,40 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { force = f
     new: formatVnd(amount),
     note: `Δ ${pct.startsWith('-') || pct === 'n/a' ? pct : '+' + pct}${t.campaign_name ? ` · camp ${t.campaign_name}` : ''}`,
   };
+  return { op, warnings, t, old, amount };
+}
+
+export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { store = null, now = Date.now(), allowWithinMinHours = false } = {}) {
+  const { op, warnings, t, old, amount } = await setBudgetOp(client, cfg, id, amountRaw, { store, now, allowWithinMinHours });
   const plan = newPlan(cfg, 'set-budget', `Ngân sách ngày của ${objLabel(t)}: ${formatVnd(old || undefined)} → ${formatVnd(amount)}`);
   plan.ops.push(op);
   plan.warnings.push(...warnings);
+  return finalizePlan(plan, cfg);
+}
+
+/**
+ * Đổi ngân sách ngày của nhiều ad set trong MỘT plan (một link duyệt), ví dụ sau khi tối ưu chi tiêu.
+ * items = [{ adset_id, amount_vnd, allow_within_min_hours? }]. Ad set nào bị từ chối thì báo hết một lượt, không lập plan.
+ */
+export async function buildSetBudgetsPlan(client, cfg, items, { store = null, now = Date.now() } = {}) {
+  if (!Array.isArray(items) || !items.length) throw new Error('Thiếu danh sách ad set.');
+  const ids = items.map((x) => String(x.adset_id));
+  if (new Set(ids).size !== ids.length) throw new Error('Một ad set xuất hiện hai lần.');
+  const plan = newPlan(cfg, 'set-budget', '');
+  const problems = [];
+  let delta = 0;
+  for (const it of items) {
+    try {
+      const r = await setBudgetOp(client, cfg, it.adset_id, it.amount_vnd, { store, now, allowWithinMinHours: !!it.allow_within_min_hours });
+      plan.ops.push(r.op);
+      plan.warnings.push(...r.warnings);
+      delta += r.amount - r.old;
+    } catch (e) {
+      problems.push(`${it.adset_id}: ${e.code ? `[${e.code}] ` : ''}${e.message}`);
+    }
+  }
+  if (problems.length) throw new GuardError('PLAN_REJECTED', `Không lập được plan, sửa hoặc bỏ các ad set sau rồi gọi lại:\n  ${problems.join('\n  ')}`);
+  plan.description = `Đổi ngân sách ngày ${plan.ops.length} ad set (tổng ngân sách ngày ${delta >= 0 ? '+' : ''}${formatVnd(delta)})`;
   return finalizePlan(plan, cfg);
 }
 
@@ -172,7 +212,7 @@ export async function buildRenameCampaignPlan(client, cfg, id, newName) {
   if (!id || typeof newName !== 'string' || !newName.trim()) throw new Error('Thiếu ID hoặc tên mới.');
   const t = await client.fetchTarget(id, { expect: 'campaign' });
   if (t.type !== 'campaign') throw new Error(`${id} không phải campaign.`);
-  const op = { method: 'POST', path: `/${t.id}`, params: { name: newName }, force: false, target: snapshot(t) };
+  const op = { method: 'POST', path: `/${t.id}`, params: { name: newName }, target: snapshot(t) };
   assertWriteAllowed(op, { config: guardConfig(cfg), target: t });
   op.summary = { action: 'Đổi tên', object: objLabel(t), field: 'name', old: t.name, new: newName, note: '' };
   const plan = newPlan(cfg, 'rename-campaign', `Đổi tên ${objLabel(t)}`);
@@ -200,7 +240,7 @@ export function buildCreatePlan(cfg, templateName, template, varsList) {
   const n = Array.isArray(varsList) ? varsList.length : 1;
   const plan = newPlan(cfg, 'create-from-template', `Tạo từ template "${templateName}" cho ${n} bộ biến (tất cả PAUSED)`);
   plan.template = templateName;
-  const planOps = ops.map((o) => ({ ref: o.ref, method: 'POST', path: `/act_${cfg.accountId}/${o.edge}`, params: o.params, force: false }));
+  const planOps = ops.map((o) => ({ ref: o.ref, method: 'POST', path: `/act_${cfg.accountId}/${o.edge}`, params: o.params }));
   // Template chỉ nối tới campaign tạo trong cùng plan: không cần đọc tên campaign có sẵn từ Meta.
   const adLinks = buildAdLinks(planOps);
   const structure = oneAdPerAdsetProblems(planOps);

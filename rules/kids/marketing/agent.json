@@ -4,8 +4,14 @@
   "tools": {
     "read_post": "KidsPlaza: gợi ý track thường là HeroSKU (sản phẩm có dòng ngân sách riêng trong tháng); bài có thêm sản phẩm khác thì chạy Category.",
     "plan_post_ads": "KidsPlaza: Page tỉnh (campaign.md C28, mọi Page không phải KidsPlaza.vn): người dùng phải nói tên Page cụ thể, chỉ nói \"page tỉnh\" thì hỏi Page nào; camp track Local của đúng tỉnh, không chia ngành (All, Live là Other), 1 camp mỗi loại mỗi tỉnh mỗi tháng, ad set location = mã tỉnh của Page (ví dụ HPG); Page KidsPlaza Hồ Chí Minh thì từ chối. Livestream (campaign.md C27): tên camp Engage|…|ThruPlay|<track>|<pillar>|Livestream; ad set ghi format Live, ví dụ NAT|All|2244|Broad|Live|PRM|Catalog|PWD|Mixed, không ghi Video hay Post. Camp mặc định theo định dạng bài (C23): video/reel → Reach, ảnh/album/chữ → Engage. Ngân sách ngày gợi ý theo adset.md S18 (post thường tối đa 400.000 ₫, post có ngày dừng vừa qua 1.000.000 ₫).",
-    "plan_set_budget": "KidsPlaza: không đổi ngân sách một ad set trong 48 giờ (adset.md S19); post đuổi kịp mức chung thì hạ về 100.000 ₫.",
-    "review_spend": "KidsPlaza: barem ở adset.md S18, S19."
+    "plan_set_budget": "KidsPlaza: không đổi ngân sách một ad set trong 48 giờ (adset.md S19); post đuổi kịp mức chung thì hạ về 100.000 ₫; tối đa 400.000 ₫ trừ khi người dùng yêu cầu.",
+    "review_spend": "KidsPlaza: barem ở adset.md S18, S19.",
+    "report_budget": "KidsPlaza (campaign.md C29): chỉ dòng KIDS · Facebook; trần ở tab budget_cap (initial đầu tháng, additional xin thêm).",
+    "suggest_budget_allocation": "KidsPlaza (campaign.md C29 c): 3 tháng trước, 50/50 phân bổ và chi thực tế.",
+    "suggest_budget_transfers": "KidsPlaza (campaign.md C29 d): không bao giờ chuyển tiền sang nền tảng khác.",
+    "plan_budget_transfer": "KidsPlaza (campaign.md C29 d): không bao giờ chuyển tiền sang nền tảng khác (thuế); người dùng muốn chuyển giữa Facebook và Google / TikTok thì từ chối.",
+    "read_taxonomy": "KidsPlaza: content của ad set (angle Catalog) dùng cột ad_code_actual (naming AS8); pillar của tên campaign dùng cột pillar.",
+    "optimize_spend": "KidsPlaza (adset.md S26): lệnh \"tối ưu chi tiêu\" hằng ngày; ngành hàng lọc bằng filters category_level_1 (ví dụ Nutrition, Diaper). Barem ở adset.md S18, S19."
   },
   "rule_refs": {
     "live": "campaign.md C27",

@@ -2,13 +2,13 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-25, `branch_1x`, version 1.3.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-27, `branch_1x`, version 1.4.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
 ## Phạm vi
 
-- ĐƯỢC: đọc báo cáo; tạo campaign / adset / ad / adcreative; bật/tắt; đổi ngân sách, bid, targeting, end_time; Campaign spending limit (`spend_cap` của campaign, theo sheet ngân sách).
+- ĐƯỢC: đọc báo cáo; tạo campaign / adset / ad / adcreative; bật/tắt; đổi ngân sách, bid, targeting, end_time; Campaign spending limit (`spend_cap` của campaign, theo sheet ngân sách); sửa 3 cột ngân sách trong sheet ngân sách cho dòng KIDS · Facebook qua plan (campaign.md C29: phân bổ, điều chuyển, bổ sung; không bao giờ chuyển tiền giữa các nền tảng).
 - CẤM TUYỆT ĐỐI: cài đặt tài khoản quảng cáo, thanh toán, funding source, spend_cap của tài khoản,
   người dùng/phân quyền, Business Manager, đăng bài Page, nhắn tin. Không đề xuất cách làm vòng các việc này.
 - Tiền tệ **VND, không có số lẻ**: 1 đơn vị API = 1 VNĐ. Không bao giờ nhân/chia 100. Viết tiền có dấu chấm ngàn: 1.500.000 ₫.
@@ -57,6 +57,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
   thêm redirect URI của service main vào Google OAuth client, custom connector `kids-connector-mcp-ads-marketing` trên claude.ai.
 - [ ] Đổi tên thư mục local thành `mcp-facebook-ads` (đóng VS Code trước). Repo GitHub đã đổi tên, `git remote` đã cập nhật.
 - [ ] Xoá `.claude/skills`, `.claude/agents`, hook `.halt` và các dòng `node cli.js` trong `.claude/settings.json` (Claude bị chặn sửa `.claude/`).
+- [ ] Sheet ngân sách: đổi quyền của service account `sa-runtime-mcp-facebook-ads` thành **Editor** (để ghi plan ngân sách đã duyệt), điền tab `budget_cap` mỗi tháng (dòng `initial` đầu tháng, dòng `additional` khi xin thêm), xoá tab `category_level_2_backup` sau khi kiểm tra.
 - [ ] Lọc thử tên ad chứa `[AI]` trên Ads Manager; nếu `[` `]` làm lỗi bộ lọc thì đổi tiền tố (ví dụ `AI_`).
 
 - [ ] `instagram_id` của Page chính (`cuahangmevabekidsplaza`) còn trống trong `pages.json`: chưa có thì ad của Page chính không gửi tài khoản Instagram (không bắt buộc).
@@ -70,8 +71,11 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Page vệ tinh chưa có Instagram (`instagram.mode = page`): chưa xác minh Meta xử lý thế nào khi ad set có vị trí Instagram mà không gửi
   tài khoản Instagram. Thử khi có token; nếu Meta bắt buộc thì bỏ vị trí Instagram cho Page đó. Không tự tạo tài khoản Instagram đứng tên Page.
 - [ ] Đọc sheet ngân sách (`read_budget`, tự gắn vào mọi plan, trang duyệt hiện tổng / đã chi / còn lại): cấu hình ở `budget-sheet.json`. Chưa thử với sheet thật: tên tab `mMMYYYY`, tên cột ở hàng 1, cột `platform`, định dạng cột `month`. Nhiều dòng khớp thì coi như không tìm thấy. Thẻ ngân sách nằm đầu khung mỗi campaign, gọn: tổng / đã chi / còn lại, cuối thẻ là Eligible hoặc cảnh báo (gần hết khi còn ≤ `low_remaining_pct`, dự kiến vượt, đã vượt, hết tiền); cộng chi mọi campaign cùng dòng (tìm theo tên trên tài khoản) và dự kiến chi đến cuối tháng theo C14 (ad set mới tính riêng). Dòng cuối là đúng một câu (Eligible / Eligible with only …% left / Not eligible due to …). Ngân sách chỉ hiển thị, không chặn gì, kể cả tổng ≤ 0 (C16, người dùng chốt 2026-12-25). Chưa tính camp đã archive khi cộng chi và khi chia spend_cap.
+- [ ] Quản lý ngân sách trong sheet (campaign.md C29, mục `manage` của `budget-sheet.json`): `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `plan_budget_allocation` / `_transfer` / `_additional` (op `SHEET`, guard `src/guard/sheet.js`, apply đọc lại ô rồi ghi một lệnh). Chưa thử với sheet thật: quyền ghi của service account, định dạng ô sau khi ghi (RAW), tốc độ đọc adset cả tài khoản. Chưa tính camp đã archive.
+- [ ] Bảng phân loại: nguồn duy nhất là tab `category_level_2` của file ngân sách, agent tra bằng `read_taxonomy`; `taxonomy-san-pham.md` chỉ còn phần giải thích.
 - [ ] Chưa có tool: `audit`. Chưa có Cloud Scheduler cảnh báo.
 - [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
+- [ ] Tối ưu chi tiêu hằng ngày (S26): `optimize_spend` (mục tiêu `spend`; CPA, ROAS làm sau), `plan_set_budget` nhận `items` (một plan nhiều ad set). Không còn bước tăng 20% (`META_MAX_BUDGET_STEP_PCT` đã bỏ, chỉ trần ngày). Chưa thử với Meta thật: lọc `effective_status` ở cấp tài khoản, số ad set lớn.
 - [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo số đã chi của các post đang chạy trong camp; `plan_set_budget` chặn đổi trong 48 giờ (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Hạ về 100.000 ₫ khi đuổi kịp vẫn do Claude đề xuất, chưa có lịch tự động.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
@@ -80,14 +84,14 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 Server thực thi các bước này bằng code; Claude vẫn phải làm đúng:
 
 1. `get_rules` trước khi lập plan tạo, đổi tên hay đổi ngân sách. Rồi gọi `plan_*`: không ghi gì lên Meta.
-2. Trình bày **bảng** từ kết quả plan: đối tượng, trường, cũ → mới, tiền VNĐ có dấu chấm ngàn, `plan_id`, nêu rõ `FORCE` và cảnh báo.
+2. Trả lời **ngắn** từ kết quả plan: 1–3 dòng tóm tắt (tiền VNĐ có dấu chấm ngàn), nêu rõ mọi cảnh báo. Không dựng bảng, không chép lại chi tiết từng trường: plan chờ duyệt chỉ trả bản gọn, chi tiết nằm trên trang duyệt.
 3. Đưa **link duyệt** của đúng plan đó ở **cuối cùng** câu trả lời, riêng một dòng in đậm chữ hoa như plan trả về (`/approve/{plan_id}`; mỗi plan một link, hết hạn sau 5 phút kể từ lúc lập, quá hạn thì lập plan mới; không có trang danh sách). Chỉ người duyệt được (đăng nhập Google). Trang duyệt chia 3 phần Campaign / Ad set / Ad, mỗi phần tách Tạo mới và Điều chỉnh. Im lặng, câu hỏi khác hay "để xem" không phải là duyệt.
    Người duyệt bấm **"Duyệt và chạy"** thì server gửi lên Meta ngay; Claude không cần gọi `apply_plan`.
 4. Khi người dùng quay lại: `get_plan` để đọc kết quả thật. `apply_plan` chỉ dùng khi người dùng yêu cầu chạy lại plan đã duyệt mà chưa chạy được.
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại. Ad set đã tạo mà chưa có ad: người dùng yêu cầu thì gắn bài bằng `plan_post_ads` với `adset_id` (adset.md S25).
 
-Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `read_budget`, `review_spend`, `get_plan`) không cần duyệt.
+Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `optimize_spend`, `read_budget`, `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `read_taxonomy`, `review_spend`, `get_plan`) không cần duyệt.
 
 ## Cấm với agent
 
@@ -110,10 +114,9 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
   `CLAUDE.md` (quyết định của người dùng 2026-12-22). Vẫn theo mục Git bên dưới, và sửa `src/guard/` thì phải có test và nêu rõ trong
   báo cáo để người dùng review.
 - Không tự tạo hay sửa bản ghi plan, audit log, kill switch trong Firestore: plan chỉ sinh bởi tool `plan_*`, log là bằng chứng.
-- Không đặt `force` nếu người dùng chưa yêu cầu rõ ràng việc vượt bước 20% cho đúng đối tượng đó.
 - Không bấm duyệt hay dừng khẩn cấp thay người dùng (kể cả qua trình duyệt): `/approve`, `/halt` chỉ dành cho con người.
 - Không viết code thêm tool MCP để duyệt plan, bật/tắt kill switch, đọc bí mật hay đổi trần.
-- Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ tăng ngân sách theo nhiều bước ≤ 20% qua nhiều ngày). Không tìm cách lách.
+- Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ hạ số tiền xuống dưới trần ngày, hoặc đợi đủ 48 giờ). Không tìm cách lách.
 
 ## Khi bị dừng khẩn cấp
 

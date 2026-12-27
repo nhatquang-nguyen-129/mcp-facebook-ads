@@ -22,7 +22,7 @@ export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, {
   const plan = newPlan(cfg, 'spend-cap', `Cập nhật spend_cap theo ngân sách tổng ${formatVnd(b.total)} (tab ${b.tab}, dòng ${b.row})`);
   for (const c of alloc.caps) {
     const target = String(c.id) === String(t.id) ? t : await client.fetchTarget(c.id, { expect: 'campaign' });
-    const op = { method: 'POST', path: `/${target.id}`, params: { spend_cap: String(c.new) }, force: false, target: snapshot(target) };
+    const op = { method: 'POST', path: `/${target.id}`, params: { spend_cap: String(c.new) }, target: snapshot(target) };
     assertWriteAllowed(op, { config: gcfg, target, now });
     op.summary = { action: 'Đổi spend cap', object: `Campaign "${target.name}" (${target.id})`, field: 'spend_cap', old: c.old ? formatVnd(c.old) : '—', new: formatVnd(c.new), note: c.old ? 'phần còn lại của ngân sách tổng{rule:spend_cap_update}' : 'camp chưa có spend_cap{rule:spend_cap}' };
     plan.ops.push(op);

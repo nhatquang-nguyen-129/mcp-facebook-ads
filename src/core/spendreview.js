@@ -24,7 +24,8 @@ const vnText = (ms) => {
  * Trả { reference, rows: [{ ...adset, kind, advice, amount|null, canChangeAt|null }] }.
  *  - reference = số đã chi trung bình của các post đang chạy ở mức chuẩn (không ngày dừng); không có thì trung bình mọi post đang chạy không ngày dừng.
  *  - Post đang đuổi (ngân sách > chuẩn): đã kịp thì hạ về chuẩn; sẽ kịp trước lần đổi được tiếp theo (min_change_hours) thì hạ bớt để kịp vừa đúng lúc đó; còn xa thì giữ.
- *  - Post ở mức chuẩn mà tụt xa: gợi ý mức đuổi theo S18 (tăng quá bước META_MAX_BUDGET_STEP_PCT cần người dùng yêu cầu force).
+ *  - Post ở mức chuẩn mà tụt xa: gợi ý mức đuổi theo S18 (không giới hạn bước tăng, chỉ trần ngày và max của rule).
+ *  - Post không tiêu hết ngân sách (a.recentDaily < under_delivery.pct% ngân sách ngày): không gợi ý tăng, chỉ cảnh báo (kind 'under').
  *  - Post có ngày dừng: dự kiến tới ngày dừng có qua short_target không.
  */
 export function reviewAdsets(s, { adsets, now, cap = null }) {
@@ -47,6 +48,17 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
     if (Number(a.lifetime_budget) > 0) return { ...out, kind: 'skip', advice: 'Ngân sách trọn đời (camp live): không áp barem ngày.' };
     if (!live(a)) return { ...out, kind: 'skip', advice: `Không chạy (${a.effective_status ?? 'không rõ'}).` };
     const d = daily(a);
+    const ud = s.underDelivery;
+    const under = ud && Number.isFinite(a.recentDaily) && d > 0 && a.recentDaily < (d * ud.pct) / 100;
+    const underText = under ? `Không tiêu hết ngân sách: ${ud.days} ngày gần nhất chi trung bình ${formatVnd(a.recentDaily)}/ngày (${Math.round((a.recentDaily / d) * 100)}% ngân sách ngày ${formatVnd(d)}); tăng cũng không chi thêm, xem lại bài / đối tượng.` : '';
+    const r = review(a, d);
+    if (under && r.kind !== 'lower') return { ...out, kind: 'under', amount: null, advice: underText };
+    return { ...out, ...r };
+  });
+  return { reference, daysLeft, rows };
+
+  function review(a, d) {
+    const out = {};
     if (a.end_time) {
       const end = vnDay(Date.parse(a.end_time));
       const left = end.y === today.y && end.m === today.m ? Math.max(0, end.d - today.d + 1) : daysLeft;
@@ -78,11 +90,10 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
     const window = Math.max(1, Math.min(s.catchUpDays, daysLeft));
     const target = Math.min(s.max, ceilTo(s.base + gap / window, s.round));
     if (gap > 0 && target > d) {
-      return { ...out, kind: 'raise', amount: target, advice: `Tụt sau mức chung ${formatVnd(gap)}: theo rule{rule:budget_suggestion} gợi ý ${formatVnd(target)}/ngày (đuổi trong ${window} ngày). Tăng quá bước tối đa của guard thì chỉ làm khi người dùng yêu cầu rõ (force).` };
+      return { ...out, kind: 'raise', amount: target, advice: `Tụt sau mức chung ${formatVnd(gap)}: theo rule{rule:budget_suggestion} gợi ý ${formatVnd(target)}/ngày (đuổi trong ${window} ngày).` };
     }
     return { ...out, kind: 'ok', advice: `Ở mức chung (đã chi ${formatVnd(a.spent)}, mức chung ${formatVnd(reference)}). Giữ.` };
-  });
-  return { reference, daysLeft, rows };
+  }
 }
 
 /** Đọc ad set và số đã chi trong tháng (giờ VN) của campaign, lần đổi ngân sách gần nhất của agent; rồi gợi ý. Chỉ đọc. */
@@ -106,7 +117,7 @@ export async function reviewCampaignSpend(client, cfg, store, campaignId, { now 
   return { campaign: { id: String(t.id), name: t.name, status: t.status, effective_status: t.effective_status }, since, until, ...reviewAdsets(s, { adsets, now, cap: cfg.maxDailyBudget }) };
 }
 
-const KIND = { lower: '⬇ Hạ', raise: '⬆ Tăng', ok: '✓ Giữ', warn: '⚠', skip: '–' };
+export const KIND = { lower: '⬇ Hạ', raise: '⬆ Tăng', ok: '✓ Giữ', warn: '⚠', under: '⚠ Không tiêu hết', skip: '–' };
 
 /** Bảng markdown cho Claude trình bày; kèm lệnh plan_set_budget gợi ý (chưa lập plan). */
 export function spendReviewMarkdown(r, s) {
