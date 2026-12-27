@@ -318,7 +318,7 @@ describe('Plan ngân sách ghi sheet qua MCP và trang duyệt', () => {
       const t = await connectorToken();
       const planned = await callTool(t.access_token, 'plan_budget_allocation', { items: [{ row: 2, amount: 3_000_000 }] });
       assert.ok(!planned.isError, planned.content[0].text);
-      assert.match(planned.content[0].text, new RegExp(`ghi 1 ô trong tab ${tab}`));
+      assert.match(planned.content[0].text, new RegExp(`Sheet ngân sách ghi 1 ô \\(tab ${tab}\\)`));
       const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
       const { cookie } = await webSession();
       const page = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeEN, startOfDayVN } from '../format.js';
 import { planHeadline, planHtmlInfo, planHtmlSections, sheetPlanHtml, STATUS_EN } from '../core/render.js';
-import { approvePlan, rejectPlan, effectiveStatus, dependencyProblem, STATUS } from '../core/plans.js';
+import { approvePlan, rejectPlan, effectiveStatus, sheetOpsOf, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
 import { redact } from '../redact.js';
@@ -340,12 +340,11 @@ export function createWebRouter({ cfg, store, client, sheets = null }) {
       if (h?.on) blockers.push('EMERGENCY STOP is on: turn it off on the Emergency stop page before publishing.');
       const applied = await store.countApplyStartsSince(startOfDayVN(Date.now()));
       if (applied >= cfg.maxAppliesPerDay) blockers.push(`${applied} plans already published today, the daily limit is ${cfg.maxAppliesPerDay}.`);
-      if (await dependencyProblem(store, plan)) blockers.push(`This plan uses the budget total after budget plan ${plan.depends_on}: publish that plan first, then publish this one.`);
       bar = form('<button name="decision" value="reject">Cancel plan</button><button class="primary" name="decision" value="apply">Publish</button>');
     }
     const resultBox = plan.result
       ? st === STATUS.DONE
-        ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to ${plan.kind === 'sheet' ? 'the budget sheet' : 'Meta'}.</div>`
+        ? `<div class="alert ok">✓ Published ${plan.result.done?.length ?? 0}/${plan.ops.length} changes to ${plan.kind === 'sheet' ? 'the budget sheet' : sheetOpsOf(plan).length ? 'the budget sheet and Meta' : 'Meta'}.</div>`
         : `<div class="alert bad">Result: <code>${escapeHtml(redact(JSON.stringify(plan.result)))}</code></div>`
       : '';
     const nonce = st === STATUS.PENDING || st === STATUS.APPROVED ? randomBytes(12).toString('base64') : null;
@@ -364,7 +363,7 @@ export function createWebRouter({ cfg, store, client, sheets = null }) {
 <span>Request</span><code>${escapeHtml(plan.plan_id)}</code>
 <span>Created</span><b>${escapeHtml(formatTimeEN(plan.created_at))} by ${escapeHtml(plan.requested_by ?? '?')}</b>
 <span>Signed in as</span><b>${escapeHtml(req.userEmail)}</b></div></section>
-${plan.kind === 'sheet' ? sheetPlanHtml(plan) : `${planHtmlInfo(plan, await accountInfo())}
+${sheetOpsOf(plan).length ? sheetPlanHtml(plan) : ''}${plan.kind === 'sheet' ? '' : `${planHtmlInfo(plan, await accountInfo())}
 ${planHtmlSections(plan)}`}
 ${warnings.map((w) => `<div class="alert warn">⚠️ ${escapeHtml(w)}</div>`).join('')}
 ${blockers.map((b) => `<div class="alert bad">${escapeHtml(b)}</div>`).join('')}

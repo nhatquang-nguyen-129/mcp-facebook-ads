@@ -49,26 +49,31 @@ export function planHash(record) {
     account_id: record.account_id,
     action: record.action,
     ops: record.ops,
-    depends_on: record.depends_on, // plan cũ không có: canonical bỏ khoá undefined nên mã băm không đổi
   };
   return createHash('sha256').update(canonical(body)).digest('hex');
 }
 
-/** Kiểm tra cấu trúc: refs hợp lệ, chỉ POST (plan Meta) hoặc chỉ SHEET (plan ngân sách). Dùng cho cả lúc lập plan và lúc apply. */
+/** Op ghi sheet ngân sách (luôn đứng đầu plan) và op gửi Meta (sau đó). */
+export const sheetOpsOf = (plan) => (plan?.ops ?? []).filter((o) => o.method === 'SHEET');
+export const metaOpsOf = (plan) => (plan?.ops ?? []).filter((o) => o.method !== 'SHEET');
+
+/**
+ * Kiểm tra cấu trúc: các op SHEET (ghi sheet ngân sách) đứng đầu, sau đó các op POST gửi Meta với refs hợp lệ.
+ * Plan chỉ sheet (plan_budget_*), chỉ Meta, hoặc cả hai (chạy bài kèm đổi ngân sách: một link duyệt). Dùng cho cả lúc lập plan và lúc apply.
+ */
 export function validatePlanStructure(plan, cfg) {
   if (!plan || plan.schema_version !== SCHEMA_VERSION || !Array.isArray(plan.ops) || plan.ops.length === 0) throw new Error('Plan sai định dạng.');
   if (String(plan.account_id) !== cfg.accountId) throw new Error('Plan dành cho tài khoản quảng cáo khác cấu hình hiện tại.');
-  // Plan ghi sheet ngân sách (op SHEET) không trộn với thao tác Meta: hai đường apply khác nhau.
-  const sheet = plan.ops[0]?.method === 'SHEET';
-  if (sheet) {
-    plan.ops.forEach((op, i) => {
-      const p = op.params;
-      if (op.method !== 'SHEET' || !p || typeof p.tab !== 'string' || !Number.isInteger(p.row) || typeof p.column !== 'string' || !/^[A-Z]+\d+$/.test(p.a1 ?? '') || op.ref) throw new Error(`Op #${i + 1} sai định dạng.`);
-    });
-    return;
-  }
+  const nSheet = plan.ops.findIndex((o) => o.method !== 'SHEET');
+  const sheetEnd = nSheet === -1 ? plan.ops.length : nSheet;
+  plan.ops.slice(0, sheetEnd).forEach((op, i) => {
+    const p = op.params;
+    if (!p || typeof p.tab !== 'string' || !Number.isInteger(p.row) || typeof p.column !== 'string' || !/^[A-Z]+\d+$/.test(p.a1 ?? '') || op.ref) throw new Error(`Op #${i + 1} sai định dạng.`);
+  });
+  if (sheetEnd && new Set(plan.ops.slice(0, sheetEnd).map((o) => o.params.tab)).size > 1) throw new Error('Các ô sheet của một plan phải cùng một tab.');
   const defined = new Set();
   plan.ops.forEach((op, i) => {
+    if (i < sheetEnd) return;
     if (op.method !== 'POST' || typeof op.path !== 'string' || !op.params) throw new Error(`Op #${i + 1} sai định dạng.`);
     for (const r of collectRefs(op.params)) {
       if (!defined.has(r)) throw new Error(`Op #${i + 1} tham chiếu $ref:${r} chưa được tạo ở bước trước.`);
@@ -327,24 +332,3 @@ export async function rejectPlan(store, planId, { by, now = Date.now() }) {
   return rec;
 }
 
-/**
- * Plan ngân sách sheet mà plan chạy bài phụ thuộc (budget_plan_id): phải là plan ghi sheet, còn hiệu lực (chờ duyệt, đã duyệt, đang chạy hoặc đã xong).
- * Trả { plan_id, ops } để tính ngân sách tổng sau plan đó.
- */
-export async function loadBudgetDependency(store, planId, now = Date.now()) {
-  const dep = await store.getPlan(String(planId));
-  if (!dep) throw new Error(`Không có plan ${planId}.`);
-  if (dep.kind !== 'sheet' || dep.ops?.[0]?.method !== 'SHEET') throw new Error(`Plan ${planId} không phải plan ngân sách sheet: budget_plan_id chỉ nhận plan_budget_allocation / _transfer / _additional.`);
-  const st = effectiveStatus(dep, now);
-  if ([STATUS.REJECTED, STATUS.EXPIRED, STATUS.STOPPED].includes(st)) throw new Error(`Plan ngân sách ${planId} đang ở trạng thái ${st}: lập lại plan ngân sách trước.`);
-  return { plan_id: dep.plan_id, ops: dep.ops };
-}
-
-/** Plan có depends_on mà plan kia chưa xong: trả lý do (chuỗi), xong rồi hoặc không phụ thuộc thì null. */
-export async function dependencyProblem(store, record, now = Date.now()) {
-  if (!record?.depends_on) return null;
-  const dep = await store.getPlan(record.depends_on);
-  const st = dep ? effectiveStatus(dep, now) : 'missing';
-  if (st === STATUS.DONE) return null;
-  return `Plan này dùng ngân sách tổng sau plan ngân sách ${record.depends_on}, plan đó đang ở trạng thái ${st}. Duyệt và chạy plan ngân sách trước rồi mở lại plan này.`;
-}
