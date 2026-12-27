@@ -39,7 +39,7 @@ export async function buildSpendCapPlan(client, cfg, campaignId, budgetLookup, {
  * tính theo ngân sách tổng SAU khi ghi (C21, C22). Một yêu cầu = một link: server ghi sheet trước rồi mới gửi Meta.
  * Không đổi được (tài khoản chưa cho tạo, camp ngoài phạm vi, dưới mức tối thiểu…) thì chỉ cảnh báo, plan vẫn ghi sheet.
  */
-export async function addSpendCapsToSheetPlan(plan, { client, cfg, budgetLookup, now = Date.now() }) {
+export async function addSpendCapsToSheetPlan(plan, { client, cfg, budgetLookup, now = Date.now(), skipRows = new Set() }) {
   const conf = cfg.budgetSheet;
   const cells = sheetOpsOf(plan);
   if (!cells.length || !budgetLookup || !conf?.match || !client) return plan;
@@ -47,7 +47,9 @@ export async function addSpendCapsToSheetPlan(plan, { client, cfg, budgetLookup,
   if (!gcfg.scope?.create) return plan; // spend_cap chỉ ở tài khoản có allow_create
   const ym = parseMonthArg(plan.sheet?.month, now);
   const keyOf = (op) => conf.match.map((x) => op.key?.[x.column] ?? '').join('|');
-  const rows = [...new Map(cells.map((o) => [o.params.row, keyOf(o)])).entries()];
+  // skipRows: "tab:row" đã được plan chạy bài tính spend_cap (cùng đề xuất), không tính lại
+  const rows = [...new Map(cells.filter((o) => !skipRows.has(`${o.params.tab}:${o.params.row}`)).map((o) => [o.params.row, keyOf(o)])).entries()];
+  if (!rows.length) return plan;
   let camps;
   try {
     camps = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,status,effective_status,spend_cap,created_time' }, 10);

@@ -9,7 +9,8 @@ import { resolveRuleText } from '../agent-config.js';
 import { report, analyze } from '../report.js';
 import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
-import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
+import { buildPostAdsBatch } from '../core/postads.js';
+import { mergePlans, loadPlansToCombine, cancelMerged } from '../core/combine.js';
 import { attachBudgets, readTaxonomy } from '../budget.js';
 import { buildSpendCapPlan, addSpendCapsToSheetPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
@@ -49,7 +50,7 @@ export function instructions(cfg) {
 Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trả lời NGẮN: 1–3 dòng tóm tắt plan làm gì (từ dòng "Thay đổi", tiền có dấu chấm ngàn), nêu rõ mọi cảnh báo ⚠️. KHÔNG dựng bảng hay chép lại chi tiết từng trường: trang duyệt đã hiện đủ.
-3. Đưa link duyệt cho người dùng (mỗi plan một link riêng, hết hạn sau ${cfg?.planTtlMinutes ?? 5} phút kể từ lúc lập plan; quá hạn thì lập plan mới).
+3. Đưa link duyệt cho người dùng (mỗi lần đề xuất đúng MỘT link; plan gộp bằng plan_combine thì chỉ đưa link của plan gộp; hết hạn sau ${cfg?.planTtlMinutes ?? 5} phút kể từ lúc lập plan; quá hạn thì lập plan mới).
    Link duyệt đặt ở CUỐI CÙNG câu trả lời, riêng một dòng, chép nguyên dòng "👉 LINK DUYỆT …" mà plan trả về (in đậm, chữ hoa);
    không chèn link vào giữa câu, không nhắc link ở chỗ khác, sau dòng đó không viết thêm gì.
    Chỉ NGƯỜI duyệt được, trên trang duyệt (đăng nhập Google). Bạn không duyệt thay được.
@@ -62,6 +63,7 @@ soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
 Một yêu cầu = một link duyệt. Cùng yêu cầu vừa đổi ngân sách trong sheet cho dòng của camp vừa chạy bài: truyền budget_change vào plan_post_ads
 (ô sheet, spending limit và bài nằm trong cùng plan); không lập plan_budget_* hay plan_spend_cap riêng.
 Chỉ đổi ngân sách (không chạy bài): plan_budget_* tự kèm spending limit của các camp liên quan trong cùng link; không lập plan_spend_cap sau đó.
+Một lần đề xuất = MỘT link duyệt: nhiều bài thì plan_post_ads với items; nhiều loại thay đổi khác nhau thì lập từng plan_* rồi gộp bằng plan_combine, chỉ đưa link của plan gộp.
 Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
 để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
@@ -288,6 +290,39 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
   // Plan ngân sách sheet kèm luôn spend_cap của các camp thuộc dòng bị đổi (một yêu cầu = một link).
   const withCaps = (plan) => addSpendCapsToSheetPlan(plan, { client, cfg, budgetLookup: budget });
   const SPEND_CAP_TOO = ' Plan tự kèm đổi Campaign spending limit của các camp thuộc dòng bị đổi theo tổng mới (ghi sheet trước rồi gửi Meta, một link): không lập plan_spend_cap riêng. Limit mới phải ≥ số đã chi + mức tối thiểu; plan cảnh báo số cần thêm thì báo người dùng, Meta vẫn từ chối thì thôi.';
+  // Các tham số của MỘT bài (plan_post_ads): dùng cho bài đơn ở ngoài và cho từng phần tử của items.
+  const POST_ITEM = {
+    post: z.string().describe('Link bài hoặc ID <page>_<post>'),
+    adset_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi gắn bài vào ad set có sẵn chưa có ad nào (người dùng yêu cầu, thường sau plan dừng giữa chừng); khi có thì bỏ mọi tham số khác trừ post'),
+    campaign_name: z.string().min(1).max(400).optional().describe('Tên campaign đầy đủ theo naming (bắt buộc khi không có adset_id)'),
+    adset_name: z.string().min(1).max(400).optional().describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
+    campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
+    advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
+    placements: z
+      .object({
+        publisher_platforms: z.array(z.enum(['facebook', 'instagram', 'messenger', 'audience_network'])).min(1),
+        facebook_positions: z.array(z.string()).optional(),
+        instagram_positions: z.array(z.string()).optional(),
+        messenger_positions: z.array(z.string()).optional(),
+        audience_network_positions: z.array(z.string()).optional(),
+      })
+      .optional()
+      .describe('Chỉ khi người dùng bảo tắt Advantage+ placements và nêu vị trí muốn chạy; bỏ trống => Advantage+ placements (mặc định)'),
+    track_by_user: z.boolean().optional().describe('true khi người dùng đã nói rõ track (không nhắc gợi ý track trong plan)'),
+    objective_by_user: z.boolean().optional().describe('Chỉ khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (objective_by_format của rule)'),
+    new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có: hai camp chia spend_cap theo ngân sách tổng'),
+    daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set. Chỉ truyền khi người dùng nêu số; bỏ trống thì tool gợi ý theo budget_suggestion của rule'),
+    end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
+    no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
+    last_day_confirmed: z.boolean().optional().describe('Bài có ngày dừng chỉ còn chạy đúng ngày cuối: người dùng đã đồng ý rõ ràng vẫn set'),
+    live: z
+      .object({
+        lifetime_budget_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ngân sách trọn đời của ad set live, người dùng nêu'),
+        end_time: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/).describe('Giờ kết thúc "YYYY-MM-DD HH:mm" giờ VN, người dùng nêu; không nêu thì hỏi'),
+      })
+      .optional()
+      .describe('Chỉ khi chạy một phiên live (mục live của rule); bỏ daily_budget_vnd, end_date, campaign_id, new_campaign'),
+  };
   const SHEET_SCOPE = 'Chỉ dòng của nền tảng và nhóm ngân sách service quản lý; không bao giờ đụng nền tảng khác, không thêm / xoá dòng.';
 
   registerTool(
@@ -397,29 +432,14 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
         'Tool tự đặt Campaign spending limit: camp mới (hoặc camp mới nhất) nhận ngân sách tổng trừ phần các camp khác cùng dòng (camp đang bật tính theo spend_cap, camp đang tắt tính theo số đã chi); dưới mức tối thiểu thì để trống và cảnh báo, không chặn. ' +
         'Gắn bài vào ad set CÓ SẴN chưa có ad (ví dụ plan trước dừng giữa chừng sau khi tạo ad set, get_plan cho biết ID ad set đã tạo): truyền adset_id và post, bỏ campaign_name, adset_name và các tham số khác; chỉ tạo creative + ad, ad set giữ nguyên. Ad set đã có ad thì tool từ chối.',
       inputSchema: {
-        post: z.string().describe('Link bài hoặc ID <page>_<post>'),
-        adset_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi gắn bài vào ad set có sẵn chưa có ad nào (người dùng yêu cầu, thường sau plan dừng giữa chừng); khi có thì bỏ mọi tham số khác trừ post'),
-        campaign_name: z.string().min(1).max(400).optional().describe('Tên campaign đầy đủ theo naming (bắt buộc khi không có adset_id)'),
-        adset_name: z.string().min(1).max(400).optional().describe('Tên ad set đầy đủ theo naming; thành phần location quyết định tỉnh được chọn. Mặc định location = region của campaign; người dùng nói bài chạy vùng hẹp hơn nằm trong region (ví dụ camp cả nước, bài chạy một miền) thì ghi location theo người dùng, không theo camp'),
-        campaign_id: z.string().regex(/^\d+$/).optional().describe('Chỉ khi có nhiều campaign trùng tên và người dùng đã chọn'),
-        advantage_audience: z.boolean().optional().describe('Chỉ khi người dùng nói rõ bật (true) hoặc tắt Advantage+ audience; bỏ trống => mặc định của rule (tắt)'),
-        placements: z
-          .object({
-            publisher_platforms: z.array(z.enum(['facebook', 'instagram', 'messenger', 'audience_network'])).min(1),
-            facebook_positions: z.array(z.string()).optional(),
-            instagram_positions: z.array(z.string()).optional(),
-            messenger_positions: z.array(z.string()).optional(),
-            audience_network_positions: z.array(z.string()).optional(),
-          })
+        ...POST_ITEM,
+        post: z.string().optional().describe('Link bài hoặc ID <page>_<post> (một bài). Nhiều bài trong cùng một đề xuất thì dùng items'),
+        items: z
+          .array(z.object(POST_ITEM))
+          .min(2)
+          .max(20)
           .optional()
-          .describe('Chỉ khi người dùng bảo tắt Advantage+ placements và nêu vị trí muốn chạy; bỏ trống => Advantage+ placements (mặc định)'),
-        track_by_user: z.boolean().optional().describe('true khi người dùng đã nói rõ track (không nhắc gợi ý track trong plan)'),
-        objective_by_user: z.boolean().optional().describe('Chỉ khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (objective_by_format của rule)'),
-        new_campaign: z.boolean().optional().describe('Chỉ khi người dùng nói rõ muốn tạo THÊM một campaign cùng tên dù đã có: hai camp chia spend_cap theo ngân sách tổng'),
-        daily_budget_vnd: z.union([z.number().int().positive(), z.string()]).optional().describe('Ngân sách ngày của ad set. Chỉ truyền khi người dùng nêu số; bỏ trống thì tool gợi ý theo budget_suggestion của rule'),
-        end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
-        no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
-        last_day_confirmed: z.boolean().optional().describe('Bài có ngày dừng chỉ còn chạy đúng ngày cuối: người dùng đã đồng ý rõ ràng vẫn set'),
+          .describe('Nhiều bài trong CÙNG một đề xuất (mỗi phần tử như một bài: post, campaign_name, adset_name… hoặc post + adset_id): tất cả vào MỘT plan, một link duyệt. Bỏ các tham số một bài ở ngoài; budget_change vẫn để ở ngoài, dùng chung'),
         budget_change: z
           .object({
             month: monthArg,
@@ -428,45 +448,69 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
             allocation: rowAmounts.optional().describe('Như plan_budget_allocation: [{ row, amount }] ghi initial cho dòng còn trống'),
           })
           .optional()
-          .describe('Chỉ khi CÙNG yêu cầu có đổi ngân sách trong sheet cho dòng của camp này (ví dụ "thêm 5tr rồi chạy bài"): đúng một trong additional / transfers / allocation. Ô sheet nằm luôn trong plan này, một link duyệt: server ghi sheet trước rồi mới gửi Meta; spending limit tính theo tổng sau khi ghi. KHÔNG lập plan_budget_* hay plan_spend_cap riêng cho cùng yêu cầu. Số phải đủ lớn để limit mới ≥ số đã chi + mức tối thiểu; plan cảnh báo số cần thêm thì báo người dùng, Meta vẫn từ chối thì thôi'),
-        live: z
-          .object({
-            lifetime_budget_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ngân sách trọn đời của ad set live, người dùng nêu'),
-            end_time: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/).describe('Giờ kết thúc "YYYY-MM-DD HH:mm" giờ VN, người dùng nêu; không nêu thì hỏi'),
-          })
-          .optional()
-          .describe('Chỉ khi chạy một phiên live (mục live của rule); bỏ daily_budget_vnd, end_date, campaign_id, new_campaign'),
+          .describe('Chỉ khi CÙNG đề xuất có đổi ngân sách trong sheet (ví dụ "thêm 5tr rồi chạy bài", kể cả dòng không có bài nào trong đề xuất): đúng một trong additional / transfers / allocation. Ô sheet nằm luôn trong plan này, một link duyệt: server ghi sheet trước rồi mới gửi Meta; spending limit tính theo tổng sau khi ghi. KHÔNG lập plan_budget_* hay plan_spend_cap riêng cho cùng yêu cầu. Số phải đủ lớn để limit mới ≥ số đã chi + mức tối thiểu; plan cảnh báo số cần thêm thì báo người dùng, Meta vẫn từ chối thì thôi'),
       },
       annotations: PLAN,
     },
     run(async (a, extra) => {
       await assertNotHalted();
-      if (a.adset_id) {
-        const extraArgs = Object.keys(a).filter((k) => !['post', 'adset_id'].includes(k) && a[k] !== undefined);
-        if (extraArgs.length) throw new Error(`Gắn bài vào ad set có sẵn chỉ nhận post và adset_id (bỏ ${extraArgs.join(', ')}): ad set giữ nguyên cài đặt.`);
-        return saveAndShow(await buildAttachPostPlan(client, cfg, { post: a.post, adsetId: a.adset_id }), extra);
-      }
-      if (!a.campaign_name || !a.adset_name) throw new Error('Thiếu campaign_name hoặc adset_name (chỉ bỏ được khi gắn bài vào ad set có sẵn bằng adset_id).');
-      const budgetPlan = a.budget_change ? await buildBudgetChange(a.budget_change) : undefined;
-      const plan = await buildPostAdsPlan(client, cfg, {
-        post: a.post,
-        campaignName: a.campaign_name,
-        adsetName: a.adset_name,
-        campaignId: a.campaign_id,
-        newCampaign: a.new_campaign === true,
-        objectiveByUser: a.objective_by_user === true,
-        trackByUser: a.track_by_user === true,
-        advantageAudience: a.advantage_audience,
-        placements: a.placements,
-        dailyBudget: a.daily_budget_vnd,
-        endDate: a.end_date,
-        noBudgetRowConfirmed: a.no_budget_row_confirmed === true,
-        lastDayConfirmed: a.last_day_confirmed === true,
-        live: a.live ? { lifetimeBudget: a.live.lifetime_budget_vnd, endTime: a.live.end_time } : undefined,
-        budgetLookup: budget,
-        budgetPlan,
+      const single = Object.fromEntries(Object.keys(POST_ITEM).filter((k) => a[k] !== undefined).map((k) => [k, a[k]]));
+      if (a.items && Object.keys(single).length) throw new Error(`Dùng items thì bỏ các tham số một bài ở ngoài (${Object.keys(single).join(', ')}).`);
+      const list = a.items ?? [single];
+      if (!list[0]?.post) throw new Error('Thiếu post (hoặc items).');
+      const names = list.filter((x) => !x.adset_id).map((x) => x.campaign_name);
+      if (list.some((x) => x.new_campaign) && list.length > 1 && new Set(names).size < names.length) throw new Error('new_campaign (tạo thêm camp cùng tên) không đi chung với bài khác cùng tên campaign trong một đề xuất: tách bài đó ra.');
+      const items = list.map((x, i) => {
+        const where = list.length > 1 ? `Bài ${i + 1}: ` : '';
+        if (x.adset_id) {
+          const extraArgs = Object.keys(x).filter((k) => !['post', 'adset_id'].includes(k) && x[k] !== undefined);
+          if (extraArgs.length) throw new Error(`${where}gắn bài vào ad set có sẵn chỉ nhận post và adset_id (bỏ ${extraArgs.join(', ')}): ad set giữ nguyên cài đặt.`);
+          return { post: x.post, adsetId: x.adset_id };
+        }
+        if (!x.campaign_name || !x.adset_name) throw new Error(`${where}thiếu campaign_name hoặc adset_name (chỉ bỏ được khi gắn bài vào ad set có sẵn bằng adset_id).`);
+        return {
+          post: x.post,
+          campaignName: x.campaign_name,
+          adsetName: x.adset_name,
+          campaignId: x.campaign_id,
+          newCampaign: x.new_campaign === true,
+          objectiveByUser: x.objective_by_user === true,
+          trackByUser: x.track_by_user === true,
+          advantageAudience: x.advantage_audience,
+          placements: x.placements,
+          dailyBudget: x.daily_budget_vnd,
+          endDate: x.end_date,
+          noBudgetRowConfirmed: x.no_budget_row_confirmed === true,
+          lastDayConfirmed: x.last_day_confirmed === true,
+          live: x.live ? { lifetimeBudget: x.live.lifetime_budget_vnd, endTime: x.live.end_time } : undefined,
+        };
       });
+      if (a.budget_change && items.every((x) => x.adsetId)) throw new Error('budget_change chỉ đi cùng bài tạo ad set mới; chỉ đổi ngân sách thì dùng plan_budget_*.');
+      const budgetPlan = a.budget_change ? await buildBudgetChange(a.budget_change) : undefined;
+      const plan = await buildPostAdsBatch(client, cfg, items, { budgetPlan, budgetLookup: budget });
       return saveAndShow(plan, extra);
+    })
+  );
+
+  registerTool(
+    'plan_combine',
+    {
+      title: 'Gộp các plan của cùng một đề xuất thành một link',
+      description:
+        'Một lần đề xuất = MỘT link duyệt. Đề xuất có nhiều loại thay đổi mà một tool plan_* không làm hết (ví dụ chạy bài + tắt camp khác + đổi ngân sách ngày): ' +
+        'lập từng plan_* như bình thường (KHÔNG đưa link của chúng cho người dùng), rồi gọi tool này với mọi plan_id; chỉ đưa link của plan gộp. ' +
+        'Plan cũ bị huỷ, link cũ không dùng được. Ô sheet ghi trước, rồi thao tác Meta theo thứ tự plan_ids. Trùng lặp được gộp; mâu thuẫn (cùng ô hoặc cùng trường hai giá trị) thì từ chối, khi đó lập lại một plan đúng. ' +
+        'Chạy nhiều bài và đổi ngân sách sheet thì dùng thẳng plan_post_ads với items và budget_change, không cần gộp. Chỉ gộp plan đang chờ duyệt.',
+      inputSchema: { plan_ids: z.array(z.string()).min(2).max(20).describe('plan_id của các plan cần gộp, theo thứ tự muốn chạy') },
+      annotations: PLAN,
+    },
+    run(async ({ plan_ids }, extra) => {
+      await assertNotHalted();
+      const parts = await loadPlansToCombine(store, plan_ids);
+      const merged = mergePlans(cfg, parts, { description: `Gộp ${parts.length} plan: ${parts.map((p) => p.description).join(' · ')}` });
+      const rec = await savePlan(store, cfg, merged, { requestedBy: emailOf(extra) });
+      await cancelMerged(store, parts.map((p) => p.plan_id), rec.plan_id);
+      return planMarkdown(rec, cfg);
     })
   );
 

@@ -453,6 +453,13 @@ describe('Plan ngân sách tự kèm spend_cap của camp thuộc dòng bị đ�
     assert.ok(plan.ops.every((o) => o.method === 'SHEET'));
     assert.match(plan.warnings.join(' '), /Muốn sửa cả spend_cap thì ngân sách tổng phải tăng thêm ít nhất 500\.000 ₫ \(lên 11\.500\.000 ₫\)/);
   });
+  test('dòng đã có bài trong cùng đề xuất tính spend_cap (skipRows): không tính lại', async () => {
+    const { cfg, client, lookup } = setup();
+    const io = fakeIO();
+    const plan = await addSpendCapsToSheetPlan(await additional(cfg, io, M), { client, cfg, budgetLookup: lookup, now: NOW, skipRows: new Set(['m122026:2']) });
+    assert.equal(plan.kind, 'sheet');
+    assert.equal(plan.ops.length, 1);
+  });
   test('tài khoản chưa cho tạo mới: giữ plan chỉ ghi sheet như cũ', async () => {
     const { cfg, client, lookup } = setup({ allowCreate: false });
     const io = fakeIO();

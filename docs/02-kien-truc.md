@@ -164,7 +164,7 @@ hoặc khi Claude gọi `apply_plan(plan_id)` theo yêu cầu chạy lại. Cả
 3. `control/halt.on = false`, kiểm tra lại trước **từng** thao tác.
 4. `account_id` khớp biến môi trường; `policy_version` khớp image đang chạy (deploy rule mới thì plan cũ phải lập lại).
 5. Preflight: đọc lại đối tượng từ Meta và chạy lại toàn bộ guard + policy, như v1.
-6. Plan gộp (op `SHEET` đứng đầu, sau đó op Meta; ví dụ `plan_post_ads` với `budget_change`, một yêu cầu một link): preflight đọc lại cả sheet lẫn Meta, có lỗi thì không ghi gì cả; khi chạy ghi sheet trước (một lệnh), ghi lỗi thì dừng, không gửi Meta; Meta lỗi giữa chừng thì sheet đã ghi giữ nguyên và nằm trong `result.done`.
+6. Plan gộp (op `SHEET` đứng đầu, sau đó op Meta; ví dụ `plan_post_ads` với `items` / `budget_change`, `plan_budget_*` kèm spend_cap, `plan_combine`; một lần đề xuất một link): preflight đọc lại cả sheet lẫn Meta, có lỗi thì không ghi gì cả; khi chạy ghi sheet trước (một lệnh), ghi lỗi thì dừng, không gửi Meta; Meta lỗi giữa chừng thì sheet đã ghi giữ nguyên và nằm trong `result.done`.
 
 ### 4.4 So với v1
 
@@ -194,6 +194,7 @@ Lõi plan/apply làm việc qua một interface lưu trữ: Firestore khi chạy
 | `optimize_spend(goal?, campaign_id?, filters?)` | Không | Tối ưu chi tiêu hằng ngày nhiều camp (rule business, KidsPlaza adset.md S26): gợi ý ngân sách ngày, cảnh báo bài không tiêu hết / dự kiến vượt tổng kèm gợi ý điều chuyển |
 | `review_spend(campaign_id)` | Không | Chi tiêu tháng từng ad set của một campaign và gợi ý chỉnh ngân sách ngày theo rule (adset.md S18, S19); không lập plan |
 | `plan_set_status`, `plan_set_budget` (một hoặc nhiều ad set), `plan_rename_campaign` | Không | Tạo bản ghi plan, trả bảng + **link duyệt** |
+| `plan_combine(plan_ids)` | Không | Gộp các plan đang chờ duyệt của cùng một đề xuất thành một plan (một link); plan cũ bị huỷ (`result.merged_into`). Trùng lặp được gộp, mâu thuẫn thì từ chối |
 | `plan_create_from_template` | Không | Tạo từ template; guard chặn khi giai đoạn hiện tại chưa mở tạo mới. `plan_create_post_ads` theo rule KidsPlaza làm sau |
 | `get_status` | Không | Kill switch, số plan đã apply hôm nay, phiên bản bộ rule |
 | `get_plan(plan_id)` | Không | Xem bảng và trạng thái |
