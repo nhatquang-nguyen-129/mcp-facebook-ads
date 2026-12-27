@@ -164,6 +164,7 @@ hoặc khi Claude gọi `apply_plan(plan_id)` theo yêu cầu chạy lại. Cả
 3. `control/halt.on = false`, kiểm tra lại trước **từng** thao tác.
 4. `account_id` khớp biến môi trường; `policy_version` khớp image đang chạy (deploy rule mới thì plan cũ phải lập lại).
 5. Preflight: đọc lại đối tượng từ Meta và chạy lại toàn bộ guard + policy, như v1.
+6. Plan có `depends_on` (plan chạy bài lập với `budget_plan_id`, spending limit tính theo tổng sau một plan ngân sách sheet): plan ngân sách đó đã `done`. Chưa xong thì từ chối mà không đổi trạng thái (vẫn `approved`, bấm chạy lại được trong hạn). `depends_on` nằm trong mã băm.
 
 ### 4.4 So với v1
 

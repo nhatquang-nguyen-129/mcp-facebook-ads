@@ -5,7 +5,7 @@
 import { assertWriteAllowed, GuardError, HaltError } from '../guard/index.js';
 import { guardConfig } from '../config.js';
 import { resolveRefs } from '../template.js';
-import { STATUS, planHash, validatePlanStructure, effectiveStatus } from './plans.js';
+import { STATUS, planHash, validatePlanStructure, effectiveStatus, dependencyProblem } from './plans.js';
 import { startOfDayVN } from '../format.js';
 import { sheetPreflight } from './budgetsheet.js';
 import { adLinkIdsToRead, readCampaignNames, buildAdLinks, oneAdPerAdsetProblems, existingAdsetIdsOfAds, readAdCounts } from './adlink.js';
@@ -27,6 +27,10 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
   const peek = await store.getPlan(planId);
   const isSheet = peek?.ops?.[0]?.method === 'SHEET';
   if (isSheet && !sheets) throw new Error('Service chưa cấu hình đọc / ghi file ngân sách (secret ID sheet và mục manage của budget-sheet.json): không chạy được plan ngân sách.');
+
+  // Plan chạy bài tính theo ngân sách sau một plan ngân sách sheet: plan đó phải ghi xong trước, chưa thì giữ nguyên trạng thái để chạy lại sau.
+  const depProblem = await dependencyProblem(store, peek, now());
+  if (depProblem) throw new GuardError('DEPENDS_ON', depProblem);
 
   const applied = await store.countApplyStartsSince(startOfDayVN(now()));
   if (applied >= cfg.maxAppliesPerDay) {

@@ -23,6 +23,7 @@ import {
   buildCreatePlan,
   loadTemplate,
   savePlan,
+  loadBudgetDependency,
 } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import {
@@ -59,6 +60,8 @@ Quy trình bắt buộc cho MỌI thay đổi:
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm và chưa làm, không tự lập lại.
 Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy trình thêm bài trong get_rules: read_post, hỏi những gì rule bắt hỏi,
 soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
+Cùng yêu cầu có đổi ngân sách trong sheet cho dòng của camp đó: lập plan_budget_* trước, rồi plan_post_ads với budget_plan_id của plan ngân sách
+(spending limit nằm luôn trong link chạy bài, không lập plan_spend_cap riêng). Đưa link ngân sách trước, link chạy bài sau.
 Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
 để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
@@ -404,6 +407,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
         end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Chỉ khi người dùng nêu ngày kết thúc (bài khuyến mại kết thúc trước cuối tháng): YYYY-MM-DD giờ VN, ad set dừng 23:59 ngày đó. Không nêu thì bỏ trống, không hỏi'),
         no_budget_row_confirmed: z.boolean().optional().describe('Người dùng đã đồng ý rõ ràng tạo khi không có dòng ngân sách'),
         last_day_confirmed: z.boolean().optional().describe('Bài có ngày dừng chỉ còn chạy đúng ngày cuối: người dùng đã đồng ý rõ ràng vẫn set'),
+        budget_plan_id: z.string().optional().describe('Cùng yêu cầu có đổi ngân sách trong sheet (plan_budget_allocation / _transfer / _additional) cho dòng của camp này: truyền plan_id của plan ngân sách đó. Spending limit tính theo tổng SAU plan ngân sách và nằm luôn trong plan này (không lập plan_spend_cap riêng); plan này chỉ chạy khi plan ngân sách đã ghi xong'),
         live: z
           .object({
             lifetime_budget_vnd: z.union([z.number().int().positive(), z.string()]).describe('Ngân sách trọn đời của ad set live, người dùng nêu'),
@@ -422,6 +426,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
         return saveAndShow(await buildAttachPostPlan(client, cfg, { post: a.post, adsetId: a.adset_id }), extra);
       }
       if (!a.campaign_name || !a.adset_name) throw new Error('Thiếu campaign_name hoặc adset_name (chỉ bỏ được khi gắn bài vào ad set có sẵn bằng adset_id).');
+      const pendingBudget = a.budget_plan_id ? await loadBudgetDependency(store, a.budget_plan_id) : undefined;
       const plan = await buildPostAdsPlan(client, cfg, {
         post: a.post,
         campaignName: a.campaign_name,
@@ -438,6 +443,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
         lastDayConfirmed: a.last_day_confirmed === true,
         live: a.live ? { lifetimeBudget: a.live.lifetime_budget_vnd, endTime: a.live.end_time } : undefined,
         budgetLookup: budget,
+        pendingBudget,
       });
       return saveAndShow(plan, extra);
     })

@@ -49,6 +49,7 @@ export function planHash(record) {
     account_id: record.account_id,
     action: record.action,
     ops: record.ops,
+    depends_on: record.depends_on, // plan cũ không có: canonical bỏ khoá undefined nên mã băm không đổi
   };
   return createHash('sha256').update(canonical(body)).digest('hex');
 }
@@ -324,4 +325,26 @@ export async function rejectPlan(store, planId, { by, now = Date.now() }) {
   });
   await store.appendAction({ event: 'plan_rejected_by_human', plan_id: planId, by });
   return rec;
+}
+
+/**
+ * Plan ngân sách sheet mà plan chạy bài phụ thuộc (budget_plan_id): phải là plan ghi sheet, còn hiệu lực (chờ duyệt, đã duyệt, đang chạy hoặc đã xong).
+ * Trả { plan_id, ops } để tính ngân sách tổng sau plan đó.
+ */
+export async function loadBudgetDependency(store, planId, now = Date.now()) {
+  const dep = await store.getPlan(String(planId));
+  if (!dep) throw new Error(`Không có plan ${planId}.`);
+  if (dep.kind !== 'sheet' || dep.ops?.[0]?.method !== 'SHEET') throw new Error(`Plan ${planId} không phải plan ngân sách sheet: budget_plan_id chỉ nhận plan_budget_allocation / _transfer / _additional.`);
+  const st = effectiveStatus(dep, now);
+  if ([STATUS.REJECTED, STATUS.EXPIRED, STATUS.STOPPED].includes(st)) throw new Error(`Plan ngân sách ${planId} đang ở trạng thái ${st}: lập lại plan ngân sách trước.`);
+  return { plan_id: dep.plan_id, ops: dep.ops };
+}
+
+/** Plan có depends_on mà plan kia chưa xong: trả lý do (chuỗi), xong rồi hoặc không phụ thuộc thì null. */
+export async function dependencyProblem(store, record, now = Date.now()) {
+  if (!record?.depends_on) return null;
+  const dep = await store.getPlan(record.depends_on);
+  const st = dep ? effectiveStatus(dep, now) : 'missing';
+  if (st === STATUS.DONE) return null;
+  return `Plan này dùng ngân sách tổng sau plan ngân sách ${record.depends_on}, plan đó đang ở trạng thái ${st}. Duyệt và chạy plan ngân sách trước rồi mở lại plan này.`;
 }

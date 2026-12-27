@@ -215,3 +215,20 @@ describe('Meta chỉ cho sửa spend_cap khi mức mới ≥ số đã chi + 2.0
     assert.match(r.warnings.join(' '), /Campaign 2 đang bật, chưa có spend_cap; phần còn lại 8\.000\.000 ₫ chưa cao hơn số đã chi 7\.000\.000 ₫/);
   });
 });
+
+describe('plan_post_ads kèm plan ngân sách sheet cùng yêu cầu (budget_plan_id)', () => {
+  test('spend_cap tính theo tổng sau plan ngân sách, nằm luôn trong plan chạy bài, plan ghi depends_on', async () => {
+    const a = { ...camp('777', 'ACTIVE', 10 * M, 3 * M, '01'), objective: 'OUTCOME_ENGAGEMENT' };
+    const s = setup([a]);
+    s.cfg.budgetSheet.budgetColumns = { initial: 'initial_budget', adjusted: 'adjusted_budget', additional: 'additional_budget' };
+    const lookup = async () => row([a], { initial: 10 * M, adjusted: 0, additional: 0 });
+    const ops = [{ method: 'SHEET', path: 'sheet:m122026!K5', params: { tab: 'm122026', row: 5, column: 'additional_budget', a1: 'K5', old: 0, new: 5 * M } }];
+    const plan = await buildPostAdsPlan(s.client, s.cfg, { post: '999888_1', campaignName: CAT, adsetName: ADSET, budgetLookup: lookup, pendingBudget: { plan_id: 'pl_b', ops }, now: NOON });
+    assert.equal(plan.ops[0].path, '/777');
+    assert.deepEqual(plan.ops[0].params, { spend_cap: '15000000' });
+    assert.equal(plan.depends_on, 'pl_b');
+    assert.equal(plan.budgets[0].total, 15 * M);
+    assert.ok(plan.warnings.some((w) => /sau plan ngân sách pl_b/.test(w)));
+    assert.ok(plan.notes.some((n) => /10\.000\.000 ₫ → 15\.000\.000 ₫/.test(n)));
+  });
+});

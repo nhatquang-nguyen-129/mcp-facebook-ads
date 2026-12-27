@@ -139,6 +139,20 @@ async function findCampaigns(client, cfg, name) {
 }
 
 /**
+ * Ngân sách của dòng sau khi áp các ô của plan ngân sách sheet (chưa ghi). Plan không đụng dòng này thì báo sai plan.
+ * columns: { initial, adjusted, additional } → tên cột trong sheet.
+ */
+export function budgetAfterSheetOps(budget, ops, columns, planId = 'ngân sách') {
+  const kindOf = Object.fromEntries(Object.entries(columns).map(([k, c]) => [c, k]));
+  const mine = (ops ?? []).filter((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row && kindOf[o.params.column]);
+  if (!mine.length) throw new Error(`Plan ${planId} không đổi dòng ngân sách của campaign này (tab ${budget.tab}, dòng ${budget.row}): kiểm tra lại budget_plan_id.`);
+  const cells = { initial: budget.initial, adjusted: budget.adjusted, additional: budget.additional };
+  for (const o of mine) cells[kindOf[o.params.column]] = Number(o.params.new) || 0;
+  const total = cells.initial + cells.adjusted + cells.additional;
+  return { ...cells, total, remaining: budget.spent === null || budget.spent === undefined ? null : total - budget.spent, pending_plan: planId };
+}
+
+/**
  * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, lastDayConfirmed?, now? }
  * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
  * trackByUser: true khi người dùng nói rõ track (không nhắc gợi ý HeroSKU…).
@@ -146,6 +160,7 @@ async function findCampaigns(client, cfg, name) {
  * placements: { publisher_platforms, facebook_positions?, … } khi người dùng bảo tắt Advantage+ placements; bỏ trống => Advantage+ placements (mặc định).
  * live: { lifetimeBudget, endTime } => camp Livestream (C27): luôn tạo camp mới 1-1-1, ngân sách trọn đời ở ad set kèm end_time, chạy ngay, không spend_cap.
  * newCampaign: true => tạo thêm campaign cùng tên dù đã có (người dùng chủ ý, C17), các camp cùng dòng ngân sách chia spend_cap (C19).
+ * pendingBudget: { plan_id, ops } => plan ngân sách sheet cùng yêu cầu chưa ghi: tính ngân sách tổng và spend_cap theo số sau plan đó, plan ghi depends_on.
  * Trả plan (chưa lưu). Ném lỗi kèm lý do khi thiếu điều kiện; không tự đoán thay người dùng.
  */
 export async function buildPostAdsPlan(client, cfg, opts) {
@@ -315,6 +330,15 @@ export async function buildPostAdsPlan(client, cfg, opts) {
   const budget = opts.budgetLookup
     ? await opts.budgetLookup(campaignName, { campaignIds: existing ? [String(existing.id)] : [], now })
     : { campaign: campaignName, found: false, reason: 'unavailable', detail: 'Chưa cấu hình file ngân sách.' };
+  // Cùng một yêu cầu có plan ngân sách sheet chưa ghi (plan_budget_*): tính theo tổng SAU plan đó, plan này chỉ chạy khi plan kia xong.
+  if (opts.pendingBudget) {
+    const pb = opts.pendingBudget;
+    if (!budget.found) throw new Error(`Campaign ${campaignName} không có dòng ngân sách nên không dùng được plan ngân sách ${pb.plan_id}: bỏ budget_plan_id.`);
+    const before = budget.total;
+    Object.assign(budget, budgetAfterSheetOps(budget, pb.ops, cfg.budgetSheet?.budgetColumns ?? {}, pb.plan_id));
+    notes.push(`Ngân sách tổng theo plan ngân sách ${pb.plan_id}: ${formatVnd(before)} → ${formatVnd(budget.total)}.`);
+    warnings.push(`Plan này dùng ngân sách tổng sau plan ngân sách ${pb.plan_id}: duyệt plan đó trước; plan ngân sách chưa ghi xong thì plan này không chạy.`);
+  }
   if (budget.found) {
     // C16: tổng ≤ 0 không chặn (sheet có thể quên điều chỉnh), chỉ cảnh báo; trang duyệt hiện Not eligible.
     if (budget.total <= 0) warnings.push(`Dòng ngân sách của ${campaignName} (tab ${budget.tab}, dòng ${budget.row}) có tổng ${formatVnd(budget.total)}: báo người dùng kiểm tra lại sheet{rule:budget_sheet_total}.`);
@@ -514,6 +538,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       : `Chạy bài ${storyId}: tạo campaign "${campaignName}" + 1 ad set + 1 ad, ${formatVnd(daily)}/ngày, tất cả ${status}`
   );
   plan.budgets = [budget];
+  if (opts.pendingBudget) plan.depends_on = opts.pendingBudget.plan_id;
   plan.page = { id: String(pr.page?.id || storyId.split('_')[0]), name: pr.page?.name ?? pr.post?.from?.name ?? null }; // trang duyệt: phần Page
   // Trang duyệt hiện campaign có sẵn ở phần Campaign (nhãn "Already exists"), cùng các trường như khi tạo mới.
   if (existing) {

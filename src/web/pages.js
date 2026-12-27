@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { signToken, verifyToken } from '../auth/tokens.js';
 import { escapeHtml, formatTimeEN, startOfDayVN } from '../format.js';
 import { planHeadline, planHtmlInfo, planHtmlSections, sheetPlanHtml, STATUS_EN } from '../core/render.js';
-import { approvePlan, rejectPlan, effectiveStatus, STATUS } from '../core/plans.js';
+import { approvePlan, rejectPlan, effectiveStatus, dependencyProblem, STATUS } from '../core/plans.js';
 import { applyPlan } from '../core/apply.js';
 import { setHalt, pauseAiObjects } from '../core/emergency.js';
 import { redact } from '../redact.js';
@@ -340,6 +340,7 @@ export function createWebRouter({ cfg, store, client, sheets = null }) {
       if (h?.on) blockers.push('EMERGENCY STOP is on: turn it off on the Emergency stop page before publishing.');
       const applied = await store.countApplyStartsSince(startOfDayVN(Date.now()));
       if (applied >= cfg.maxAppliesPerDay) blockers.push(`${applied} plans already published today, the daily limit is ${cfg.maxAppliesPerDay}.`);
+      if (await dependencyProblem(store, plan)) blockers.push(`This plan uses the budget total after budget plan ${plan.depends_on}: publish that plan first, then publish this one.`);
       bar = form('<button name="decision" value="reject">Cancel plan</button><button class="primary" name="decision" value="apply">Publish</button>');
     }
     const resultBox = plan.result
