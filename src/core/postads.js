@@ -9,7 +9,7 @@ import { pageInstagramForGuard, pageById } from '../pages.js';
 import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, finalizePlan, snapshot } from './plans.js';
-import { allocateSpendCaps } from '../budget.js';
+import { allocateSpendCaps, budgetAfterSheetOps } from '../budget.js';
 import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from './dailybudget.js';
 
 const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
@@ -136,20 +136,6 @@ async function findCampaigns(client, cfg, name) {
   const rows = await client.getAll(`/${cfg.actId}/campaigns`, { fields: 'id,name,objective,status,effective_status,buying_type,daily_budget,lifetime_budget,spend_cap,special_ad_categories,created_time' }, 10);
   const suffix = cfg.postAds?.campaignName?.legacySuffix; // camp cũ lỡ có đuôi cũ vẫn coi là cùng tên
   return rows.filter((c) => c.name === name || (suffix && c.name === `${name}|${suffix}`));
-}
-
-/**
- * Ngân sách của dòng sau khi áp các ô của plan ngân sách sheet (chưa ghi). Plan không đụng dòng này thì báo sai plan.
- * columns: { initial, adjusted, additional } → tên cột trong sheet.
- */
-export function budgetAfterSheetOps(budget, ops, columns) {
-  const kindOf = Object.fromEntries(Object.entries(columns).map(([k, c]) => [c, k]));
-  const mine = (ops ?? []).filter((o) => o.method === 'SHEET' && o.params?.tab === budget.tab && o.params?.row === budget.row && kindOf[o.params.column]);
-  if (!mine.length) throw new Error(`Thay đổi ngân sách không đụng dòng ngân sách của campaign này (tab ${budget.tab}, dòng ${budget.row}): kiểm tra lại số dòng trong budget_change (đúng tab của tháng camp chạy).`);
-  const cells = { initial: budget.initial, adjusted: budget.adjusted, additional: budget.additional };
-  for (const o of mine) cells[kindOf[o.params.column]] = Number(o.params.new) || 0;
-  const total = cells.initial + cells.adjusted + cells.additional;
-  return { ...cells, total, remaining: budget.spent === null || budget.spent === undefined ? null : total - budget.spent };
 }
 
 /**

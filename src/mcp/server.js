@@ -11,7 +11,7 @@ import { check } from '../check.js';
 import { listCampaigns, readPost, getRules, searchLocations } from '../core/readers.js';
 import { buildPostAdsPlan, buildAttachPostPlan } from '../core/postads.js';
 import { attachBudgets, readTaxonomy } from '../budget.js';
-import { buildSpendCapPlan } from '../core/spendcap.js';
+import { buildSpendCapPlan, addSpendCapsToSheetPlan } from '../core/spendcap.js';
 import { reviewCampaignSpend, spendReviewMarkdown } from '../core/spendreview.js';
 import { optimizeSpend, optimizeMarkdown, GOALS } from '../core/optimize.js';
 import { budgetMarkdown } from '../core/render.js';
@@ -61,6 +61,7 @@ Người dùng gửi một bài viết để chạy quảng cáo: làm theo quy 
 soạn tên campaign và ad set theo naming, rồi gọi plan_post_ads.
 Một yêu cầu = một link duyệt. Cùng yêu cầu vừa đổi ngân sách trong sheet cho dòng của camp vừa chạy bài: truyền budget_change vào plan_post_ads
 (ô sheet, spending limit và bài nằm trong cùng plan); không lập plan_budget_* hay plan_spend_cap riêng.
+Chỉ đổi ngân sách (không chạy bài): plan_budget_* tự kèm spending limit của các camp liên quan trong cùng link; không lập plan_spend_cap sau đó.
 Mọi việc làm hết bằng tool của server này, dùng được trọn vẹn trên điện thoại: KHÔNG dùng trình duyệt, máy tính của người dùng hay connector khác
 để đọc bài hoặc lấy ID; tool không đọc được thì hỏi người dùng ngay trong chat (chọn bài trong danh sách tool đưa, hoặc gửi ID bài).
 Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ, không tìm cách lách.
@@ -284,6 +285,9 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     if (transfers) return buildBudgetTransferPlan({ read, client, cfg, month, transfers });
     return buildBudgetAllocationPlan({ read, cfg, month, items: allocation });
   };
+  // Plan ngân sách sheet kèm luôn spend_cap của các camp thuộc dòng bị đổi (một yêu cầu = một link).
+  const withCaps = (plan) => addSpendCapsToSheetPlan(plan, { client, cfg, budgetLookup: budget });
+  const SPEND_CAP_TOO = ' Plan tự kèm đổi Campaign spending limit của các camp thuộc dòng bị đổi theo tổng mới (ghi sheet trước rồi gửi Meta, một link): không lập plan_spend_cap riêng. Limit mới phải ≥ số đã chi + mức tối thiểu; plan cảnh báo số cần thêm thì báo người dùng, Meta vẫn từ chối thì thôi.';
   const SHEET_SCOPE = 'Chỉ dòng của nền tảng và nhóm ngân sách service quản lý; không bao giờ đụng nền tảng khác, không thêm / xoá dòng.';
 
   registerTool(
@@ -337,13 +341,13 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     'plan_budget_allocation',
     {
       title: 'Lập plan phân bổ ngân sách đầu tháng',
-      description: `Lập plan ghi initial vào các dòng còn trống (ô trống hoặc 0) của tháng hiện tại hoặc tháng sau; tổng không vượt trần initial (trần chưa khai báo thì chỉ cảnh báo). Không ghi gì cho tới khi người duyệt; lúc chạy server đọc lại sheet, ô nào đổi thì dừng. ${SHEET_SCOPE}`,
+      description: `Lập plan ghi initial vào các dòng còn trống (ô trống hoặc 0) của tháng hiện tại hoặc tháng sau; tổng không vượt trần initial (trần chưa khai báo thì chỉ cảnh báo). Không ghi gì cho tới khi người duyệt; lúc chạy server đọc lại sheet, ô nào đổi thì dừng. ${SHEET_SCOPE}${SPEND_CAP_TOO}`,
       inputSchema: { month: monthArg, items: rowAmounts.describe('[{ row: số dòng trong tab, amount: VNĐ }]') },
       annotations: PLAN,
     },
     run(async ({ month, items }, extra) => {
       await assertNotHalted();
-      return saveAndShow(await buildBudgetAllocationPlan({ read: sheetIO().read, cfg, month, items }), extra);
+      return saveAndShow(await withCaps(await buildBudgetAllocationPlan({ read: sheetIO().read, cfg, month, items })), extra);
     })
   );
 
@@ -351,7 +355,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     'plan_budget_transfer',
     {
       title: 'Lập plan điều chuyển ngân sách',
-      description: `Lập plan điều chuyển ngân sách giữa các dòng (ghi cột adjusted): mỗi khoản trừ dòng nguồn, cộng dòng đích; bỏ from_row = lấy từ phần trần initial chưa phân bổ. Dòng nguồn không được xuống dưới số đã chi. Chỉ tháng hiện tại hoặc tháng sau. ${SHEET_SCOPE}`,
+      description: `Lập plan điều chuyển ngân sách giữa các dòng (ghi cột adjusted): mỗi khoản trừ dòng nguồn, cộng dòng đích; bỏ from_row = lấy từ phần trần initial chưa phân bổ. Dòng nguồn không được xuống dưới số đã chi. Chỉ tháng hiện tại hoặc tháng sau. ${SHEET_SCOPE}${SPEND_CAP_TOO}`,
       inputSchema: {
         month: monthArg,
         transfers: transferList,
@@ -360,7 +364,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     },
     run(async ({ month, transfers }, extra) => {
       await assertNotHalted();
-      return saveAndShow(await buildBudgetTransferPlan({ read: sheetIO().read, client, cfg, month, transfers }), extra);
+      return saveAndShow(await withCaps(await buildBudgetTransferPlan({ read: sheetIO().read, client, cfg, month, transfers })), extra);
     })
   );
 
@@ -368,13 +372,13 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     'plan_budget_additional',
     {
       title: 'Lập plan chia khoản ngân sách xin thêm',
-      description: `Lập plan cộng thêm vào cột additional của các dòng (khoản xin thêm giữa tháng, ngoài trần initial); tổng additional không vượt tổng các dòng trần additional (chưa có thì chỉ cảnh báo, nhắc người dùng ghi khoản xin thêm vào tab trần). ${SHEET_SCOPE}`,
+      description: `Lập plan cộng thêm vào cột additional của các dòng (khoản xin thêm giữa tháng, ngoài trần initial); tổng additional không vượt tổng các dòng trần additional (chưa có thì chỉ cảnh báo, nhắc người dùng ghi khoản xin thêm vào tab trần). ${SHEET_SCOPE}${SPEND_CAP_TOO}`,
       inputSchema: { month: monthArg, items: rowAmounts.describe('[{ row, amount: số cộng thêm VNĐ }]') },
       annotations: PLAN,
     },
     run(async ({ month, items }, extra) => {
       await assertNotHalted();
-      return saveAndShow(await buildBudgetAdditionalPlan({ read: sheetIO().read, cfg, month, items }), extra);
+      return saveAndShow(await withCaps(await buildBudgetAdditionalPlan({ read: sheetIO().read, cfg, month, items })), extra);
     })
   );
 
