@@ -1781,7 +1781,10 @@
               "required": true,
               "on_mismatch": "dừng, không lập plan, báo người dùng",
               "exceptions": {
-                "FWR": ["Infant", "Fashion"]
+                "FWR": [
+                  "Infant",
+                  "Fashion"
+                ]
               },
               "exceptions_status": "người dùng chốt: FWR dùng chung cho giày tập đi và giày thời trang"
             },
@@ -1933,6 +1936,7 @@
       },
       "optimization": [
         "CPR",
+        "StoreSet",
         "CPM",
         "AdLift",
         "ThruPlay",
@@ -2106,6 +2110,11 @@
             "CPR": {
               "performance_goal": "Maximize reach of ads",
               "optimization_goal": "REACH"
+            },
+            "StoreSet": {
+              "performance_goal": "Maximize reach of ads, location = Store sets (Ads Manager hiện Unique reach)",
+              "optimization_goal": "REACH",
+              "note": "Trùng khoá với CPR (O1): cùng goal nhưng target theo Store sets. Camp tạo tay, agent không tạo, không gắn bài (campaign.md C7)."
             },
             "CPM": {
               "performance_goal": "Maximize number of impressions",
@@ -2799,11 +2808,18 @@
       "round_to_vnd": 10000,
       "catch_up": {
         "gap": "số đã chi trung bình của các post đang chạy (trừ post có ngày dừng); chưa có post thì base × số ngày đã qua của tháng",
-        "milestones_daily_vnd": [400000, 200000, 100000],
+        "milestones_daily_vnd": [
+          400000,
+          200000,
+          100000
+        ],
         "start_at_200k_if_gap_at_most_vnd": 700000,
         "days_at_200k_only": "max(2, gap / 100000)",
         "days_at_400k": "a >= 2",
-        "days_at_200k_after_400k": [2, 3],
+        "days_at_200k_after_400k": [
+          2,
+          3
+        ],
         "choose": "300000 × a + 100000 × b gần gap nhất, bằng nhau thì chi ít hơn",
         "if_short_by_more_than_vnd": 100000,
         "if_cannot_catch_up": "giữ 400000 đến hết tháng"
@@ -2812,7 +2828,10 @@
         "decrease": "tự do, hạ lần lượt từng mốc",
         "increase_max_pct": 20,
         "min_days_between_changes": 2,
-        "preferred_days_between_changes": [2, 3],
+        "preferred_days_between_changes": [
+          2,
+          3
+        ],
         "if_user_asks_sooner": "cảnh báo rồi làm theo"
       },
       "with_end_date": {

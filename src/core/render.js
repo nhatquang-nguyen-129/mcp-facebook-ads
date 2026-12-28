@@ -432,7 +432,16 @@ export function budgetMarkdown(b) {
   const p = b.projection;
   const proj = p ? ` · còn ${p.daysLeft} ngày, ngân sách ngày đang bật ${formatVnd(p.activeAfter)}, dự kiến chi đến cuối tháng ${formatVnd(p.projected)}${p.projectedIfOn !== null ? ` (tính cả ad set mới: ${formatVnd(p.projectedIfOn)})` : ''}` : '';
   return `Ngân sách ${b.campaign} (tab ${b.tab}, dòng ${b.row}): tổng ${formatVnd(b.total)} = ban đầu ${formatVnd(b.initial)} + điều chỉnh ${formatVnd(b.adjusted)} + bổ sung ${formatVnd(b.additional)}` +
-    (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`) + many + proj + st;
+    (b.spent === null ? ' · chưa đọc được số đã chi' : ` · đã chi trong tháng ${formatVnd(b.spent)} · còn ${formatVnd(b.remaining)}`) + many + proj + st + capLines(b);
+}
+
+/** Campaign spending limit hiện tại của từng camp cùng dòng (đọc từ Meta lúc gọi, không cần lập plan). */
+function capLines(b) {
+  const camps = b.campaigns ?? [];
+  if (!camps.length) return '';
+  const cap = (c) => (c.spend_cap === undefined ? 'chưa đọc được' : c.spend_cap > 0 ? formatVnd(c.spend_cap) : 'chưa đặt');
+  const st = (c) => (c.status === 'ACTIVE' ? 'đang bật' : c.status ? 'đang tắt' : 'chưa rõ trạng thái');
+  return '\nSpending limit hiện tại:\n' + camps.map((c) => `- ${c.name ?? `campaign ${c.id}`} (ID ${c.id}, ${st(c)}): limit ${cap(c)}${c.spent === undefined ? '' : ` · đã chi ${formatVnd(c.spent)}`}`).join('\n');
 }
 
 /** Một dòng ngắn cho bản gọn của plan: còn / tổng và cảnh báo. */

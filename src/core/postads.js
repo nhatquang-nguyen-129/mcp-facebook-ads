@@ -140,6 +140,14 @@ async function findCampaigns(client, cfg, name) {
   return rows.filter((c) => c.name === name || (suffix && c.name === `${name}|${suffix}`));
 }
 
+/** Camp tạo tay (manual_only của post-ads.json, ví dụ Reach · StoreSet): agent không tạo, không gắn bài. */
+function assertNotManualOnly(pa, parts, name) {
+  for (const [k, vs] of Object.entries(pa.manualOnly ?? {})) {
+    const v = parts[pa.campaignName[k]];
+    if (vs.includes(v)) throw new GuardError('MANUAL_ONLY', `Campaign "${name}" có ${k} = ${v}: camp tạo tay, không phải camp chạy bài có sẵn{rule:manual_only}. Agent không tạo, không gắn bài vào camp này; chạy bài video thì dùng camp Reach có optimization mặc định của rule.`);
+  }
+}
+
 /**
  * opts: { post, campaignName, adsetName, campaignId?, newCampaign?, dailyBudget?, advantageAudience?, placements?, noBudgetRowConfirmed, lastDayConfirmed?, now? }
  * objectiveByUser: true khi người dùng nói rõ chọn camp khác mặc định theo định dạng bài (C23).
@@ -180,6 +188,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     if (bad.length) throw new Error(`Camp Livestream{rule:live} phải có tên ${bad.map(([k, v]) => `${k} = ${v}`).join(', ')} (nhận ${bad.map(([k]) => cParts[cn[k]]).join(', ')}).`);
     if (opts.campaignId || opts.newCampaign === true) throw new Error('Camp Livestream luôn là campaign mới{rule:live}: không truyền campaign_id hay new_campaign.');
   }
+  assertNotManualOnly(pa, cParts, campaignName);
   const obj = pa.objectives[cParts[cn.objective]];
   if (!obj) throw new Error(`Objective "${cParts[cn.objective]}" trong tên campaign không thuộc loại agent được tạo (${Object.keys(pa.objectives).join(', ')}).`);
   const opt = live ? { optimization_goal: live.optimizationGoal, ...live.adsetParams } : obj.optimizations[cParts[cn.optimization]];
@@ -608,6 +617,15 @@ export async function buildAttachPostPlan(client, cfg, opts) {
   const storyId = pr.storyId;
   const pageId = storyId.split('_')[0];
   const campaignName = pr.campaign?.name ?? t.campaign_name;
+  if (cfg.postAds && campaignName) {
+    let parts = null;
+    try {
+      parts = splitName(campaignName, cfg.postAds.campaignName.segments, 'campaign');
+    } catch {
+      parts = null; // tên sai naming: các kiểm tra khác đã báo
+    }
+    if (parts) assertNotManualOnly(cfg.postAds, parts, campaignName);
+  }
   // Định dạng bài so với format trong tên ad set (nếu tên ad set đúng naming).
   const pa = cfg.postAds;
   if (pa) {

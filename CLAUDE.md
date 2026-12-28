@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2026-12-27, `branch_1x`, version 1.6.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2026-12-28, `branch_1x`, version 1.7.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -90,6 +90,8 @@ Server thực thi các bước này bằng code; Claude vẫn phải làm đúng
 4. Khi người dùng quay lại: `get_plan` để đọc kết quả thật. `apply_plan` chỉ dùng khi người dùng yêu cầu chạy lại plan đã duyệt mà chưa chạy được.
    Server từ chối nếu chưa duyệt, plan bị đổi, hết hạn, đã chạy, vượt giới hạn/ngày hoặc đang dừng khẩn cấp.
 5. Báo kết quả trung thực; dừng giữa chừng thì liệt kê cái đã làm/chưa làm, không tự lập lại. Ad set đã tạo mà chưa có ad: người dùng yêu cầu thì gắn bài bằng `plan_post_ads` với `adset_id` (adset.md S25).
+
+**Plan chỉ để duyệt thay đổi; câu hỏi trả lời trong chat** (người dùng chốt 2026-12-28): hỏi ngân sách, spending limit hiện tại, đề xuất / gợi ý, bài viết hay campaign thì Claude trả lời ngay trong chat bằng tool chỉ đọc (`read_budget`, `report_budget`, `list_campaigns`, `read_post`, `report`, `suggest_*`, `optimize_spend`…), không lập plan và không bảo mở link duyệt để xem. Đề xuất trình bày trong chat, người dùng đồng ý mới lập plan. Hướng dẫn nằm trong `instructions` của server (`src/mcp/server.js`).
 
 Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `list_campaigns`, `read_post`, `optimize_spend`, `read_budget`, `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `read_taxonomy`, `review_spend`, `get_plan`) không cần duyệt.
 

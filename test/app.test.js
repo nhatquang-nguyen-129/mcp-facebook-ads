@@ -316,19 +316,19 @@ describe('Plan ngân sách ghi sheet qua MCP và trang duyệt', () => {
     base = c2.publicUrl;
     try {
       const t = await connectorToken();
-      const planned = await callTool(t.access_token, 'plan_budget_allocation', { items: [{ row: 2, amount: 3_000_000 }] });
+      const planned = await callTool(t.access_token, 'plan_budget_allocation', { items: [{ row: 2, amount: 5_000_000 }] });
       assert.ok(!planned.isError, planned.content[0].text);
       assert.match(planned.content[0].text, new RegExp(`Sheet ngân sách ghi 1 ô \\(tab ${tab}\\)`));
       const planId = planned.content[0].text.match(/\/approve\/(pl_[A-Za-z0-9_]+)/)[1];
       const { cookie } = await webSession();
       const page = await (await get(`/approve/${planId}`, { Cookie: cookie })).text();
       assert.match(page, /Budget sheet · tab /);
-      assert.match(page, /<td class="r chg">3\.000\.000 ₫<\/td>/);
+      assert.match(page, /<td class="r chg">5\.000\.000 ₫<\/td>/);
       const csrf = page.match(/name="csrf" value="([^"]+)"/)[1];
       const sha = page.match(/name="sha256" value="([0-9a-f]{64})"/)[1];
       const ok = await postForm(`/approve/${planId}`, { csrf, sha256: sha, decision: 'approve' }, { Cookie: cookie });
       assert.equal(ok.status, 303);
-      assert.deepEqual(writes, [[{ tab, a1: 'K2', value: 3_000_000 }]]);
+      assert.deepEqual(writes, [[{ tab, a1: 'K2', value: 5_000_000 }]]);
       assert.equal((await store.getPlan(planId)).status, 'done');
       assert.match(await (await get(`/approve/${planId}`, { Cookie: cookie })).text(), /Published 1\/1 changes to the budget sheet/);
       const report = await callTool(t.access_token, 'report_budget', {});

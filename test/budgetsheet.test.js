@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseBudgetSheet } from '../src/budget.js';
 import { PATHS } from '../src/config.js';
-import { sheetOpsProblems, writableTabs } from '../src/guard/index.js';
+import { allocationAllowed, sheetOpsProblems, writableTabs } from '../src/guard/index.js';
 import {
   readMonthState,
   readCaps,
@@ -15,6 +15,7 @@ import {
   suggestTransfers,
   transfersMarkdown,
   suggestAllocation,
+  roundAllocation,
   allocationMarkdown,
   buildBudgetAllocationPlan,
   buildBudgetTransferPlan,
@@ -112,6 +113,9 @@ function metaClient() {
 }
 
 const cfgWith = (over = {}) => testConfig({ budgetSheet: CONF, ...over });
+// Không có allocation_rounding: cho các test plan / apply dùng số lẻ (quy tắc làm tròn có test riêng).
+const CONF_FREE = parseBudgetSheet({ ...JSON_CONF, manage: { ...JSON_CONF.manage, allocation_rounding: undefined } });
+const cfgFree = (over = {}) => testConfig({ budgetSheet: CONF_FREE, ...over });
 const ym = { y: 2026, m: 12 };
 
 describe('budget-sheet.json mục manage', () => {
@@ -120,7 +124,8 @@ describe('budget-sheet.json mục manage', () => {
     assert.equal(m.platform, 'Facebook');
     assert.deepEqual([...m.budgetGroups], ['KIDS']);
     assert.equal(m.capTab, 'budget_cap');
-    assert.deepEqual([m.historyMonths, m.historySpendPct, m.bufferPct, m.minTransfer, m.paceDays], [3, 50, 10, 500_000, 7]);
+    assert.deepEqual([m.historyMonths, m.keepIfSpentPct, m.reservePct, m.bufferPct, m.minTransfer, m.paceDays], [3, 50, 10, 10, 500_000, 7]);
+    assert.deepEqual({ ...m.allocationRounding }, { small: 5_000_000, step: 10_000_000 });
     assert.ok(m.protectedTabs.includes('category_level_2'));
   });
   test('platform_column phải nằm trong filters (không quản lý chung nhiều nền tảng); không có manage => null', () => {
@@ -195,33 +200,139 @@ describe('Gợi ý điều chuyển (suggest_budget_transfers)', () => {
 });
 
 describe('Gợi ý phân bổ đầu tháng (suggest_budget_allocation)', () => {
-  test('trộn 50/50 tỷ trọng đã phân bổ và chi thực tế các tháng trước, chia phần trần chưa phân bổ', async () => {
-    const cfg = cfgWith();
-    const s = await suggestAllocation({ read: fakeIO().read, client: metaClient(), cfg, ym, now: NOW });
-    // tháng 11: phân bổ Fashion 0,3 · Gear 0,1; chi Fashion 0,5 · Gear 0,5 → 0,4 và 0,3 → 4/7 và 3/7 của 7.000.000
-    assert.deepEqual(s.items.map((x) => [x.row, x.amount]), [[6, 4_000_000], [7, 3_000_000]]);
-    assert.match(allocationMarkdown(cfg, s), /plan_budget_allocation với month = "2026-12", items = \[\{"row":6,"amount":4000000\},\{"row":7,"amount":3000000\}\]/);
+  const PRENATAL = { category_level_1: 'Prenatal', pillar: 'MeBau', group: 'MeBau' };
+  const INFANT = { category_level_1: 'Infant', pillar: 'DoSoSinh', group: 'DoSoSinh' };
+  // Client chỉ trả số chi theo tháng (since = ngày đầu tháng), đủ cho gợi ý phân bổ.
+  const spendClient = (byMonth) => ({
+    async get() {
+      throw new Error('không dùng');
+    },
+    async getAll(path, params) {
+      if (!path.endsWith('/insights')) return [];
+      const r = JSON.parse(params.time_range);
+      return byMonth[r.since.slice(0, 7)] ?? [];
+    },
   });
-  test('chưa có trần: chỉ tỷ trọng, nhắc khai báo', async () => {
+  const nov = (o, spend) => ({ campaign_name: camp(o, 'Nov'), spend: String(spend) });
+  // Tháng 11: Fashion 80tr (60 + 20 điều chỉnh), Gear 30tr, Prenatal 15tr, Infant 40tr; tháng 12 có thêm dòng 8 Prenatal, 9 Infant còn trống.
+  const tabsWith = () => {
     const tabs = sheetTabs();
+    tabs.budget_cap[1][4] = 1_000_000_000;
+    tabs.m112026 = [HEAD, line({ ...FASHION, month: '2026-11', initial_budget: 60_000_000, adjusted_budget: 20_000_000 }), line({ ...GEAR, month: '2026-11', initial_budget: 30_000_000 }), line({ ...PRENATAL, month: '2026-11', initial_budget: 15_000_000 }), line({ ...INFANT, month: '2026-11', initial_budget: 40_000_000 })];
+    tabs.m122026.push(line({ ...PRENATAL }), line({ ...INFANT }));
+    return tabs;
+  };
+  const NOV_SPEND = { '2026-11': [nov(FASHION, 60_000_000), nov(GEAR, 21_000_000), nov(PRENATAL, 15_000_000), nov(INFANT, 12_000_000)] };
+
+  test('theo mức đã phân bổ: chi từ 50% giữ nguyên, thấp hơn hạ theo chi; số chỉ 5tr hoặc bội số 10tr', async () => {
+    const cfg = cfgWith();
+    const s = await suggestAllocation({ read: fakeIO(tabsWith()).read, client: spendClient(NOV_SPEND), cfg, ym, now: NOW });
+    // Fashion chi 60/80 → giữ 80tr; Gear 21/30 → giữ 30tr; Prenatal 15/15 → giữ, 15tr làm tròn lên 20tr; Infant 12/40 = 30% → hạ, 12tr lên 20tr
+    assert.deepEqual(s.items.map((x) => [x.row, x.amount]), [[6, 80_000_000], [7, 30_000_000], [8, 20_000_000], [9, 20_000_000]]);
+    assert.match(s.items[3].basis, /hạ theo chi: chi 30%/);
+    assert.match(s.items[0].basis, /giữ mức: chi 75%/);
+    const md = allocationMarkdown(cfg, s);
+    assert.match(md, /"row":6,"amount":80000000\},\{"row":7,"amount":30000000\}/);
+    assert.match(md, /Để dư 832\.000\.000 ₫/);
+    assert.match(md, /5\.000\.000 ₫ hoặc bội số của 10\.000\.000 ₫/);
+    assert.deepEqual(s.warnings, []);
+  });
+  test('không chi gì thì không gợi ý; use_spend = false giữ nguyên mức mọi dòng', async () => {
+    const cfg = cfgWith();
+    const none = await suggestAllocation({ read: fakeIO(tabsWith()).read, client: spendClient({ '2026-11': [nov(FASHION, 60_000_000)] }), cfg, ym, now: NOW });
+    assert.deepEqual(none.items.map((x) => [x.row, x.amount]), [[6, 80_000_000], [7, null], [8, null], [9, null]]);
+    assert.match(none.items[1].basis, /không chi gì/);
+    const keep = await suggestAllocation({ read: fakeIO(tabsWith()).read, client: spendClient(NOV_SPEND), cfg, ym, now: NOW, useSpend: false });
+    // 15tr không có số chi: đúng giữa 10 và 20 thì làm tròn xuống
+    assert.deepEqual(keep.items.map((x) => [x.row, x.amount]), [[6, 80_000_000], [7, 30_000_000], [8, 10_000_000], [9, 40_000_000]]);
+  });
+  test('tháng mốc chưa hết: so số chi theo số ngày đã qua', async () => {
+    const tabs = sheetTabs();
+    tabs.m122026[6] = line({ ...GEAR, initial_budget: 20_000_000 });
+    tabs.m012027 = [HEAD, line({ ...GEAR, month: '2027-01' })];
+    const gearDec = (sp) => ({ '2026-12': [{ campaign_name: camp(GEAR), spend: String(sp) }] });
+    const go = (sp) => suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(gearDec(sp)), cfg: cfgWith(), ym: { y: 2027, m: 1 }, now: NOW });
+    // 15/31 ngày: chi 6tr trên 20tr = 62% → giữ 20tr; chi 3tr = 31% → quy ra cả tháng 6,2tr, làm tròn lên 10tr
+    assert.equal((await go(6_000_000)).items[0].amount, 20_000_000);
+    const low = await go(3_000_000);
+    assert.equal(low.items[0].amount, 10_000_000);
+    assert.match(low.items[0].basis, /theo số ngày đã qua/);
+  });
+  test('dòng tháng trước bằng 0 thì gợi ý 0, dòng mới thì không gợi ý số; vượt phần chưa phân bổ thì cảnh báo', async () => {
+    const tabs = tabsWith();
+    tabs.budget_cap[1][4] = 25_000_000;
+    tabs.m112026[4] = line({ ...INFANT, month: '2026-11', initial_budget: 5_000_000, adjusted_budget: -5_000_000 });
+    tabs.m112026.splice(3, 1); // Prenatal thành dòng mới
+    const s = await suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(NOV_SPEND), cfg: cfgWith(), ym, now: NOW });
+    const by = Object.fromEntries(s.items.map((x) => [x.row, x]));
+    assert.equal(by[8].amount, null);
+    assert.match(by[8].basis, /dòng mới/);
+    assert.equal(by[9].amount, 0);
+    assert.match(by[9].basis, /bằng 0/);
+    assert.match(s.warnings.join('\n'), /vượt phần trần chưa phân bổ 7\.000\.000 ₫/);
+    assert.doesNotMatch(allocationMarkdown(cfgWith(), s), /"row":(8|9)/);
+  });
+  test('chưa có trần: vẫn gợi ý theo mức, nhắc khai báo', async () => {
+    const tabs = tabsWith();
     tabs.budget_cap = [tabs.budget_cap[0]];
-    const s = await suggestAllocation({ read: fakeIO(tabs).read, client: metaClient(), cfg: cfgWith(), ym, now: NOW });
-    assert.equal(s.items[0].amount, null);
+    const s = await suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(NOV_SPEND), cfg: cfgWith(), ym, now: NOW });
+    assert.equal(s.items[0].amount, 80_000_000);
     assert.match(s.warnings.join('\n'), /Chưa khai báo trần initial/);
+  });
+  test('mặc định chỉ gợi ý Category / Local / HeroSKU; dòng Funnel, Promotion dùng phần dư; all_tracks gợi ý mọi dòng', async () => {
+    const tabs = tabsWith();
+    const FUNNEL = { category_level_1: 'Nutrition', track: 'Funnel', pillar: 'SuaBot', group: 'Aptamil', objective: 'Sales', optimization: 'ROAS' };
+    tabs.m112026.push(line({ ...FUNNEL, month: '2026-11', initial_budget: 20_000_000 }));
+    tabs.m122026.push(line({ ...FUNNEL })); // dòng 10
+    const LIVE = { ...FASHION, group: 'Livestream', optimization: 'ThruPlay' };
+    tabs.m112026.push(line({ ...LIVE, month: '2026-11', initial_budget: 10_000_000 }));
+    tabs.m122026.push(line({ ...LIVE })); // dòng 11: live tháng trước có chạy vẫn không phân bổ đầu tháng
+    const funnelSpend = { '2026-11': [...NOV_SPEND['2026-11'], { campaign_name: 'Sales|KIDS|NAT|Nutrition|2026|Nov|ROAS|Funnel|SuaBot|Aptamil', spend: '18000000' }, { campaign_name: 'Engage|KIDS|NAT|Fashion|2026|Nov|ThruPlay|Category|ThoiTrang|Livestream', spend: '9000000' }] };
+    const cfg = cfgWith();
+    const s = await suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(funnelSpend), cfg, ym, now: NOW });
+    const f = s.items.find((x) => x.row === 10);
+    assert.equal(f.amount, null);
+    assert.match(f.basis, /track Funnel: không phân bổ mặc định/);
+    assert.match(allocationMarkdown(cfg, s), /Chỉ gợi ý dòng có track là Category, Local, HeroSKU/);
+    const live = s.items.find((x) => x.row === 11);
+    assert.equal(live.amount, null);
+    assert.match(live.basis, /group Livestream: không phân bổ đầu tháng/);
+    assert.match(allocationMarkdown(cfg, s), /trừ group Livestream/);
+    const all = await suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(funnelSpend), cfg, ym, now: NOW, allTracks: true });
+    assert.equal(all.items.find((x) => x.row === 11).amount, 10_000_000);
+    assert.equal(all.items.find((x) => x.row === 10).amount, 20_000_000);
+  });
+  test('dòng Reach · StoreSet không tự phân bổ đầu tháng', async () => {
+    const tabs = tabsWith();
+    const STORE = { ...FASHION, objective: 'Reach', optimization: 'StoreSet' };
+    tabs.m112026.push(line({ ...STORE, month: '2026-11', initial_budget: 20_000_000 }));
+    tabs.m122026.push(line({ ...STORE })); // dòng 10
+    const spend = { '2026-11': [...NOV_SPEND['2026-11'], { campaign_name: 'Reach|KIDS|NAT|Fashion|2026|Nov|StoreSet|Category|ThoiTrang|ThoiTrang', spend: '19000000' }] };
+    const s = await suggestAllocation({ read: fakeIO(tabs).read, client: spendClient(spend), cfg: cfgWith(), ym, now: NOW });
+    const row = s.items.find((x) => x.row === 10);
+    assert.equal(row.amount, null);
+    assert.match(row.basis, /optimization StoreSet: không phân bổ đầu tháng/);
+  });
+  test('làm tròn số phân bổ', () => {
+    const r = { small: 5_000_000, step: 10_000_000 };
+    assert.deepEqual([1, 5e6, 7e6, 8e6, 12e6, 15e6, 16e6, 80e6].map((x) => roundAllocation(x, r)), [5e6, 5e6, 5e6, 10e6, 10e6, 10e6, 20e6, 80e6]);
+    assert.equal(roundAllocation(15e6, r, { tieUp: true }), 20e6);
+    assert.equal(roundAllocation(11e6, r, { up: true }), 20e6);
+    assert.equal(roundAllocation(6e6, r, { up: true }), 10e6);
   });
 });
 
 describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
   const read = () => fakeIO().read;
   test('phân bổ: ghi initial vào ô trống / 0, tổng trong trần', async () => {
-    const plan = await buildBudgetAllocationPlan({ read: read(), cfg: cfgWith(), month: '2026-12', items: [{ row: 6, amount: 4_000_000 }, { row: 7, amount: 3_000_000 }], now: NOW });
+    const plan = await buildBudgetAllocationPlan({ read: read(), cfg: cfgFree(), month: '2026-12', items: [{ row: 6, amount: 4_000_000 }, { row: 7, amount: 3_000_000 }], now: NOW });
     assert.equal(plan.kind, 'sheet');
     assert.deepEqual(plan.ops.map((o) => [o.params.a1, o.params.old, o.params.new]), [['N6', 0, 4_000_000], ['N7', 0, 3_000_000]]);
     assert.deepEqual(plan.sheet.totals.pool, [18_000_000, 25_000_000]);
     assert.deepEqual(plan.warnings, []);
   });
   test('phân bổ bị chặn: vượt trần, ô đã có số, dòng nền tảng / nhóm khác, tháng không được ghi, chưa có tab', async () => {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const go = (month, items) => buildBudgetAllocationPlan({ read: read(), cfg, month, items, now: NOW });
     await assert.rejects(go('2026-12', [{ row: 6, amount: 5_000_000 }, { row: 7, amount: 3_000_000 }]), (e) => e.code === 'SHEET_GUARD' && /vượt trần initial 25\.000\.000 ₫/.test(e.message));
     await assert.rejects(go('2026-12', [{ row: 2, amount: 1_000_000 }]), (e) => e.code === 'SHEET_GUARD' && /chỉ ghi vào ô trống hoặc 0/.test(e.message));
@@ -233,11 +344,11 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
   test('chưa khai báo trần: không chặn, chỉ cảnh báo', async () => {
     const tabs = sheetTabs();
     tabs.budget_cap = [tabs.budget_cap[0]];
-    const plan = await buildBudgetAllocationPlan({ read: fakeIO(tabs).read, cfg: cfgWith(), month: '2026-12', items: [{ row: 6, amount: 40_000_000 }], now: NOW });
+    const plan = await buildBudgetAllocationPlan({ read: fakeIO(tabs).read, cfg: cfgFree(), month: '2026-12', items: [{ row: 6, amount: 40_000_000 }], now: NOW });
     assert.match(plan.warnings.join('\n'), /Chưa khai báo trần initial/);
   });
   test('điều chuyển: ghi adjusted, không xuống dưới số đã chi, phần chưa phân bổ tính vào trần', async () => {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const go = (transfers) => buildBudgetTransferPlan({ read: read(), client: metaClient(), cfg, month: '2026-12', transfers, now: NOW });
     const plan = await go([{ from_row: 3, to_row: 2, amount: 5_200_000 }, { to_row: 2, amount: 300_000 }]);
     assert.deepEqual(plan.ops.map((o) => [o.params.a1, o.params.old, o.params.new]), [['O3', 0, -5_200_000], ['O2', 0, 5_500_000]]);
@@ -248,17 +359,31 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
     await assert.rejects(go([{ from_row: 2, to_row: 2, amount: 1_000_000 }]), /trùng nhau/);
   });
   test('bổ sung: cộng vào additional, tổng trong trần additional', async () => {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const plan = await buildBudgetAdditionalPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 2, amount: 2_000_000 }, { row: 2, amount: 1_000_000 }], now: NOW });
     assert.deepEqual(plan.ops.map((o) => [o.params.a1, o.params.new]), [['P2', 3_000_000]]);
     await assert.rejects(buildBudgetAdditionalPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 2, amount: 4_000_000 }] }), (e) => e.code === 'SHEET_GUARD' && /trần additional/.test(e.message));
+  });
+  test('guard: phân bổ đầu tháng chỉ nhận 5tr hoặc bội số 10tr (allocation_rounding)', async () => {
+    const io = fakeIO();
+    const state = await readMonthState(io.read, CONF, ym);
+    const caps = await readCaps(io.read, CONF, ym);
+    const op = (n, row = 6) => ({ method: 'SHEET', path: 'sheet:x', key: state.rows.get(row).key, params: { tab: 'm122026', row, column: state.colIndex ? 'initial_budget' : 'initial_budget', a1: `N${row}`, old: 0, new: n } });
+    const p = (ops) => sheetOpsProblems(ops, { conf: CONF, state, caps, now: NOW }).join('\n');
+    assert.equal(p([op(5_000_000)]), '');
+    for (const bad of [15_000_000, 3_000_000, 7_500_000]) assert.match(p([op(bad)]), /chỉ nhận 5\.000\.000 ₫ hoặc bội số của 10\.000\.000 ₫/);
+    assert.ok(allocationAllowed(20_000_000, CONF.manage.allocationRounding));
+    assert.ok(!allocationAllowed(25_000_000, CONF.manage.allocationRounding));
+    await assert.rejects(buildBudgetAllocationPlan({ read: io.read, cfg: cfgWith(), month: '2026-12', items: [{ row: 6, amount: 4_000_000 }], now: NOW }), (e) => e.code === 'SHEET_GUARD' && /bội số của 10\.000\.000/.test(e.message));
+    // điều chỉnh / bổ sung không bị quy tắc này
+    assert.equal(sheetOpsProblems([{ ...op(0), params: { ...op(0).params, column: 'adjusted_budget', a1: 'O6', new: 1_500_000 } }], { conf: CONF, state, caps, now: NOW }).join(''), '');
   });
   test('guard trực tiếp: tab bảo vệ, cột lạ, dòng đổi nội dung, ô lặp, thao tác không phải SHEET', async () => {
     const io = fakeIO();
     const state = await readMonthState(io.read, CONF, ym);
     const caps = await readCaps(io.read, CONF, ym);
     const op = (over = {}, params = {}) => ({ method: 'SHEET', path: 'sheet:x', key: state.rows.get(6).key, params: { tab: 'm122026', row: 6, column: 'initial_budget', a1: 'N6', old: 0, new: 1, ...params }, ...over });
-    const p = (ops) => sheetOpsProblems(ops, { conf: CONF, state, caps, now: NOW }).join('\n');
+    const p = (ops) => sheetOpsProblems(ops, { conf: CONF_FREE, state, caps, now: NOW }).join('\n');
     assert.equal(p([op()]), '');
     assert.match(p([op({}, { tab: 'budget_cap' })]), /không bao giờ được ghi/);
     assert.match(p([op({}, { column: 'start_date' })]), /không phải cột ngân sách/);
@@ -269,7 +394,7 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
     assert.match(p([op({ key: state.rows.get(4).key }, { row: 4, column: 'adjusted_budget', a1: 'O4' })]), /không thuộc KIDS · Facebook/);
   });
   test('plan gộp: ô sheet phải đứng trước thao tác Meta, cùng một tab', async () => {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const plan = await buildBudgetAllocationPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 6, amount: 1_000_000 }], now: NOW });
     const meta = { method: 'POST', path: '/1', params: {} };
     validatePlanStructure({ ...plan, ops: [...plan.ops, meta] }, cfg);
@@ -281,7 +406,7 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
 
 describe('Hiển thị plan ghi sheet', () => {
   test('bản gọn cho Claude và bảng ô trên trang duyệt', async () => {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const store = createMemoryStore({ now: () => NOW });
     const plan = await buildBudgetAllocationPlan({ read: fakeIO().read, cfg, month: '2026-12', items: [{ row: 6, amount: 4_000_000 }], now: NOW });
     const rec = await savePlan(store, cfg, plan, { requestedBy: 'owner@example.com', now: NOW });
@@ -296,7 +421,7 @@ describe('Hiển thị plan ghi sheet', () => {
 
 describe('Apply plan ghi sheet', () => {
   async function approved(io, build) {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const store = createMemoryStore({ now: () => NOW });
     const rec = await savePlan(store, cfg, await build(cfg), { requestedBy: 'owner@example.com', now: NOW });
     await approvePlan(store, rec.plan_id, { by: 'owner@example.com', sha256: rec.sha256, now: NOW });
@@ -350,7 +475,7 @@ describe('Apply plan ghi sheet', () => {
 
 describe('Một link cho cả yêu cầu: plan gộp ô sheet + thao tác Meta', () => {
   async function mixed(io) {
-    const cfg = cfgWith();
+    const cfg = cfgFree();
     const client = fakeClient(cfg);
     const sheet = await buildBudgetAdditionalPlan({ read: io.read, cfg, month: '2026-12', items: [{ row: 2, amount: 1_000_000 }], now: NOW });
     const meta = await buildSetBudgetPlan(client, cfg, '555', '1.100.000');

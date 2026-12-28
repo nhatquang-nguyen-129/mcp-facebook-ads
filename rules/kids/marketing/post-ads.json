@@ -61,6 +61,12 @@
       }
     }
   },
+  "manual_only": {
+    "optimization": [
+      "StoreSet"
+    ]
+  },
+  "_manual_only": "Camp tạo tay, không phải camp chạy bài có sẵn (campaign.md C7): tên campaign có thành phần này thì agent không tạo, không gắn bài, không chọn khi chạy bài. StoreSet = Reach tối ưu theo Store sets (naming 1.3.1).",
   "format_by_media": {
     "_note": "Thành phần format của tên ad set theo loại bài Meta trả (attachments.media_type / type, status_type). ad.md A10: lệch thì plan cảnh báo.",
     "Post": [

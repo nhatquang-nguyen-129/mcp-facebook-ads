@@ -210,7 +210,7 @@ export async function budgetOverview({ read, client, cfg, ym, now = Date.now(), 
   }
   const rows = state.list.map((r) => {
     const total = v0(r.cells.initial) + v0(r.cells.adjusted) + v0(r.cells.additional);
-    const out = { row: r.row, label: r.label, match: r.match, cells: r.cells, total, ambiguous: r.ambiguous, spent: null, pace: null, running: null, daily: null, projected: null };
+    const out = { row: r.row, label: r.label, match: r.match, key: r.key, cells: r.cells, total, ambiguous: r.ambiguous, spent: null, pace: null, running: null, daily: null, projected: null };
     if (!meta || r.ambiguous) return out;
     out.spent = meta.started ? meta.spent.get(r.match) ?? 0 : 0;
     out.running = meta.running.get(r.match) ?? 0;
@@ -296,65 +296,113 @@ export function budgetReportMarkdown(cfg, ov, { filter = '' } = {}) {
 
 // ---------- gợi ý phân bổ đầu tháng ----------
 
+/** Làm tròn số phân bổ về các mức hợp lệ (small hoặc bội số của step). up: làm tròn lên; còn lại: gần nhất, hoà thì theo tieUp. */
+export function roundAllocation(x, { small, step }, { up = false, tieUp = false } = {}) {
+  if (x <= small) return small;
+  const lo = Math.max(small, Math.floor(x / step) * step);
+  const hi = Math.ceil(x / step) * step;
+  if (lo === x || hi === x) return x;
+  if (up) return hi;
+  const dLo = x - lo;
+  const dHi = hi - x;
+  return dLo < dHi ? lo : dHi < dLo ? hi : tieUp ? hi : lo;
+}
+
 /**
- * Gợi ý initial_budget cho các dòng còn trống của tháng ym: tỷ trọng mỗi dòng = trung bình history_months tháng trước của
- * (1 − p) × tỷ trọng đã phân bổ trong sheet + p × tỷ trọng chi thực tế trên Meta (p = history_spend_pct). Dòng chưa có lịch sử nhận trung vị.
- * Số tiền = phần trần initial chưa phân bổ × tỷ trọng, làm tròn xuống round_to. Chưa có trần thì chỉ trả tỷ trọng.
+ * Gợi ý initial_budget cho các dòng còn trống của tháng ym, theo MỨC ĐÃ PHÂN BỔ của tháng gần nhất có dòng đó (trong history_months tháng):
+ * - chi được ≥ keep_if_spent_pct % ngân sách tổng tháng đó (tháng chưa hết thì so theo số ngày đã qua): giữ nguyên mức, làm tròn về mức hợp lệ;
+ * - chi thấp hơn: hạ về số đã chi (quy ra cả tháng), làm tròn lên; tháng đó không chi gì: không gợi ý số;
+ * - tháng đó tổng bằng 0: gợi ý 0; dòng mới hoàn toàn: không gợi ý số, người dùng tự nhập.
+ * Số chi chỉ để kiểm tra lệch, không chia theo tỷ trọng chi. useSpend = false: giữ nguyên mức mọi dòng.
+ * Không cố chia hết trần: phần còn lại để dư cho phát sinh; còn dưới reserve_pct % hay vượt trần thì cảnh báo.
+ * manage.default_allocation (nếu có): mặc định chỉ gợi ý cho dòng có cột column thuộc values (hạng mục tháng nào cũng chạy);
+ * dòng khác (chương trình phát sinh trong tháng) không gợi ý, dùng phần để dư. allTracks = true: gợi ý mọi dòng.
  */
-export async function suggestAllocation({ read, client, cfg, ym, now = Date.now() }) {
+export async function suggestAllocation({ read, client, cfg, ym, now = Date.now(), reservePct, useSpend = true, allTracks = false }) {
   const conf = manageOf(cfg);
   const m = conf.manage;
+  const rounding = m.allocationRounding ?? { small: m.roundTo, step: m.roundTo };
   const ov = await budgetOverview({ read, client, cfg, ym, now, withMeta: false });
-  const out = { ov, items: [], pool: ov.pool.unallocated, warnings: [...ov.warnings] };
+  const reserve = Number.isInteger(reservePct) ? reservePct : m.reservePct;
+  const scope = !allTracks && m.defaultAllocation ? m.defaultAllocation : null;
+  const out = { ov, items: [], pool: ov.pool.unallocated, reservePct: reserve, useSpend, keepPct: m.keepIfSpentPct, scope, warnings: [...ov.warnings] };
   const cands = ov.rows.filter((r) => v0(r.cells.initial) === 0 && !r.ambiguous && Number.isSafeInteger(r.cells.initial));
   if (!cands.length) return out;
-  const p = m.historySpendPct / 100;
-  const perMonth = [];
-  for (let k = 1; k <= m.historyMonths; k++) {
+  const candKeys = new Set(cands.map((r) => r.match));
+  const last = new Map(); // key -> { ym, total }
+  for (let k = 1; k <= m.historyMonths && last.size < candKeys.size; k++) {
     const hy = addMonths(ym, -k);
-    let alloc = new Map();
+    let st;
     try {
-      const st = await readMonthState(read, conf, hy);
-      for (const r of st.list) {
-        const t = v0(r.cells.initial) + v0(r.cells.adjusted) + v0(r.cells.additional);
-        if (t > 0) alloc.set(r.match, (alloc.get(r.match) ?? 0) + t);
-      }
+      st = await readMonthState(read, conf, hy);
     } catch {
-      alloc = new Map();
+      continue;
     }
-    let spend = new Map();
-    if (client && cfg.actId) {
-      const { first, last } = monthBounds(hy);
+    const month = new Map();
+    for (const r of st.list) {
+      if (!candKeys.has(r.match) || last.has(r.match)) continue;
+      month.set(r.match, (month.get(r.match) ?? 0) + v0(r.cells.initial) + v0(r.cells.adjusted) + v0(r.cells.additional));
+    }
+    for (const [key, total] of month) last.set(key, { ym: hy, total });
+  }
+  // Số chi của các tháng được dùng làm mốc (chỉ để kiểm tra lệch).
+  const spendOf = new Map(); // 'y-m' -> { map, frac } | null
+  const today = vnDate(now);
+  if (useSpend) {
+    for (const h of last.values()) {
+      const id = `${h.ym.y}-${h.ym.m}`;
+      if (spendOf.has(id)) continue;
+      spendOf.set(id, null);
+      if (!client || !cfg.actId) continue;
+      const { first, last: lastDay } = monthBounds(h.ym);
+      const until = today < lastDay ? today : lastDay;
+      const days = Number(lastDay.slice(8));
+      const frac = today < lastDay ? Math.max(1, Number(today.slice(8))) / days : 1;
       try {
-        spend = await spendByMatch(client, cfg.actId, conf, hy, first, last);
+        spendOf.set(id, { map: await spendByMatch(client, cfg.actId, conf, h.ym, first, until), frac });
       } catch (e) {
-        out.warnings.push(`Không đọc được số chi tháng ${ymVi(hy)} trên Meta: ${e.message}`);
+        out.warnings.push(`Không đọc được số chi tháng ${ymVi(h.ym)} trên Meta: ${e.message}. Các dòng của tháng đó giữ nguyên mức.`);
       }
     }
-    const share = (mp) => {
-      const tot = [...mp.values()].reduce((a, x) => a + x, 0);
-      return tot > 0 ? new Map([...mp].map(([key, x]) => [key, x / tot])) : null;
-    };
-    const a = share(alloc);
-    const s = share(spend);
-    if (!a && !s) continue;
-    const wa = a && s ? 1 - p : a ? 1 : 0;
-    const ws = a && s ? p : s ? 1 : 0;
-    perMonth.push((key) => wa * (a?.get(key) ?? 0) + ws * (s?.get(key) ?? 0));
   }
-  const raw = cands.map((r) => ({ r, w: perMonth.length ? perMonth.reduce((acc, f) => acc + f(r.match), 0) / perMonth.length : 0 }));
-  const known = raw.filter((x) => x.w > 0).map((x) => x.w).sort((x, y) => x - y);
-  const median = known.length ? known[Math.floor((known.length - 1) / 2)] : 1;
-  for (const x of raw) {
-    x.basis = x.w > 0 ? 'lịch sử' : known.length ? 'chưa có lịch sử, nhận trung vị' : 'chưa có lịch sử, chia đều';
-    if (x.w <= 0) x.w = median;
+  for (const r of cands) {
+    const h = last.get(r.match);
+    const item = { row: r.row, label: r.label, before: h?.total ?? null, beforeMonth: h ? ymVi(h.ym) : null, spent: null, amount: null, basis: '' };
+    const val = r.key?.[scope?.column] ?? '';
+    const excluded = scope ? Object.entries(scope.exclude ?? {}).find(([c, vs]) => vs.includes(r.key?.[c] ?? '')) : null;
+    if (scope && !scope.values.includes(val)) item.basis = `${scope.column} ${val || '(trống)'}: không phân bổ mặc định, dùng phần để dư`;
+    else if (excluded) item.basis = `${excluded[0]} ${r.key[excluded[0]]}: không phân bổ đầu tháng theo rule, người dùng tự phân bổ`;
+    else if (!h) item.basis = 'dòng mới, chưa có lịch sử: tự nhập';
+    else if (h.total <= 0) {
+      item.amount = 0;
+      item.basis = `tháng ${ymVi(h.ym)} bằng 0: không gợi ý`;
+    } else {
+      const sp = spendOf.get(`${h.ym.y}-${h.ym.m}`);
+      if (!sp) {
+        item.amount = roundAllocation(h.total, rounding);
+        item.basis = useSpend ? 'giữ mức (không đọc được số chi)' : 'giữ mức';
+      } else {
+        const spent = sp.map.get(r.match) ?? 0;
+        item.spent = spent;
+        const pct = Math.round((spent / (h.total * sp.frac)) * 100);
+        const partial = sp.frac < 1 ? ' theo số ngày đã qua' : '';
+        if (spent <= 0) item.basis = 'không chi gì: không gợi ý, tự nhập nếu cần';
+        else if (pct >= m.keepIfSpentPct) {
+          item.amount = roundAllocation(h.total, rounding, { tieUp: spent >= h.total * sp.frac });
+          item.basis = `giữ mức: chi ${pct}%${partial}`;
+        } else {
+          item.amount = Math.min(roundAllocation(spent / sp.frac, rounding, { up: true }), roundAllocation(h.total, rounding, { up: true }));
+          item.basis = `hạ theo chi: chi ${pct}%${partial}`;
+        }
+      }
+    }
+    out.items.push(item);
   }
-  const W = raw.reduce((acc, x) => acc + x.w, 0);
-  if (!perMonth.length) out.warnings.push(`Không có số liệu ${m.historyMonths} tháng trước: chia đều.`);
-  for (const x of raw) {
-    const share = x.w / W;
-    const amt = out.pool !== null && out.pool > 0 ? floorTo(out.pool * share, m.roundTo) : null;
-    out.items.push({ row: x.r.row, label: x.r.label, share, amount: amt, basis: x.basis });
+  const sum = out.items.reduce((a, x) => a + (x.amount ?? 0), 0);
+  out.sum = sum;
+  if (out.pool !== null && out.pool > 0) {
+    if (sum > out.pool) out.warnings.push(`Tổng gợi ý ${formatVnd(sum)} vượt phần trần chưa phân bổ ${formatVnd(out.pool)}: cần hạ bớt dòng trước khi lập plan.`);
+    else if (out.pool - sum < (out.pool * reserve) / 100) out.warnings.push(`Phần để dư ${formatVnd(out.pool - sum)} dưới ${reserve}% phần chưa phân bổ: cân nhắc hạ bớt để còn tiền cho hạng mục phát sinh.`);
   }
   if (out.pool !== null && out.pool <= 0) out.warnings.push(`Trần initial không còn phần chưa phân bổ (${formatVnd(out.pool)}).`);
   return out;
@@ -362,6 +410,7 @@ export async function suggestAllocation({ read, client, cfg, ym, now = Date.now(
 
 export function allocationMarkdown(cfg, s) {
   const conf = cfg.budgetSheet;
+  const m = conf.manage;
   const lines = [`**Gợi ý phân bổ ${conf.budgetColumns.initial} · ${who(conf)} tháng ${ymVi(s.ov.ym)}** (tab ${s.ov.tab}, chỉ đọc)`];
   lines.push(...s.warnings.map((w) => `⚠️ ${w}`));
   if (s.ov.state.missing) return lines.join('\n');
@@ -370,21 +419,35 @@ export function allocationMarkdown(cfg, s) {
     lines.push(`Không có dòng nào còn trống ${conf.budgetColumns.initial}.`);
     return lines.join('\n');
   }
+  const r = m.allocationRounding;
+  lines.push(
+    `${s.scope ? `Chỉ gợi ý dòng có ${s.scope.column} là ${s.scope.values.join(', ')}${Object.entries(s.scope.exclude ?? {}).map(([c, vs]) => `, trừ ${c} ${vs.join(', ')}`).join('')}; dòng khác (chương trình phát sinh trong tháng) dùng phần để dư. ` : ''}Căn cứ: mức đã phân bổ của tháng gần nhất (trong ${m.historyMonths} tháng)${s.useSpend ? `; chi từ ${s.keepPct}% trở lên thì giữ nguyên, thấp hơn thì hạ theo số đã chi` : ''}${r ? `; số làm tròn về ${formatVnd(r.small)} hoặc bội số của ${formatVnd(r.step)}` : ''}.`
+  );
   lines.push(
     '',
     mdTable(
-      s.items.map((x) => ({ row: x.row, label: x.label, share: `${(x.share * 100).toFixed(1)}%`, amount: x.amount === null ? '—' : formatVnd(x.amount), basis: x.basis })),
+      s.items.map((x) => ({
+        row: x.row,
+        label: x.label,
+        before: x.before === null ? '—' : `${formatVnd(x.before)} (${x.beforeMonth})`,
+        spent: x.spent === null ? '—' : formatVnd(x.spent),
+        amount: x.amount === null ? '—' : formatVnd(x.amount),
+        basis: x.basis,
+      })),
       [
         { key: 'row', label: 'Dòng', align: 'right' },
         { key: 'label', label: 'Nhóm' },
-        { key: 'share', label: 'Tỷ trọng', align: 'right' },
+        { key: 'before', label: 'Phân bổ trước', align: 'right' },
+        { key: 'spent', label: 'Đã chi', align: 'right' },
         { key: 'amount', label: 'Gợi ý', align: 'right' },
         { key: 'basis', label: 'Căn cứ' },
       ]
     )
   );
   const items = s.items.filter((x) => x.amount > 0).map((x) => ({ row: x.row, amount: x.amount }));
-  if (items.length) lines.push('', `Tổng gợi ý ${formatVnd(items.reduce((a, x) => a + x.amount, 0))}. Người dùng đồng ý (có thể sửa số) thì gọi plan_budget_allocation với month = "${ymText(s.ov.ym)}", items = ${JSON.stringify(items)}`);
+  const sum = items.reduce((a, x) => a + x.amount, 0);
+  if (items.length && s.pool > 0) lines.push('', `Để dư ${formatVnd(s.pool - sum)} (${Math.round(((s.pool - sum) / s.pool) * 100)}% phần chưa phân bổ) cho hạng mục phát sinh.`);
+  if (items.length) lines.push('', `Tổng gợi ý ${formatVnd(sum)}. Người dùng đồng ý (có thể sửa số, giữ đúng mức làm tròn) thì gọi plan_budget_allocation với month = "${ymText(s.ov.ym)}", items = ${JSON.stringify(items)}`);
   return lines.join('\n');
 }
 

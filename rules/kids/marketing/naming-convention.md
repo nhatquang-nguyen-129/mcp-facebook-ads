@@ -177,7 +177,7 @@ cap vẫn là `Purchase`. Quy tắc về bid nằm ở `adset.md`.
 Danh sách đầy đủ trong Taxonomy (mọi nền tảng):
 `CPR` `CPM` `AdLift` `ThruPlay` `2sView` `LDP` `CPC` `PPE` `CPA` `Mess` `Lead` `Purchase` `Event` `Remind`
 `ProfileVisit` `ProfileLike` `Install` `ROAS` `StoreVisit` `6sView` `TrueView` `Follow` `ViewerRetention`
-`Call` (mã mới, đã thêm vào Taxonomy ngày 15/12/2026).
+`Call` (mã mới, đã thêm vào Taxonomy ngày 15/12/2026) `StoreSet` (mã mới 28/12/2026, người dùng thêm vào Taxonomy).
 
 #### 1.3.0 Mã chuyển đổi dùng chung: `CPA`, `Purchase`, `ROAS` ✅
 
@@ -213,11 +213,12 @@ Quy tắc:
 
 #### 1.3.1 Facebook · `Reach` (Awareness) ✅
 
-`Reach` là tên quen gọi của objective **Awareness**. Awareness cho phép 5 performance goal, và cả 5 đều có mã trong Taxonomy:
+`Reach` là tên quen gọi của objective **Awareness**. Awareness cho phép 5 performance goal, và cả 5 đều có mã trong Taxonomy; riêng `REACH` có 2 mã theo location (`CPR`, `StoreSet`):
 
 | `optimization` | Performance goal (Ads Manager) | `optimization_goal` (API) | Ghi chú |
 |---|---|---|---|
-| `CPR` | Maximize reach of ads | `REACH` | Đang dùng cho mọi dòng Reach của ngân sách T12/2026 |
+| `CPR` | Maximize reach of ads | `REACH` | Location = Geographical area (vùng, tỉnh). Camp chạy bài video của agent |
+| `StoreSet` | Maximize reach of ads, location = **Store sets** (Ads Manager hiện "Unique reach") | `REACH` | Trùng khoá với `CPR` (O1) nên có mã riêng: camp Reach target theo bộ cửa hàng (ví dụ StoreToanQuoc). **Tạo tay**, agent không tạo, không gắn bài ([campaign.md](campaign.md) C7); dòng ngân sách riêng, không tự phân bổ đầu tháng |
 | `CPM` | Maximize number of impressions | `IMPRESSIONS` | |
 | `AdLift` | Maximize ad recall lift | `AD_RECALL_LIFT` | |
 | `ThruPlay` | Maximize ThruPlay views | `THRUPLAY` | Cần creative video |
@@ -639,7 +640,7 @@ Tên creative **giống tên ad**: `[AI] Ad`. Guard không kiểm tra tên creat
 
 - [ ] Tên campaign đúng 10 thành phần, không tiền tố, không đuôi `|AI` (N1, N2, N14). Tag `[AI] ` chỉ đặt ở tên ad (mục 3).
 - [ ] `objective` thuộc 6 giá trị và khớp objective của campaign (bảng 1.2, N4).
-- [ ] `optimization` hợp lệ với cặp Facebook + `objective` (1.3) và khớp performance goal (`optimization_goal`) của ad set. `Reach` chỉ nhận `CPR` `CPM` `AdLift` `ThruPlay` `2sView`. `Engage` chỉ nhận `PPE` `ThruPlay` `2sView` `Event` `Remind` `Mess` `ProfileLike` `ProfileVisit` `Call` `LDP` `CPC` `CPA` (+ `Purchase` 🟡) (`CPC`/`CPA`/`Purchase` chỉ location Website, E4, CV4), và conversion location / engagement type của ad set phải đúng bảng 1.3.2. `Traffic` nhận `LDP` `CPC` `CPR` `CPM` `ProfileVisit` `Call`; `CPC`/`CPR`/`CPM` chỉ với location Website (T1). `Lead` nhận `Lead` (Instant forms, hỏi goal L1) `CPA` `Call` `Mess` (+ `Purchase` 🟡); lead trên website là `CPA` (L2).
+- [ ] `optimization` hợp lệ với cặp Facebook + `objective` (1.3) và khớp performance goal (`optimization_goal`) của ad set. `Reach` chỉ nhận `CPR` `StoreSet` `CPM` `AdLift` `ThruPlay` `2sView`. `Engage` chỉ nhận `PPE` `ThruPlay` `2sView` `Event` `Remind` `Mess` `ProfileLike` `ProfileVisit` `Call` `LDP` `CPC` `CPA` (+ `Purchase` 🟡) (`CPC`/`CPA`/`Purchase` chỉ location Website, E4, CV4), và conversion location / engagement type của ad set phải đúng bảng 1.3.2. `Traffic` nhận `LDP` `CPC` `CPR` `CPM` `ProfileVisit` `Call`; `CPC`/`CPR`/`CPM` chỉ với location Website (T1). `Lead` nhận `Lead` (Instant forms, hỏi goal L1) `CPA` `Call` `Mess` (+ `Purchase` 🟡); lead trên website là `CPA` (L2).
 - [ ] Có dòng ngân sách `platform = Facebook` khớp đủ các thành phần (N7), trong tab của **tháng bắt đầu chạy** (Y5). Không có thì dừng và báo.
 - [ ] Đúng 10 thành phần, ngăn bằng `|`, không dấu cách, không thành phần rỗng (N1, N6).
 - [ ] `budget_group` đúng nguồn tiền (A.1). Nếu là `FES` thì `month` phải từ `Aug` đến `Nov`. Không rõ nguồn thì hỏi.
@@ -745,3 +746,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-23 | Người dùng chốt, Claude soạn | Mục 3–4: tên ad và creative do agent tạo cố định `[AI] Ad`, bỏ AD2 tên tự do và ví dụ theo hook; campaign / ad set không kiểm tra, không gắn tiền tố | Không cần đặt tên mới cho ad |
 | 2026-12-25 | Người dùng chốt, Claude sửa code | AS5: ad set của camp Livestream ghi `format = Live` | Phân biệt ad set live với video thường |
 | 2026-12-25 | Người dùng chốt, Claude soạn | Chốt `pillar` của `Local` cho Page tỉnh: tên tỉnh, không chia ngành (`All`, Live `Other`), campaign.md C28 | Page tỉnh chạy chung mọi ngành |
+| 2026-12-28 | Người dùng chốt, Claude soạn | Thêm mã `StoreSet` cho Facebook `Reach` target theo Store sets (trùng khoá với `CPR` theo O1): camp tạo tay, dòng ngân sách riêng, không tự phân bổ | Agent chọn camp Reach để chạy video không nhầm sang camp store |
