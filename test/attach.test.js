@@ -53,6 +53,10 @@ describe('Gắn bài vào ad set có sẵn chưa có ad', () => {
     assert.match(plan.summary ?? plan.description ?? '', /ad set có sẵn/);
     assert.ok(plan.notes.some((n) => /giữ nguyên/.test(n)));
   });
+  test('không gắn bài vào ad set của camp Reach · StoreSet (camp tạo tay)', async () => {
+    const store = 'Reach|KIDS|NAT|Nutrition|2026|Dec|StoreSet|Category|SuaBot|SuaBot';
+    await assert.rejects(build(setup({ campaignName: store })), (e) => e.code === 'MANUAL_ONLY');
+  });
   test('trang duyệt: ad set hiện là Already exists, ad nằm dưới nó', async () => {
     const html = planHtmlSections(await build(setup()));
     assert.match(html, /Already exists[\s\S]*ID 900/);

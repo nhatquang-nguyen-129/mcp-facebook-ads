@@ -187,8 +187,18 @@ export function parsePostAds(json) {
     });
   }
 
+  // Camp tạo tay (không chạy từ bài có sẵn): tên campaign có thành phần thuộc manual_only thì agent không tạo, không gắn bài.
+  const manualOnly = {};
+  for (const [k, vs] of Object.entries(json.manual_only ?? {})) {
+    if (k.startsWith('_')) continue;
+    if (campaignName[k] === undefined) bad(`manual_only: "${k}" không phải thành phần của tên campaign.`);
+    if (!Array.isArray(vs) || !vs.every((v) => typeof v === 'string' && v)) bad(`manual_only.${k} phải là danh sách chuỗi.`);
+    manualOnly[k] = Object.freeze([...vs]);
+  }
+
   return Object.freeze({
     live,
+    manualOnly: Object.freeze(manualOnly),
     provinceCodes: Object.freeze(provinceCodes),
     campaignName: Object.freeze(campaignName),
     adsetName: Object.freeze(adsetName),

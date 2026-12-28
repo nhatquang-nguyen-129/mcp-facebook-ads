@@ -47,6 +47,13 @@ export function instructions(cfg) {
     ? `Server này chỉ phục vụ đúng một tài khoản: ${cfg.label}${cfg.accountLabel ? ` (${cfg.accountLabel})` : ''}, môi trường ${cfg.environment ?? 'prod'}. Ngữ cảnh do lúc triển khai cố định, không đổi được qua chat; người dùng không cần nói công ty, phòng ban hay tài khoản.\n`
     : '';
   return `${ctx}Vận hành Meta Ads (VND, 1 đơn vị API = 1 ₫, giờ Asia/Saigon).
+Plan chỉ dùng để DUYỆT một thay đổi người dùng muốn làm. Câu hỏi thì trả lời ngay trong chat bằng tool chỉ đọc, đầy đủ số liệu (được dùng bảng), KHÔNG lập plan và KHÔNG bảo người dùng mở link duyệt để xem:
+- ngân sách, đã chi, còn lại: read_budget (một campaign), report_budget (cả tháng);
+- Campaign spending limit hiện tại: read_budget (limit từng camp cùng dòng) hoặc list_campaigns;
+- campaign, ad set, hiệu quả: list_campaigns, report, analyze, review_spend, check;
+- bài viết (của Page nào, được chạy không, định dạng): read_post;
+- đề xuất, gợi ý (ngân sách đầu tháng, điều chuyển, tối ưu chi tiêu): suggest_budget_allocation, suggest_budget_transfers, optimize_spend; trình bày trong chat, người dùng đồng ý (có thể sửa số) mới lập plan.
+Chỉ lập plan khi người dùng yêu cầu làm (chạy bài, bật / tắt, đổi tên, đổi ngân sách, đổi limit…). Tool chỉ đọc không trả được điều người dùng hỏi thì nói rõ thiếu gì, không lập plan để thay.
 Quy trình bắt buộc cho MỌI thay đổi:
 1. Đọc quy tắc bằng get_rules trước khi lập plan tạo, đổi tên hay đổi ngân sách.
 2. Gọi plan_* (không ghi gì lên Meta). Trả lời NGẮN: 1–3 dòng tóm tắt plan làm gì (từ dòng "Thay đổi", tiền có dấu chấm ngàn), nêu rõ mọi cảnh báo ⚠️. KHÔNG dựng bảng hay chép lại chi tiết từng trường: trang duyệt đã hiện đủ.
@@ -171,7 +178,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     'list_campaigns',
     {
       title: 'Liệt kê campaign',
-      description: 'Liệt kê campaign của tài khoản, kèm track đọc từ tên.',
+      description: 'Liệt kê campaign của tài khoản, kèm track đọc từ tên và Campaign spending limit hiện tại. Người dùng hỏi limit hiện tại: dùng tool này hoặc read_budget, KHÔNG lập plan chỉ để xem limit.',
       inputSchema: {
         status: z.enum(['ACTIVE', 'PAUSED', 'ALL']).optional().describe('Mặc định ACTIVE'),
         name_contains: z.string().optional(),
@@ -260,7 +267,8 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
       title: 'Đọc dòng ngân sách của campaign',
       description:
         'Tìm dòng ngân sách của một campaign trong file ngân sách (khớp theo các thành phần tên campaign) và trả ngân sách tổng = initial + adjusted + additional, ' +
-        'số đã chi trong tháng (nếu có campaign_id) và còn lại. Chỉ đọc.',
+        'số đã chi trong tháng (nếu có campaign_id) và còn lại, kèm Campaign spending limit hiện tại và số đã chi của từng camp cùng dòng. Chỉ đọc. ' +
+        'Người dùng hỏi limit hiện tại: dùng tool này (hoặc list_campaigns), trả lời ngay trong chat, KHÔNG lập plan chỉ để xem limit.',
       inputSchema: {
         campaign_name: z.string().min(1).max(400).describe('Tên campaign đầy đủ theo naming'),
         campaign_id: z.string().regex(/^\d+$/).optional().describe('Campaign đã có trên Meta, để tính số đã chi'),
@@ -340,11 +348,16 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     'suggest_budget_allocation',
     {
       title: 'Gợi ý phân bổ ngân sách đầu tháng',
-      description: `Gợi ý số tiền initial cho các dòng còn trống của tháng, chia phần trần initial chưa phân bổ theo lịch sử các tháng trước (tỷ trọng đã phân bổ và số chi thực tế). Chỉ đọc, KHÔNG lập plan. Trình bày gọn; người dùng đồng ý (có thể sửa số) thì gọi plan_budget_allocation. ${SHEET_SCOPE}`,
-      inputSchema: { month: monthArg },
+      description: `Gợi ý số tiền initial cho các dòng còn trống của tháng theo MỨC ĐÃ PHÂN BỔ của tháng gần nhất (không chia theo tỷ trọng chi): chi thực tế không lệch nhiều thì giữ nguyên mức, lệch nhiều thì hạ theo số đã chi; số làm tròn theo mức hợp lệ của rule (plan phân bổ có số khác bị chặn). Mặc định chỉ gợi ý nhóm hạng mục tháng nào cũng chạy theo rule; hạng mục khác dùng phần để dư. Không chia hết trần: phần còn lại để dư cho phát sinh. Dòng tháng trước bằng 0 hoặc không chi thì không gợi ý; dòng mới thì người dùng tự nhập. Chỉ đọc, KHÔNG lập plan. Trình bày gọn; người dùng đồng ý (có thể sửa số) thì gọi plan_budget_allocation. ${SHEET_SCOPE}`,
+      inputSchema: {
+        month: monthArg,
+        reserve_pct: z.number().int().min(0).max(90).optional().describe('Chỉ khi người dùng nêu: mức tối thiểu (% phần trần chưa phân bổ) để dư cho phát sinh, dưới mức này thì cảnh báo; bỏ trống = mặc định của rule'),
+        all_tracks: z.boolean().optional().describe('true chỉ khi người dùng yêu cầu phân bổ cả các hạng mục ngoài nhóm mặc định của rule (ví dụ Shopping Funnel, Promotion); bỏ trống = chỉ nhóm mặc định'),
+        use_spend: z.boolean().optional().describe('false khi người dùng muốn giữ nguyên mức tháng trước mọi dòng, không kiểm tra chi thực tế; bỏ trống = có kiểm tra'),
+      },
       annotations: READ,
     },
-    run(async ({ month }) => allocationMarkdown(cfg, await suggestAllocation({ read: sheetIO().read, client, cfg, ym: parseMonthArg(month) })))
+    run(async ({ month, reserve_pct, use_spend, all_tracks }) => allocationMarkdown(cfg, await suggestAllocation({ read: sheetIO().read, client, cfg, ym: parseMonthArg(month), reservePct: reserve_pct, useSpend: use_spend ?? true, allTracks: all_tracks ?? false })))
   );
 
   registerTool(

@@ -195,3 +195,18 @@ describe('Dự kiến chi đến cuối tháng và trạng thái ngân sách (C1
     assert.equal(daysLeftIn(2026, 11, NOW), 0);
   });
 });
+
+test('read_budget hiện spending limit hiện tại của từng camp cùng dòng', () => {
+  const md = budgetMarkdown({
+    found: true, campaign: 'X', tab: 'm122026', row: 2, initial: 20_000_000, adjusted: 0, additional: 0, total: 20_000_000, spent: 15_000_000, remaining: 5_000_000, lowPct: 10,
+    campaigns: [
+      { id: '1', name: 'Camp A', status: 'ACTIVE', spend_cap: 15_000_000, spent: 14_999_668 },
+      { id: '2', name: 'Camp B', status: 'PAUSED', spend_cap: 0, spent: 332 },
+      { id: '3', name: null, status: null },
+    ],
+  });
+  assert.match(md, /Spending limit hiện tại:/);
+  assert.match(md, /Camp A \(ID 1, đang bật\): limit 15\.000\.000 ₫ · đã chi 14\.999\.668 ₫/);
+  assert.match(md, /Camp B \(ID 2, đang tắt\): limit chưa đặt/);
+  assert.match(md, /campaign 3 \(ID 3, chưa rõ trạng thái\): limit chưa đọc được/);
+});

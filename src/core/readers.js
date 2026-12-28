@@ -10,7 +10,7 @@ import { postFormat, trackSuggestion } from './postads.js';
 
 // ---------- campaign ----------
 export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContains, track } = {}) {
-  const params = { fields: 'id,name,status,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time' };
+  const params = { fields: 'id,name,status,effective_status,objective,daily_budget,lifetime_budget,spend_cap,start_time,stop_time' };
   if (status && status !== 'ALL') params.filtering = [{ field: 'effective_status', operator: 'IN', value: [status] }];
   let rows = await client.getAll(`/${cfg.actId}/campaigns`, params, 10);
   if (nameContains) rows = rows.filter((c) => String(c.name).toLowerCase().includes(String(nameContains).toLowerCase()));
@@ -25,6 +25,7 @@ export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContai
       status: c.effective_status || c.status,
       objective: c.objective,
       budget: c.daily_budget ? `${formatVnd(c.daily_budget)}/ngày` : c.lifetime_budget ? `${formatVnd(c.lifetime_budget)} trọn đời` : 'ở ad set',
+      cap: Number(c.spend_cap) > 0 ? formatVnd(c.spend_cap) : 'chưa đặt',
       start: formatTimeVN(c.start_time),
     })),
     [
@@ -34,6 +35,7 @@ export async function listCampaigns(client, cfg, { status = 'ACTIVE', nameContai
       { key: 'status', label: 'Trạng thái' },
       { key: 'objective', label: 'Objective' },
       { key: 'budget', label: 'Ngân sách', align: 'right' },
+      { key: 'cap', label: 'Spending limit', align: 'right' },
       { key: 'start', label: 'Bắt đầu' },
     ]
   );

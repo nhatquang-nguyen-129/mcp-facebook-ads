@@ -2,7 +2,7 @@
 // Giới hạn cứng (người dùng chốt 2026-12-27):
 //   - chỉ dòng của nền tảng của service (filters[platform_column], ví dụ Facebook) và budget_group thuộc manage.budget_groups;
 //     không bao giờ đụng dòng của nền tảng khác (thuế), nên không thể chuyển tiền giữa các nền tảng;
-//   - chỉ 3 cột budget_columns; initial chỉ ghi vào ô trống hoặc 0;
+//   - chỉ 3 cột budget_columns; initial chỉ ghi vào ô trống hoặc 0, số theo manage.allocation_rounding (nếu có);
 //   - chỉ tab tháng hiện tại hoặc tháng sau (giờ VN), không bao giờ tab trần / taxonomy (protected_tabs, cap.tab);
 //   - không thêm / xoá dòng: chỉ sửa ô của dòng đã có, dòng phải còn đúng nội dung như lúc lập plan;
 //   - ô phải còn đúng giá trị cũ như lúc lập plan (ai sửa sheet trong lúc chờ duyệt thì dừng);
@@ -40,6 +40,11 @@ const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.s
  * state: { tab, rows: Map<row, { row, managed, key, cells: { initial, adjusted, additional } }> } đọc từ sheet.
  * caps: { initial: số | null, additional: số | null } từ tab trần; null = chưa khai báo (không chặn).
  */
+/** Số phân bổ đầu tháng hợp lệ: đúng small hoặc bội số dương của step (manage.allocation_rounding). */
+export function allocationAllowed(amount, { small, step }) {
+  return Number.isSafeInteger(amount) && amount > 0 && (amount === small || amount % step === 0);
+}
+
 export function sheetOpsProblems(ops, { conf, state, caps, now }) {
   const out = [];
   const mg = conf?.manage;
@@ -84,6 +89,9 @@ export function sheetOpsProblems(ops, { conf, state, caps, now }) {
     }
     if (kind === 'initial' && p.old !== 0) out.push(`${n}: ${p.column} dòng ${p.row} đã có ${formatVnd(p.old)}: phân bổ đầu tháng chỉ ghi vào ô trống hoặc 0; đổi số đã phân bổ thì dùng điều chuyển.`);
     if (kind === 'initial' && p.new <= 0) out.push(`${n}: ${p.column} phải dương.`);
+    if (kind === 'initial' && p.new > 0 && mg.allocationRounding && !allocationAllowed(p.new, mg.allocationRounding)) {
+      out.push(`${n}: ${p.column} dòng ${p.row} = ${formatVnd(p.new)}: phân bổ đầu tháng chỉ nhận ${formatVnd(mg.allocationRounding.small)} hoặc bội số của ${formatVnd(mg.allocationRounding.step)}.`);
+    }
     if (kind === 'additional' && p.new < 0) out.push(`${n}: ${p.column} không được âm.`);
     const cells = after.get(p.row) ?? { ...r.cells };
     cells[kind] = p.new;

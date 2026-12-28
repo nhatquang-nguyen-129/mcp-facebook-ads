@@ -114,7 +114,20 @@ function parseManage(m, filters) {
     labelColumns: Object.freeze((m.label_columns ?? []).map((c, i) => str(c, `manage.label_columns[${i}]`))),
     protectedTabs: Object.freeze((m.protected_tabs ?? []).map((c, i) => str(c, `manage.protected_tabs[${i}]`))),
     historyMonths: intIn(m.history_months, 3, 1, 12, 'manage.history_months'),
-    historySpendPct: intIn(m.history_spend_pct, 50, 0, 100, 'manage.history_spend_pct'),
+    keepIfSpentPct: intIn(m.keep_if_spent_pct, 50, 0, 100, 'manage.keep_if_spent_pct'),
+    reservePct: intIn(m.reserve_pct, 10, 0, 90, 'manage.reserve_pct'),
+    defaultAllocation: m.default_allocation
+      ? Object.freeze({
+          column: str(m.default_allocation.column, 'manage.default_allocation.column'),
+          values: Object.freeze(m.default_allocation.values.map((v, i) => str(v, `manage.default_allocation.values[${i}]`))),
+          exclude: Object.freeze(
+            Object.fromEntries(Object.entries(m.default_allocation.exclude ?? {}).filter(([k]) => !k.startsWith('_')).map(([c, vs]) => [str(c, 'manage.default_allocation.exclude'), Object.freeze(vs.map((v, i) => str(v, `manage.default_allocation.exclude.${c}[${i}]`)))]))
+          ),
+        })
+      : null,
+    allocationRounding: m.allocation_rounding
+      ? Object.freeze({ small: intIn(m.allocation_rounding.small, 5_000_000, 1, 1_000_000_000, 'manage.allocation_rounding.small'), step: intIn(m.allocation_rounding.step, 10_000_000, 1, 1_000_000_000, 'manage.allocation_rounding.step') })
+      : null,
     roundTo: intIn(m.round_to, 100_000, 1, 100_000_000, 'manage.round_to'),
     bufferPct: intIn(t.buffer_pct, 10, 0, 100, 'manage.transfer.buffer_pct'),
     minTransfer: intIn(t.min_transfer, 500_000, 0, 1_000_000_000, 'manage.transfer.min_transfer'),

@@ -292,6 +292,11 @@ describe('plan_post_ads', () => {
     await assert.rejects(build(setup(), { campaignName: CAT.replace(/^Engage/, 'Traffic') }), /Objective "Traffic"/);
   });
 
+  test('camp Reach · StoreSet (store location) là camp tạo tay: agent không tạo', async () => {
+    const store = 'Reach|KIDS|NAT|Nutrition|2026|Dec|StoreSet|Category|SuaBot|SuaBot';
+    await assert.rejects(build(setup(), { post: '999888_2', campaignName: store, adsetName: ADSET.replace('|Post|', '|Video|') }), (e) => e.code === 'MANUAL_ONLY' && /optimization = StoreSet: camp tạo tay/.test(e.message));
+  });
+
   test('đối tượng theo pillar (MeBau: nữ 18-35)', async () => {
     const mebau = 'Engage|KIDS|NAT|Prenatal|2026|Dec|PPE|Category|MeBau|MeBau';
     const t = (await build(setup(), { campaignName: mebau })).ops[1].params.targeting;

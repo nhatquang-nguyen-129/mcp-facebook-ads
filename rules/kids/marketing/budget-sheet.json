@@ -92,9 +92,33 @@
       }
     },
     "history_months": 3,
-    "_history_months": "Số tháng trước dùng để gợi ý phân bổ đầu tháng.",
-    "history_spend_pct": 50,
-    "_history_spend_pct": "Tỷ trọng số chi thực tế trên Meta khi gợi ý phân bổ; phần còn lại theo tỷ trọng đã phân bổ trong sheet.",
+    "_history_months": "Số tháng trước tìm mức đã phân bổ gần nhất của mỗi dòng khi gợi ý phân bổ đầu tháng.",
+    "keep_if_spent_pct": 50,
+    "_keep_if_spent_pct": "Gợi ý phân bổ đầu tháng: dòng nào tháng gần nhất chi được từ số % này của ngân sách tổng trở lên (tháng chưa hết thì so theo số ngày đã qua) thì giữ nguyên mức đã phân bổ; chi thấp hơn thì hạ về số đã chi, làm tròn lên. Tháng trước không chi gì thì không gợi ý số.",
+    "reserve_pct": 10,
+    "_reserve_pct": "Gợi ý phân bổ đầu tháng cảnh báo khi phần để dư cho hạng mục phát sinh còn dưới số % này của phần trần initial chưa phân bổ.",
+    "allocation_rounding": {
+      "small": 5000000,
+      "step": 10000000
+    },
+    "_allocation_rounding": "Số initial_budget (phân bổ đầu tháng) chỉ được là small (5.000.000) hoặc bội số của step (10.000.000, 20.000.000…), không có 15.000.000, 25.000.000. Guard chặn plan phân bổ có số khác; gợi ý làm tròn theo quy tắc này.",
+    "default_allocation": {
+      "column": "track",
+      "values": [
+        "Category",
+        "Local",
+        "HeroSKU"
+      ],
+      "exclude": {
+        "group": [
+          "Livestream"
+        ],
+        "optimization": [
+          "StoreSet"
+        ]
+      }
+    },
+    "_default_allocation": "Phân bổ đầu tháng là lần phân bổ đầu tiên, chỉ cho hạng mục chắc chắn chạy: ngành hàng (Category), Page tỉnh và khu vực (Local), Hero SKU (HeroSKU), trừ các dòng trong exclude (Livestream: phiên live có tháng có tháng không, kể cả tháng trước có chạy; Reach · StoreSet: dòng riêng của camp store location tạo tay, người dùng tự phân bổ). Shopping Funnel, Promotion lớn trong tháng, live và các chương trình khác không phân bổ đầu tháng, dùng phần để dư khi phát sinh. Người dùng yêu cầu thì gợi ý mọi dòng (all_tracks).",
     "round_to": 100000,
     "transfer": {
       "pace_days": 7,
