@@ -2,6 +2,7 @@
 // Giới hạn cứng (người dùng chốt 2026-12-27):
 //   - chỉ dòng của nền tảng của service (filters[platform_column], ví dụ Facebook) và budget_group thuộc manage.budget_groups;
 //     không bao giờ đụng dòng của nền tảng khác (thuế), nên không thể chuyển tiền giữa các nền tảng;
+//   - địa chỉ ô (a1) lưu lúc lập plan phải khớp vị trí hiện tại của cột theo tiêu đề (chèn / xoá cột thì từ chối);
 //   - chỉ 3 cột budget_columns; initial chỉ ghi vào ô trống hoặc 0, số theo manage.allocation_rounding (nếu có);
 //   - chỉ tab tháng hiện tại hoặc tháng sau (giờ VN), không bao giờ tab trần / taxonomy (protected_tabs, cap.tab);
 //   - không thêm / xoá dòng: chỉ sửa ô của dòng đã có, dòng phải còn đúng nội dung như lúc lập plan;
@@ -40,6 +41,13 @@ const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.s
  * state: { tab, rows: Map<row, { row, managed, key, cells: { initial, adjusted, additional } }> } đọc từ sheet.
  * caps: { initial: số | null, additional: số | null } từ tab trần; null = chưa khai báo (không chặn).
  */
+/** Chữ cột kiểu A1 từ chỉ số cột (0 = A). */
+export function colLetter(i) {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
 /** Số phân bổ đầu tháng hợp lệ: đúng small hoặc bội số dương của step (manage.allocation_rounding). */
 export function allocationAllowed(amount, { small, step }) {
   return Number.isSafeInteger(amount) && amount > 0 && (amount === small || amount % step === 0);
@@ -70,6 +78,11 @@ export function sheetOpsProblems(ops, { conf, state, caps, now }) {
       out.push(`${n}: cột ${p.column} không phải cột ngân sách (${KINDS.map((k) => conf.budgetColumns[k]).join(', ')}).`);
       continue;
     }
+    // Địa chỉ ghi (a1) lưu lúc lập plan phải đúng vị trí hiện tại của cột theo tiêu đề: có người chèn / xoá / đổi chỗ cột
+    // thì kiểm tra theo tên vẫn đạt nhưng a1 cũ trỏ sang cột khác, ghi vào sẽ đè nhầm ô.
+    const idx = state.colIndex?.[p.column];
+    const want = Number.isInteger(idx) && idx >= 0 ? `${colLetter(idx)}${p.row}` : null;
+    if (want !== p.a1) out.push(`${n}: cột ${p.column} đã đổi vị trí so với lúc lập plan (plan ghi ${p.a1}, hiện tại ở ${want ?? 'không tìm thấy'}). Lập plan mới.`);
     const key = `${p.row}|${kind}`;
     if (touched.has(key)) out.push(`${n}: ô dòng ${p.row} cột ${p.column} xuất hiện hai lần trong plan.`);
     touched.add(key);
