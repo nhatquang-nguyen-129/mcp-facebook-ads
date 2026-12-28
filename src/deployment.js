@@ -42,8 +42,8 @@ export function deploymentLabel(dep) {
 export const SECRETS = Object.freeze({
   META_ACCESS_TOKEN: { field: 'facebook_token_access', required: true },
   META_AD_ACCOUNT_ID: { field: 'facebook_account_id', required: true },
-  OAUTH_SIGNING_KEY: { field: 'mcp_key_signing', required: true },
-  GOOGLE_OAUTH_CLIENT_SECRET: { field: 'google_oauth_client', required: true },
+  OAUTH_SIGNING_KEY: { field: 'facebook_key_signing', required: true },
+  GOOGLE_OAUTH_CLIENT_SECRET: { field: 'facebook_oauth_client', required: true },
   BUDGET_SHEET_ID: { field: 'budget_account_id', required: false },
 });
 

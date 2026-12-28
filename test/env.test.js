@@ -29,7 +29,7 @@ describe('Ngữ cảnh triển khai', () => {
     // Đúng 7 phần như các repo ETL: {COMPANY}_secret_{DEPARTMENT}_{nền tảng}_{trường 1}_{trường 2}_{ACCOUNT}
     for (const k of Object.keys(SECRETS)) assert.equal(secretName(d, k).split('_').length, 7, secretName(d, k));
     assert.equal(secretName(d, 'META_ACCESS_TOKEN'), 'kids_secret_marketing_facebook_token_access_main');
-    assert.equal(secretName(d, 'GOOGLE_OAUTH_CLIENT_SECRET'), 'kids_secret_marketing_google_oauth_client_main');
+    assert.equal(secretName(d, 'GOOGLE_OAUTH_CLIENT_SECRET'), 'kids_secret_marketing_facebook_oauth_client_main');
   });
   test('thiếu hoặc sai biến => từ chối khởi động', () => {
     for (const k of Object.keys(DEP)) assert.throws(() => readDeployment({ ...DEP, [k]: '' }), new RegExp(k));

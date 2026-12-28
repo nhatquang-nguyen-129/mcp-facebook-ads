@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.7.1`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_1x`, version `1.7.2`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -72,8 +72,8 @@ Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, 
 | `…_facebook_token_access_{ACCOUNT}` | Token system user có quyền ghi quảng cáo | Chỉ service account của tài khoản đó |
 | `…_facebook_account_id_{ACCOUNT}` | ID tài khoản quảng cáo | như trên |
 | `…_budget_account_id_{ACCOUNT}` | ID sheet ngân sách (không bắt buộc) | như trên |
-| `…_google_oauth_client_{ACCOUNT}` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | như trên |
-| `…_mcp_key_signing_{ACCOUNT}` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | như trên |
+| `…_facebook_oauth_client_{ACCOUNT}` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | như trên |
+| `…_facebook_key_signing_{ACCOUNT}` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | như trên |
 
 - **Con người tự tạo secret và dán giá trị** trên Console hoặc `gcloud secrets versions add`. Claude không tạo, không đọc, không được hỏi giá trị.
 - Server đọc version `latest` lúc khởi động (giống ETL). Xoay token: thêm version mới, deploy lại service, rồi disable version cũ.
