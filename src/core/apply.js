@@ -114,10 +114,17 @@ export async function applyPlan(store, client, cfg, planId, { by, now = () => Da
     // Đọc lại để xác nhận: lệch thì ghi vào kết quả (không ghi lại).
     try {
       const left = await sheetPreflight(sheets.read, cfg, { ...plan, ops: sheetOps.map((o) => ({ ...o, params: { ...o.params, old: o.params.new } })) }, now());
-      const mismatch = left.filter((p) => /đã đổi từ/.test(p));
+      const mismatch = left.filter((p) => /đã đổi từ|đã đổi vị trí/.test(p));
       if (mismatch.length) verify = mismatch;
     } catch {
       verify = ['Không đọc lại được để xác nhận.'];
+    }
+    // Sheet đọc lại không khớp số vừa ghi: không gửi tiếp lên Meta (spend_cap, bài… tính theo số mới của sheet).
+    if (verify && metaOps.length) {
+      await store.appendAction({ ...base, event: 'sheet_verify_failed', verify });
+      const r = await stop(k + 1, `Đọc lại sheet sau khi ghi không khớp: ${verify.join(' ')} Chưa gửi gì lên Meta; kiểm tra sheet rồi lập plan mới.`);
+      await store.updatePlan(planId, (x) => ({ ...x, result: { ...x.result, verify } }));
+      return { ...r, verify };
     }
   }
   const refs = {};

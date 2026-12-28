@@ -13,4 +13,4 @@ export {
   UPDATE_FIELDS,
   UPDATE_STATUSES,
 } from './rules.js';
-export { sheetOpsProblems, allocationAllowed, writableTabs, tabOf, vnYm, addMonths } from './sheet.js';
+export { sheetOpsProblems, allocationAllowed, colLetter, writableTabs, tabOf, vnYm, addMonths } from './sheet.js';

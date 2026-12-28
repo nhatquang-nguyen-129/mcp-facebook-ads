@@ -3,7 +3,7 @@
 // Chỉ ĐỌC ở đây; ghi sheet chỉ xảy ra trong applyPlan sau khi người duyệt, qua guard src/guard/sheet.js.
 // Service chỉ đọc / ghi dòng của nền tảng của mình (filters) thuộc budget_groups; dòng khác không bao giờ hiện ra hay bị ghi.
 
-import { GuardError, formatVnd, sheetOpsProblems, tabOf, vnYm, addMonths, writableTabs } from '../guard/index.js';
+import { GuardError, formatVnd, sheetOpsProblems, colLetter, tabOf, vnYm, addMonths, writableTabs } from '../guard/index.js';
 import { norm, amount, yearMonth, vnDate, daysLeftIn } from '../budget.js';
 import { mdTable } from '../format.js';
 import { newPlan, finalizePlan } from './plans.js';
@@ -22,11 +22,7 @@ export function parseMonthArg(v, now = Date.now()) {
 }
 
 /** Chỉ số cột (0-based) → chữ cột A1. */
-export function colLetter(i) {
-  let s = '';
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-}
+export { colLetter };
 
 const floorTo = (v, step) => Math.floor(v / step) * step;
 const ceilTo = (v, step) => Math.ceil(v / step) * step;

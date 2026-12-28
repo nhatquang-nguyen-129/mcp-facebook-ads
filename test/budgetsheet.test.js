@@ -86,6 +86,9 @@ function fakeIO(tabs = sheetTabs()) {
   };
 }
 
+// Chèn một cột (ví dụ "note") ở vị trí idx của mọi dòng trong tab: các cột từ idx trở đi dịch sang phải.
+const insertColumn = (rows, idx, header = 'note') => rows.forEach((r, i) => { const c = [...r]; c.splice(idx, 0, i === 0 ? header : ''); rows[i] = c; });
+
 function metaClient() {
   const calls = [];
   const spend = (since, until) => {
@@ -458,6 +461,29 @@ describe('Apply plan ghi sheet', () => {
     await assert.rejects(applyPlan(store, null, cfg, id, { now: () => NOW, sheets: io }), (e) => e.code === 'PLAN_REJECTED');
     assert.deepEqual(io.writes, []);
   });
+  test('cột bị chèn bên trái cột ngân sách trong lúc chờ duyệt: không ghi nhầm ô, plan bị từ chối', async () => {
+    const io = fakeIO();
+    const { cfg, store, id } = await approved(io, alloc(io));
+    insertColumn(io.tabs.m122026, 5); // initial_budget từ N sang O; N giờ là optimization
+    await assert.rejects(applyPlan(store, null, cfg, id, { now: () => NOW, sheets: io }), (e) => e.code === 'PLAN_REJECTED' && /cột initial_budget đã đổi vị trí so với lúc lập plan \(plan ghi N6, hiện tại ở O6\)/.test(e.message));
+    assert.deepEqual(io.writes, []);
+    assert.equal(io.tabs.m122026[5][13], 'PPE', 'ô optimization không bị đè');
+  });
+  test('cột bị chèn giữa các cột ngân sách hay bị xoá: cũng từ chối', async () => {
+    const between = fakeIO();
+    const a = await approved(between, alloc(between));
+    insertColumn(between.tabs.m122026, 14); // chèn giữa initial (N) và adjusted (O): initial vẫn ở N nhưng kiểm tra mọi ô
+    // plan phân bổ chỉ ghi initial (N) nên vẫn đúng chỗ: được chạy
+    assert.equal((await applyPlan(a.store, null, a.cfg, a.id, { now: () => NOW, sheets: between })).ok, true);
+    const io = fakeIO();
+    const sheet = await buildBudgetAdditionalPlan({ read: io.read, cfg: cfgFree(), month: '2026-12', items: [{ row: 2, amount: 1_000_000 }], now: NOW });
+    const store = createMemoryStore({ now: () => NOW });
+    const rec = await savePlan(store, cfgFree(), sheet, { requestedBy: 'owner@example.com', now: NOW });
+    await approvePlan(store, rec.plan_id, { by: 'owner@example.com', sha256: rec.sha256, now: NOW });
+    insertColumn(io.tabs.m122026, 14); // additional từ P sang Q
+    await assert.rejects(applyPlan(store, null, cfgFree(), rec.plan_id, { now: () => NOW, sheets: io }), (e) => e.code === 'PLAN_REJECTED' && /plan ghi P2, hiện tại ở Q2/.test(e.message));
+    assert.deepEqual(io.writes, []);
+  });
   test('service chưa cấu hình ghi sheet: báo lỗi, plan giữ nguyên trạng thái đã duyệt', async () => {
     const io = fakeIO();
     const { cfg, store, id } = await approved(io, alloc(io));
@@ -522,6 +548,20 @@ describe('Một link cho cả yêu cầu: plan gộp ô sheet + thao tác Meta',
     assert.equal(r.failedAt, 1);
     assert.equal(client.posts.length, 0);
     assert.equal((await store.getPlan(id)).status, STATUS.STOPPED);
+  });
+  test('đọc lại sau khi ghi không khớp: dừng, không gửi Meta', async () => {
+    const io = fakeIO();
+    const { cfg, client, store, id } = await mixed(io);
+    // Ghi "thành công" nhưng sheet không nhận (ví dụ ai đó sửa đúng lúc): đọc lại thấy số cũ.
+    const r = await applyPlan(store, client, cfg, id, { now: () => NOW, sheets: { read: io.read, write: async (u) => ({ updated: u.length }) } });
+    assert.equal(r.ok, false);
+    assert.equal(r.failedAt, 2);
+    assert.match(r.error, /Đọc lại sheet sau khi ghi không khớp[\s\S]*Chưa gửi gì lên Meta/);
+    assert.equal(client.posts.length, 0);
+    const rec = await store.getPlan(id);
+    assert.equal(rec.status, STATUS.STOPPED);
+    assert.ok(rec.result.verify.length);
+    assert.ok((await store.listActions(id)).some((x) => x.event === 'sheet_verify_failed'));
   });
   test('Meta lỗi sau khi đã ghi sheet: dừng, kết quả ghi rõ ô sheet đã ghi', async () => {
     const io = fakeIO();
