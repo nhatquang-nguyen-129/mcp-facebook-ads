@@ -72,8 +72,8 @@ Tên theo quy ước ETL `{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`, 
 | `…_facebook_token_access_{ACCOUNT}` | Token system user có quyền ghi quảng cáo | Chỉ service account của tài khoản đó |
 | `…_facebook_account_id_{ACCOUNT}` | ID tài khoản quảng cáo | như trên |
 | `…_budget_account_id_{ACCOUNT}` | ID sheet ngân sách (không bắt buộc) | như trên |
-| `…_google_oauth_client_{ACCOUNT}` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | như trên |
-| `…_mcp_key_signing_{ACCOUNT}` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | như trên |
+| `…_facebook_oauth_client_{ACCOUNT}` | Client secret của Google OAuth client (đăng nhập connector và trang duyệt) | như trên |
+| `…_facebook_key_signing_{ACCOUNT}` | Khoá ký access token của connector và cookie phiên trang duyệt (≥ 32 ký tự ngẫu nhiên) | như trên |
 
 - **Con người tự tạo secret và dán giá trị** trên Console hoặc `gcloud secrets versions add`. Claude không tạo, không đọc, không được hỏi giá trị.
 - Server đọc version `latest` lúc khởi động (giống ETL). Xoay token: thêm version mới, deploy lại service, rồi disable version cũ.

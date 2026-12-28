@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.7.1   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.7.2   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -128,8 +128,8 @@ Console → **APIs & Services**:
 | `${S}_facebook_token_access_${ACCOUNT}` | Token system user có quyền **ghi** quảng cáo ([tài liệu 01](01-cai-dat.md) mục 1). **Không** dùng chung token chỉ đọc `kids_secret_all_facebook_token_access_system` của ETL | ✓ |
 | `${S}_facebook_account_id_${ACCOUNT}` | ID tài khoản quảng cáo, chỉ chữ số (bỏ `act_`) | ✓ |
 | `${S}_budget_account_id_${ACCOUNT}` | ID sheet ngân sách (phần giữa `/d/` và `/edit` trong link sheet) | Không: chưa có thì tắt cảnh báo theo ngân sách |
-| `${S}_google_oauth_client_${ACCOUNT}` | Client secret ở bước 3 | ✓ |
-| `${S}_mcp_key_signing_${ACCOUNT}` | Khoá ký token, ngẫu nhiên, ≥ 32 ký tự, mỗi tài khoản một khoá | ✓ |
+| `${S}_facebook_oauth_client_${ACCOUNT}` | Client secret ở bước 3 | ✓ |
+| `${S}_facebook_key_signing_${ACCOUNT}` | Khoá ký token, ngẫu nhiên, ≥ 32 ký tự, mỗi tài khoản một khoá | ✓ |
 
 Secret thuộc về từng project: secret cùng tên đã có ở project data (ví dụ `kids_secret_marketing_facebook_account_id_main` của ETL)
 **không** dùng được ở đây. Tạo lại secret cùng tên trong `mcp-ads-external-agent-prod` và nhập lại giá trị; không cấp quyền chéo project.
@@ -138,13 +138,13 @@ Token, ID tài khoản, ID sheet, client secret: Console → Secret Manager → 
 vào Secret Manager, không hiện ra màn hình:
 
 ```bash
-openssl rand -base64 48 | gcloud secrets create ${S}_mcp_key_signing_${ACCOUNT} --data-file=-
+openssl rand -base64 48 | gcloud secrets create ${S}_facebook_key_signing_${ACCOUNT} --data-file=-
 ```
 
 Cấp quyền đọc cho service account trên **từng** secret của tài khoản mình:
 
 ```bash
-for f in facebook_token_access facebook_account_id budget_account_id google_oauth_client mcp_key_signing; do
+for f in facebook_token_access facebook_account_id budget_account_id facebook_oauth_client facebook_key_signing; do
   gcloud secrets add-iam-policy-binding ${S}_${f}_${ACCOUNT} --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
 done
 ```

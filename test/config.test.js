@@ -15,8 +15,8 @@ const ENV = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketi
 const SECRETS = {
   kids_secret_marketing_facebook_token_access_main: 'EAAGIATOKEN1234567890ABCDEFGHIJ',
   kids_secret_marketing_facebook_account_id_main: 'act_111222333',
-  kids_secret_marketing_mcp_key_signing_main: 's'.repeat(40),
-  kids_secret_marketing_google_oauth_client_main: 'gsecret-123456',
+  kids_secret_marketing_facebook_key_signing_main: 's'.repeat(40),
+  kids_secret_marketing_facebook_oauth_client_main: 'gsecret-123456',
   kids_secret_marketing_budget_account_id_main: '1AbCdEfGhIjKlMnOpQrStUvWxYz',
 };
 const fetchSecret = async (name) => {
@@ -41,7 +41,7 @@ describe('Secret Manager', () => {
     await loadSecrets({ env: ENV, fetchSecret });
     const tok = SECRETS.kids_secret_marketing_facebook_token_access_main;
     assert.ok(!redact(`x ${tok} y`).includes(tok));
-    assert.ok(!redact(`x ${SECRETS.kids_secret_marketing_mcp_key_signing_main}`).includes(SECRETS.kids_secret_marketing_mcp_key_signing_main));
+    assert.ok(!redact(`x ${SECRETS.kids_secret_marketing_facebook_key_signing_main}`).includes(SECRETS.kids_secret_marketing_facebook_key_signing_main));
   });
   test('thiếu secret bắt buộc => lỗi nêu tên secret; thiếu sheet ngân sách => tắt tính năng, không lỗi', async () => {
     const without = (k) => async (n) => (n === k ? fetchSecret('khong-co') : fetchSecret(n));
