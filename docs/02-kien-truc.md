@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.8.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_1x`, version `1.8.1`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -111,7 +111,7 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 - Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = version + băm thư mục rule, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
   (cần cho connector của Claude), mọi đường dẫn đều bắt đăng nhập.
-- **Job tối ưu chi tiêu tự động** (Cloud Run Job theo quy ước 7 từ của ETL `{COMPANY}-job-{DEPARTMENT_SHORT}-facebook-{ACCOUNT}-optimize-spend-daily-sched`, mỗi việc một job khai báo ở `JOBS` của `src/deployment.js`, cùng image, lệnh `node src/jobs/optimize-spend.js`):
+- **Job tối ưu chi tiêu tự động** (Cloud Run Job theo quy ước 7 từ của ETL `{COMPANY}-job-{DEPARTMENT}-facebook-{ACCOUNT}-optimize-spend-daily-sched`, mỗi việc một job khai báo ở `JOBS` của `src/deployment.js`, cùng image, lệnh `node src/jobs/optimize-spend.js`):
   Cloud Scheduler chạy mỗi sáng, job đổi ngay ngân sách ngày theo barem, **không link duyệt** (ngoại lệ duy nhất của quy trình duyệt,
   người dùng chốt 2026-12-29); plan vẫn lưu làm bằng chứng, guard và dừng khẩn cấp vẫn chặn, log từng dòng ra Cloud Logging. Không mở HTTP.
   Service account riêng chỉ đọc 3 secret (token, ID tài khoản, ID sheet). Chi tiết: [03-trien-khai.md](03-trien-khai.md) mục 9.

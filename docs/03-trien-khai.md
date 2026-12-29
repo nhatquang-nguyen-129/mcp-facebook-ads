@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.8.0   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.8.1   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -250,12 +250,11 @@ Làm trên Console, mỗi tài khoản một lần:
    - Cloud Datastore User (cấp project) để lưu plan và nhật ký vào Firestore.
    - Share sheet ngân sách quyền **Viewer** (job chỉ đọc).
 2. **Cloud Run → Jobs → Create job**:
-   - Tên **đúng** theo quy ước 7 từ của job ETL `{COMPANY}-job-{DEPARTMENT_SHORT}-facebook-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}`:
-     `kids-job-mkt-facebook-main-optimize-spend-daily-sched`; sai tên thì job từ chối chạy. Job sau này (cảnh báo, spend_cap…) mỗi việc một job
+   - Tên **đúng** theo quy ước 7 từ của job ETL `{COMPANY}-job-{DEPARTMENT}-facebook-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}`:
+     `kids-job-marketing-facebook-main-optimize-spend-daily-sched`; sai tên thì job từ chối chạy. Job sau này (cảnh báo, spend_cap…) mỗi việc một job
      cùng image, thêm vào `JOBS` của `src/deployment.js`.
    - Image: cùng `$IMAGE` với service. Container command `node`, arguments `src/jobs/optimize-spend.js`.
-   - Biến môi trường bắt buộc: `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` (giống service) và `DEPARTMENT_SHORT=mkt` (mã phòng ban trong tên job;
-     secret, rule, Firestore vẫn theo `DEPARTMENT` đầy đủ).
+   - Biến môi trường bắt buộc: `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` (giống service).
      Nên đặt **giống service**: `META_MAX_DAILY_BUDGET` (trần ngày, mặc định 2.000.000 ₫, chốt chặn chính của job), `MAX_APPLIES_PER_DAY`
      (plan của job tính chung, mặc định 20), `META_API_VERSION` nếu service có đặt. `META_MAX_LIFETIME_BUDGET`, `META_NAME_PREFIX`, `PLAN_TTL_MINUTES`
      không ảnh hưởng job (job chỉ đổi ngân sách ngày, tự duyệt ngay), đặt hay không đều được.
@@ -274,7 +273,7 @@ Làm trên Console, mỗi tài khoản một lần:
 
 ```bash
 gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION
-gcloud run jobs update kids-job-mkt-facebook-main-optimize-spend-daily-sched --image=$IMAGE --region=$REGION
+gcloud run jobs update kids-job-marketing-facebook-main-optimize-spend-daily-sched --image=$IMAGE --region=$REGION
 ```
 
 Job và service nên cùng image để chạy cùng một bộ rule.
