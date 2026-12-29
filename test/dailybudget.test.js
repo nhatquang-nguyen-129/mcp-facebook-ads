@@ -27,12 +27,14 @@ const DEC = { y: 2026, m: 12, cap: 2_000_000 };
 
 describe('post-ads.json budget_suggestion', () => {
   test('bản trong rules: chuẩn 100.000, tối đa 400.000, làm tròn 50.000, đuổi 7 ngày, post ngắn 1.000.000, chặn 48 giờ', () => {
-    assert.deepEqual({ ...S, unknownSpend: { ...S.unknownSpend }, underDelivery: { ...S.underDelivery } }, { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48, unknownSpend: { stepDays: 5, step: 50_000 }, underDelivery: { days: 3, pct: 70 } });
+    assert.deepEqual({ ...S, unknownSpend: { ...S.unknownSpend }, underDelivery: { ...S.underDelivery } }, { nearGap: 100_000, slowDownDays: 4, base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 50_000, shortConfirmLastDay: true, minChangeHours: 48, unknownSpend: { stepDays: 5, step: 50_000 }, underDelivery: { days: 3, pct: 70 } });
   });
   test('từ chối cấu hình sai; không khai báo thì null', () => {
     assert.throws(() => postAds((j) => { j.budget_suggestion.max = 50_000; }), /max/);
     assert.throws(() => postAds((j) => { j.budget_suggestion.catch_up_days = 0; }), /catch_up_days/);
     assert.throws(() => postAds((j) => { j.budget_suggestion.under_delivery.pct = 100; }), /under_delivery.pct/);
+    assert.throws(() => postAds((j) => { j.budget_suggestion.near_gap = -1; }), /near_gap/);
+    assert.throws(() => postAds((j) => { j.budget_suggestion.slow_down_days = 1; }), /slow_down_days/);
     assert.equal(postAds((j) => { delete j.budget_suggestion; }).budgetSuggestion, null);
   });
 });
@@ -71,17 +73,15 @@ describe('suggestDailyBudget (S18)', () => {
   test('không vượt trần ngân sách ngày của tài khoản', () => {
     assert.equal(suggestDailyBudget(S, { ...DEC, cap: 200_000, startDay: 25, running: [2_400_000] }).amount, 200_000);
   });
-  test('post có ngày dừng: 1.000.000 ÷ số ngày, làm tròn lên 10.000, sàn 100.000, được vượt 400.000 (chỉ trần tài khoản)', () => {
-    assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 12 }).amount, 340_000); // 3 ngày: 333.333 → 340.000
+  test('post có ngày dừng: 1.000.000 ÷ số ngày, làm tròn lên 50.000, sàn 100.000, tối đa 400.000 như post thường: sát ngày thì chấp nhận không đạt', () => {
+    assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 12 }).amount, 350_000); // 3 ngày: 333.333 → 350.000
+    assert.equal(suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 16 }).amount, 150_000); // 7 ngày: 142.857 → 150.000
     const two = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 11 });
-    assert.equal(two.amount, 500_000); // 2 ngày: vượt 400.000 được
-    assert.equal(two.over, false);
+    assert.deepEqual([two.amount, two.total, two.reached, two.capped], [400_000, 800_000, false, true]); // 2 ngày: tối đa 400.000, chấp nhận 800.000
     const one = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 10 });
-    assert.equal(one.amount, 1_000_000);
-    assert.equal(one.reached, true);
-    const capped = suggestDailyBudget(S, { ...DEC, cap: 800_000, startDay: 10, endDay: 10 });
-    assert.equal(capped.amount, 800_000);
-    assert.equal(capped.reached, false);
+    assert.deepEqual([one.amount, one.reached], [400_000, false]);
+    const capped = suggestDailyBudget(S, { ...DEC, cap: 300_000, startDay: 10, endDay: 11 });
+    assert.equal(capped.amount, 300_000); // trần tài khoản thấp hơn thì theo trần
   });
   test('post có ngày dừng kéo dài: giữ sàn 100.000, tổng vượt 1.500.000 thì đánh dấu (người dùng chốt 2026-12-25)', () => {
     const r = suggestDailyBudget(S, { ...DEC, startDay: 10, endDay: 29 }); // 20 ngày
@@ -167,18 +167,18 @@ describe('plan_post_ads: bài có ngày dừng', () => {
   const cfg = () => testConfig({ allowCreate: true, postAds: postAds() });
   const cl = () => ({ async get() { return POST; }, async getAll() { return []; } });
   const build = (over) => buildPostAdsPlan(cl(), cfg(), { post: '999888_1', campaignName: CAT, adsetName: ADSET, noBudgetRowConfirmed: true, ...over });
-  test('chỉ còn chạy đúng ngày cuối: dừng, hỏi người dùng; xác nhận rồi thì đặt đủ 1.000.000 trong ngày', async () => {
+  test('chỉ còn chạy đúng ngày cuối: dừng, hỏi người dùng; xác nhận rồi thì đặt tối đa 400.000', async () => {
     const day = Date.parse('2026-12-20T03:00:00Z'); // 10:00 ngày 20
     await assert.rejects(build({ now: day, endDate: '2026-12-20' }), /chỉ còn chạy đúng ngày cuối.*last_day_confirmed/);
     const late = Date.parse('2026-12-19T14:00:00Z'); // 21:00 ngày 19 → chạy từ 00:00 ngày 20
     await assert.rejects(build({ now: late, endDate: '2026-12-20' }), /sau 20:00/);
     const plan = await build({ now: day, endDate: '2026-12-20', lastDayConfirmed: true });
-    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '1000000');
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '400000');
   });
-  test('2 ngày: 500.000/ngày, không cảnh báo vượt 400.000', async () => {
+  test('2 ngày (set thứ 6 chạy đến chủ nhật): tối đa 400.000/ngày, chấp nhận không đạt 1.000.000', async () => {
     const plan = await build({ now: Date.parse('2026-12-20T03:00:00Z'), endDate: '2026-12-21' });
-    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '500000');
-    assert.ok(!plan.warnings.some((w) => /400\.000/.test(w)), plan.warnings.join('\n'));
+    assert.equal(plan.ops.find((o) => o.path.endsWith('/adsets')).params.daily_budget, '400000');
+    assert.ok(plan.notes.some((n) => /KHÔNG đạt 1\.000\.000 ₫ vì tối đa 400\.000 ₫\/ngày \(chạy sát ngày: chấp nhận\)/.test(n)), plan.notes.join('\n'));
   });
   test('kéo dài 20 ngày: sàn 100.000, cảnh báo tổng vượt 1.500.000', async () => {
     const plan = await build({ now: Date.parse('2026-12-10T03:00:00Z'), endDate: '2026-12-29' });

@@ -26,11 +26,12 @@ export function suggestDailyBudget(s, { cap, y, m, startDay, endDay = null, runn
   const last = lastDayOf(y, m);
   if (endDay) {
     // Post có ngày dừng: chỉ cần vừa qua shortTarget trong số ngày chạy (mong muốn tổng trong shortTarget…shortMaxTotal).
-    // Được vượt max của post thường, chỉ bị trần ngân sách ngày của tài khoản; sàn vẫn là mức chuẩn (người dùng chốt 2026-12-25).
+    // Tối đa max như post thường (người dùng chốt 2026-12-29): chạy sát ngày thì chấp nhận không đạt shortTarget; sàn là mức chuẩn.
     const days = endDay - startDay + 1;
-    const amount = clamp(ceilTo(s.shortTarget / days, s.shortRound), s.base, cap ?? Infinity);
+    const want = ceilTo(s.shortTarget / days, s.shortRound);
+    const amount = clamp(want, Math.min(s.base, hi), hi);
     const total = amount * days;
-    return { kind: 'short', amount, days, total, reached: total >= s.shortTarget, over: total > s.shortMaxTotal };
+    return { kind: 'short', amount, days, total, reached: total >= s.shortTarget, over: total > s.shortMaxTotal, capped: want > hi };
   }
   const daysLeft = last - startDay + 1;
   const fromPosts = Array.isArray(running) && running.length > 0;

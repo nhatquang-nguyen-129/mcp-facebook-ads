@@ -303,7 +303,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       const base = formatVnd(sg.base);
       const why =
         suggestion.kind === 'short'
-          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì chạm trần ngân sách ngày của tài khoản`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
+          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì tối đa ${formatVnd(Math.min(sg.max, cfg.maxDailyBudget ?? sg.max))}/ngày (chạy sát ngày: chấp nhận)`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
           : suggestion.kind === 'base'
           ? `mức chuẩn, không có khoảng cách cần đuổi`
           : suggestion.kind === 'unknown'
@@ -318,7 +318,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       if (userDaily === null) notes.push(`Ngân sách ngày gợi ý ${formatVnd(daily)}{rule:budget_suggestion}: ${why}.`);
       else if (userDaily !== suggestion.amount) notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}; gợi ý theo rule{rule:budget_suggestion} là ${formatVnd(suggestion.amount)} (${why}).`);
       else notes.push(`Ngân sách ngày theo người dùng ${formatVnd(userDaily)}, trùng gợi ý theo rule{rule:budget_suggestion} (${why}).`);
-      if (userDaily !== null && suggestion.kind !== 'short' && userDaily > sg.max) warnings.push(`Ngân sách ngày ${formatVnd(userDaily)} vượt mức ${formatVnd(sg.max)} của rule{rule:budget_change}: chỉ đặt khi người dùng yêu cầu rõ.`);
+      if (userDaily !== null && userDaily > sg.max) warnings.push(`Ngân sách ngày ${formatVnd(userDaily)} vượt mức ${formatVnd(sg.max)} của rule{rule:budget_change}: chỉ đặt khi người dùng yêu cầu rõ.`);
       if (userDaily !== null && suggestion.kind === 'short' && userDaily * suggestion.days > sg.shortMaxTotal) warnings.push(`Post có ngày dừng: ${formatVnd(userDaily)} × ${suggestion.days} ngày = ${formatVnd(userDaily * suggestion.days)}, vượt mức mong muốn ${formatVnd(sg.shortMaxTotal)}{rule:budget_suggestion_short}.`);
       if (userDaily === null && suggestion.kind === 'short' && suggestion.over) warnings.push(`Post có ngày dừng chạy ${suggestion.days} ngày: giữ sàn ${base}/ngày nên dự kiến ${formatVnd(suggestion.total)}, vượt mức mong muốn ${formatVnd(sg.shortMaxTotal)}{rule:budget_suggestion_short}.`);
     }

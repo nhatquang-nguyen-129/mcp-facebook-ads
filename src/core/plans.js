@@ -143,7 +143,7 @@ export async function buildSetStatusPlan(client, cfg, status, ids) {
 
 // ---------- set-budget ----------
 /** Một thao tác đổi ngân sách ngày của ad set: guard (trần ngày) + số giờ tối thiểu giữa hai lần đổi (rule business, KidsPlaza: adset.md S19). */
-async function setBudgetOp(client, cfg, id, amountRaw, { store, now, allowWithinMinHours }) {
+async function setBudgetOp(client, cfg, id, amountRaw, { store, now, allowWithinMinHours, lockSlackHours = 0 }) {
   if (!id || amountRaw === undefined) throw new Error('Thiếu ID hoặc số tiền.');
   const amount = parseVnd(amountRaw);
   const field = 'daily_budget'; // quy tắc: luôn ngân sách ngày ở ad set, không dùng lifetime
@@ -157,7 +157,7 @@ async function setBudgetOp(client, cfg, id, amountRaw, { store, now, allowWithin
     const recent = [
       { what: 'lúc tạo', h: hoursSince(t.created_time, now) },
       { what: 'lần đổi trước của agent', h: hoursSince(lastAgent, now) },
-    ].filter((x) => x.h !== null && x.h < minHours);
+    ].filter((x) => x.h !== null && x.h < minHours - lockSlackHours); // job chạy giờ cố định: cho lệch vài phút để không trễ thêm một ngày
     if (recent.length) {
       const why = recent.map((x) => `${Math.floor(x.h)} giờ kể từ ${x.what}`).join(', ');
       if (!allowWithinMinHours) {
@@ -191,7 +191,7 @@ export async function buildSetBudgetPlan(client, cfg, id, amountRaw, { store = n
  * Đổi ngân sách ngày của nhiều ad set trong MỘT plan (một link duyệt), ví dụ sau khi tối ưu chi tiêu.
  * items = [{ adset_id, amount_vnd, allow_within_min_hours? }]. Ad set nào bị từ chối thì báo hết một lượt, không lập plan.
  */
-export async function buildSetBudgetsPlan(client, cfg, items, { store = null, now = Date.now() } = {}) {
+export async function buildSetBudgetsPlan(client, cfg, items, { store = null, now = Date.now(), lockSlackHours = 0 } = {}) {
   if (!Array.isArray(items) || !items.length) throw new Error('Thiếu danh sách ad set.');
   const ids = items.map((x) => String(x.adset_id));
   if (new Set(ids).size !== ids.length) throw new Error('Một ad set xuất hiện hai lần.');
@@ -200,7 +200,7 @@ export async function buildSetBudgetsPlan(client, cfg, items, { store = null, no
   let delta = 0;
   for (const it of items) {
     try {
-      const r = await setBudgetOp(client, cfg, it.adset_id, it.amount_vnd, { store, now, allowWithinMinHours: !!it.allow_within_min_hours });
+      const r = await setBudgetOp(client, cfg, it.adset_id, it.amount_vnd, { store, now, allowWithinMinHours: !!it.allow_within_min_hours, lockSlackHours });
       plan.ops.push(r.op);
       plan.warnings.push(...r.warnings);
       delta += r.amount - r.old;
