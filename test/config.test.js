@@ -46,18 +46,15 @@ describe('Secret Manager', () => {
     await assert.rejects(loadSecrets({ env: ENV, role: 'khac', fetchSecret }), /Không có loại tài nguyên/);
   });
   test('tên Cloud Run Job theo quy ước 7 từ của ETL và phải khớp bộ biến như tên service', () => {
-    const dep = readDeployment({ ...ENV, DEPARTMENT_SHORT: 'mkt' });
-    const name = 'kids-job-mkt-facebook-main-optimize-spend-daily-sched';
+    const dep = readDeployment(ENV);
+    const name = 'kids-job-marketing-facebook-main-optimize-spend-daily-sched';
     assert.equal(jobName(dep, 'optimize'), name);
     assert.ok(name.length <= 63);
-    assert.equal(dep.department, 'marketing', 'secret, rule, Firestore vẫn theo DEPARTMENT đầy đủ');
-    assert.equal(jobName(readDeployment(ENV), 'optimize'), 'kids-job-marketing-facebook-main-optimize-spend-daily-sched', 'không đặt DEPARTMENT_SHORT thì dùng DEPARTMENT');
     assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }, { task: 'optimize' }));
     assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }));
-    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
-    assert.throws(() => checkServiceName(readDeployment(ENV), { CLOUD_RUN_JOB: name }, { task: 'optimize' }), /không khớp/, 'thiếu DEPARTMENT_SHORT thì tên mkt không khớp');
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/);
     assert.throws(() => jobName(dep, 'khac'), /Không có job khac/);
-    assert.throws(() => readDeployment({ ...ENV, DEPARTMENT_SHORT: 'MKT!' }), /DEPARTMENT_SHORT/);
   });
   test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng main', async () => {
     const asked = [];
