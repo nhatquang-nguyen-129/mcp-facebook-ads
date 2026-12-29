@@ -18,10 +18,11 @@ const dayShift = (iso, k) => new Date(Date.parse(`${iso}T00:00:00Z`) + k * 86_40
 const vnMidnight = (iso) => Date.parse(`${iso}T00:00:00+07:00`);
 
 /**
+ * tracks: chỉ xét các track này (job tự động, auto_optimize.tracks); vẫn trong phạm vi track của tài khoản.
  * filters: { <cột trong match_columns của budget-sheet.json>: giá trị } (ví dụ { category_level_1: 'Nutrition' }), so không phân biệt hoa thường.
  * Trả { camps, proposals, locked, under, warns, over, transfers, ... } để trình bày.
  */
-export async function optimizeSpend({ client, cfg, store = null, sheets = null, now = Date.now(), goal = 'spend', campaignId = null, filters = {} }) {
+export async function optimizeSpend({ client, cfg, store = null, sheets = null, now = Date.now(), goal = 'spend', campaignId = null, filters = {}, lockSlackHours = 0, tracks = null }) {
   if (!GOALS.includes(goal)) throw new Error(`Mục tiêu ${goal} chưa có. Hiện chỉ có: ${GOALS.join(', ')} (chi tiêu đều giữa các bài).`);
   const s = cfg.postAds?.budgetSuggestion;
   if (!s) throw new Error('Rule chưa khai báo budget_suggestion trong post-ads.json: không có barem để tối ưu.');
@@ -36,7 +37,7 @@ export async function optimizeSpend({ client, cfg, store = null, sheets = null, 
   const running = all.filter((c) => c.effective_status === 'ACTIVE');
   const trackOk = (c) => {
     const t = campaignTrack(c.name, scope.name);
-    return t !== null && (scope.tracks === null || scope.tracks.includes(t));
+    return t !== null && (scope.tracks === null || scope.tracks.includes(t)) && (tracks === null || tracks.includes(t));
   };
   const inMonth = (c) => !conf || matchOfName(conf, c.name, ym) !== null;
   const filterOk = (c) => {
@@ -78,7 +79,7 @@ export async function optimizeSpend({ client, cfg, store = null, sheets = null, 
 
   let daysLeft = null;
   for (const c of camps) {
-    const r = reviewAdsets(s, { adsets: byCamp.get(String(c.id)), now, cap: cfg.maxDailyBudget });
+    const r = reviewAdsets(s, { adsets: byCamp.get(String(c.id)), now, cap: cfg.maxDailyBudget, lockSlackHours });
     daysLeft = r.daysLeft;
     const camp = { id: String(c.id), name: c.name, reference: r.reference, rows: r.rows };
     base.camps.push(camp);

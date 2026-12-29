@@ -163,6 +163,15 @@ export function parsePostAds(json) {
     if (b.slow_down_days !== undefined && b.slow_down_days * 24 < b.min_change_hours) bad('budget_suggestion.slow_down_days phải ≥ min_change_hours tính theo ngày.');
     budgetSuggestion = Object.freeze({ nearGap: b.near_gap ?? 0, slowDownDays: b.slow_down_days ?? b.min_change_hours / 24, base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortMaxTotal: b.short_max_total, shortRound: b.short_round, shortConfirmLastDay: b.short_confirm_last_day === true, minChangeHours: b.min_change_hours, unknownSpend, underDelivery });
   }
+  // Job tối ưu chi tiêu tự động (Cloud Scheduler gọi Cloud Run Job, tự áp dụng không qua link duyệt), không bắt buộc: thiếu hoặc enabled false => job không làm gì.
+  let autoOptimize = null;
+  if (json.auto_optimize !== undefined) {
+    const o = obj(json.auto_optimize, 'auto_optimize');
+    if (typeof o.enabled !== 'boolean') bad('auto_optimize.enabled phải là true hoặc false.');
+    if (!Array.isArray(o.tracks) || !o.tracks.length || o.tracks.some((t) => typeof t !== 'string' || !t.trim())) bad('auto_optimize.tracks phải là danh sách track (không rỗng).');
+    if (!Number.isInteger(o.lock_slack_minutes) || o.lock_slack_minutes < 0 || o.lock_slack_minutes > 120) bad('auto_optimize.lock_slack_minutes phải là số phút 0…120.');
+    autoOptimize = Object.freeze({ enabled: o.enabled, tracks: Object.freeze([...o.tracks]), lockSlackMinutes: o.lock_slack_minutes });
+  }
   const late = json.late_start_hour;
   if (!Number.isInteger(late) || late < 0 || late > 23) bad('late_start_hour phải là giờ 0…23.');
   if (typeof json.country_code !== 'string' || !/^[A-Z]{2}$/.test(json.country_code)) bad('country_code phải là mã quốc gia 2 chữ in hoa.');
@@ -217,6 +226,7 @@ export function parsePostAds(json) {
     advantagePlacements: json.advantage_placements ?? true,
     defaultDailyBudget: budget,
     budgetSuggestion,
+    autoOptimize,
     lateStartHour: late,
     countryCode: json.country_code,
   });

@@ -28,7 +28,7 @@ const vnText = (ms) => {
  *  - Post không tiêu hết ngân sách (a.recentDaily < under_delivery.pct% ngân sách ngày): không gợi ý tăng, chỉ cảnh báo (kind 'under').
  *  - Post có ngày dừng: dự kiến tới ngày dừng có qua short_target không.
  */
-export function reviewAdsets(s, { adsets, now, cap = null }) {
+export function reviewAdsets(s, { adsets, now, cap = null, lockSlackHours = 0 }) {
   const today = vnDay(now);
   const last = new Date(Date.UTC(today.y, today.m, 0)).getUTCDate();
   const daysLeft = last - today.d + 1; // tính cả hôm nay
@@ -43,7 +43,8 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
   const rows = adsets.map((a) => {
     const lockedFrom = [a.created_time, a.lastAgentChange].map((t) => Date.parse(t ?? '')).filter(Number.isFinite);
     const lastChange = lockedFrom.length ? Math.max(...lockedFrom) : null;
-    const canChangeAt = lastChange !== null && hoursSince(new Date(lastChange).toISOString(), now) < s.minChangeHours ? lastChange + s.minChangeHours * 3_600_000 : null;
+    const lockHours = s.minChangeHours - lockSlackHours;
+    const canChangeAt = lastChange !== null && hoursSince(new Date(lastChange).toISOString(), now) < lockHours ? lastChange + lockHours * 3_600_000 : null;
     const out = { ...a, amount: null, canChangeAt };
     if (Number(a.lifetime_budget) > 0) return { ...out, kind: 'skip', advice: 'Ngân sách trọn đời (camp live): không áp barem ngày.' };
     if (!live(a)) return { ...out, kind: 'skip', advice: `Không chạy (${a.effective_status ?? 'không rõ'}).` };

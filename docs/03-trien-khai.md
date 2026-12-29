@@ -234,7 +234,52 @@ Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho t
 3. Tạo revision mới để instance đọc lại secret: `gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION`.
 4. Disable version cũ, revoke token cũ ở Meta.
 
-## 9. Tài khoản thử (nếu cần lại)
+## 9. Job tối ưu chi tiêu tự động (Cloud Scheduler + Cloud Run Job)
+
+Mỗi sáng Cloud Scheduler chạy một **Cloud Run Job** cùng image với service. Job chạy `optimize_spend` cho track trong `auto_optimize.tracks` rồi **đổi ngay**
+ngân sách ngày các ad set theo barem, **không link duyệt** (người dùng chốt 2026-12-29, adset.md S26 e). Plan vẫn lưu Firestore làm bằng chứng
+(người lập, người duyệt ghi `scheduler:optimize`), guard chạy lại lúc gửi Meta, dừng khẩn cấp chặn, mỗi ngày chạy một lần.
+Cấu hình trong `post-ads.json` `auto_optimize`: `tracks` (chỉ tự động cho `Category`, `HeroSKU`), `lock_slack_minutes` (60). Không giới hạn số ad set hay tổng tăng; chốt chặn là barem và trần ngày `META_MAX_DAILY_BUDGET` của job.
+Kết quả in từng dòng ra **Logs** của job, bằng tiếng Anh, mỗi dòng có tag `[OPTIMIZE]`; cuối log là bảng tổng kết kiểu dbt dạng pivot, các dòng bảng không gắn tag (camp chỉ ghi ở dòng đầu nhóm, ad set, trước → sau, `SUCCESS` / `SKIP` / `BLOCKED` / `ERROR` / `NOT_RUN`) và dòng `Done. SUCCESS=… TOTAL=…`. Service, connector và các tool khác không đổi.
+
+Làm trên Console, mỗi tài khoản một lần:
+
+1. **Service account của job** `sa-job-mcp-facebook-ads` (ít quyền hơn service):
+   - Secret Manager Secret Accessor trên **đúng 3 secret** `${S}_facebook_token_access_${ACCOUNT}`, `${S}_facebook_account_id_${ACCOUNT}`,
+     `${S}_budget_account_id_${ACCOUNT}`. **Không** cấp khoá ký, OAuth client. Cấp trên từng secret bằng **Add principal**, không cấp ở cấp project.
+   - Cloud Datastore User (cấp project) để lưu plan và nhật ký vào Firestore.
+   - Share sheet ngân sách quyền **Viewer** (job chỉ đọc).
+2. **Cloud Run → Jobs → Create job**:
+   - Tên **đúng** theo quy ước 7 từ của job ETL `{COMPANY}-job-{DEPARTMENT_SHORT}-facebook-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}`:
+     `kids-job-mkt-facebook-main-optimize-spend-daily-sched`; sai tên thì job từ chối chạy. Job sau này (cảnh báo, spend_cap…) mỗi việc một job
+     cùng image, thêm vào `JOBS` của `src/deployment.js`.
+   - Image: cùng `$IMAGE` với service. Container command `node`, arguments `src/jobs/optimize-spend.js`.
+   - Biến môi trường bắt buộc: `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` (giống service) và `DEPARTMENT_SHORT=mkt` (mã phòng ban trong tên job;
+     secret, rule, Firestore vẫn theo `DEPARTMENT` đầy đủ).
+     Nên đặt **giống service**: `META_MAX_DAILY_BUDGET` (trần ngày, mặc định 2.000.000 ₫, chốt chặn chính của job), `MAX_APPLIES_PER_DAY`
+     (plan của job tính chung, mặc định 20), `META_API_VERSION` nếu service có đặt. `META_MAX_LIFETIME_BUDGET`, `META_NAME_PREFIX`, `PLAN_TTL_MINUTES`
+     không ảnh hưởng job (job chỉ đổi ngân sách ngày, tự duyệt ngay), đặt hay không đều được.
+     Không cần `PUBLIC_URL`, `ALLOWED_EMAILS`, `GOOGLE_OAUTH_CLIENT_ID`, `SESSION_TTL_DAYS`.
+   - Service account `sa-job-mcp-facebook-ads`. Tasks 1, **max retries 0**, task timeout 10 phút, memory 512 MiB.
+3. **Tab Triggers → Add scheduler trigger**: frequency `0 7 * * *`, timezone `Asia/Ho_Chi_Minh`, service account riêng
+   `sa-scheduler-mcp-facebook-ads` chỉ có **Cloud Run Invoker trên đúng job này** (tab Permissions của job), retry 0.
+4. Thử: **Execute** job một lần, xem tab **Logs** của lần chạy (lọc `[OPTIMIZE]`). Cùng ngày bấm lại thì job báo đã chạy, không đổi thêm.
+
+Ý nghĩa biểu tượng trong log: 🔄 bắt đầu · 🔍 đọc Meta · 📋 đề xuất · ⏳ đang khoá 48 giờ · ⚠️ cảnh báo · 💡 gợi ý điều chuyển ·
+🚀 gửi Meta · ✅ đã đổi · ❌ không đổi được · ⛔ đang dừng khẩn cấp · 📊 bảng tổng kết · 🏁 kết thúc. Lần chạy dừng giữa chừng thì job kết thúc với mã lỗi (đỏ trên Console).
+
+**Ngắt tự động:** Cloud Scheduler → job → **Pause** (dừng ngay, không cần deploy); hoặc `auto_optimize.enabled` = `false` rồi deploy; hoặc bật `/halt` (chặn cả service).
+
+**Lên version mới phải cập nhật cả job**, Cloud Run không tự lấy image mới:
+
+```bash
+gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION
+gcloud run jobs update kids-job-mkt-facebook-main-optimize-spend-daily-sched --image=$IMAGE --region=$REGION
+```
+
+Job và service nên cùng image để chạy cùng một bộ rule.
+
+## 10. Tài khoản thử (nếu cần lại)
 
 Bản test trên BM dự phòng (`ACCOUNT=test`, rule riêng `rules-test/`) đã thử xong và xoá ngày 2026-12-25, cả service, secret, Firestore và service account.
 Cần thử lại thì thêm `rules/kids/marketing/accounts/test/` (`account.json` với `environment: test`, `allow_activate: false`; `pages.json` chỉ Page của BM dự phòng;

@@ -16,7 +16,7 @@ import { loadPages, configuredPages, pagesByTrackForGuard, pageInstagramForGuard
 import { loadPostAds } from './postads-config.js';
 import { loadAgent } from './agent-config.js';
 import { loadBudgetSheet } from './budget.js';
-import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, deploymentLabel } from './deployment.js';
+import { readDeployment, checkServiceName, rulePaths, secretName, SECRETS, SECRET_SETS, JOBS, deploymentLabel } from './deployment.js';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 export const PATHS = {
@@ -33,8 +33,10 @@ export const CURRENCY = 'VND';
  * Secret không bắt buộc (BUDGET_SHEET_ID) mà chưa có thì trả '' và tính năng tương ứng tắt.
  * fetchSecret(name) có thể được thay trong test.
  */
-export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
+export async function loadSecrets({ env = process.env, fetchSecret, role = 'service', task = null } = {}) {
   const dep = readDeployment(env);
+  const keys = role === 'job' ? JOBS[task]?.secrets : SECRET_SETS[role];
+  if (!keys) throw new Error(`Không có loại tài nguyên ${role}${task ? ` ${task}` : ''}.`);
   if (!fetchSecret) {
     const { SecretManagerServiceClient } = await import('@google-cloud/secret-manager');
     const client = new SecretManagerServiceClient();
@@ -44,7 +46,8 @@ export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
     };
   }
   const out = {};
-  for (const [key, { required }] of Object.entries(SECRETS)) {
+  for (const key of keys) {
+    const { required } = SECRETS[key];
     const name = secretName(dep, key);
     try {
       out[key] = (await fetchSecret(name)) || '';
@@ -71,9 +74,9 @@ export async function loadSecrets({ env = process.env, fetchSecret } = {}) {
  * Tách tài khoản (main / test) bằng chính bộ biến: secret, Firestore database và thư mục rule đều mang tên ACCOUNT,
  * nên service của tài khoản này không đọc nhầm tài nguyên của tài khoản khác.
  */
-export function checkEnvironment(env = process.env) {
+export function checkEnvironment(env = process.env, { task = null } = {}) {
   const dep = readDeployment(env);
-  checkServiceName(dep, env);
+  checkServiceName(dep, env, { task });
   return dep;
 }
 
@@ -159,7 +162,8 @@ function intEnv(v, def, name) {
  * Ghép cấu hình từ bí mật + biến môi trường + rule của tài khoản.
  * `pages`, `adDefaults`, `account` truyền vào được (test); mặc định đọc trong rules/{COMPANY}/{DEPARTMENT}/accounts/{ACCOUNT}.
  */
-export function buildConfig(secrets, env = process.env, { pages, adDefaults, account } = {}) {
+export function buildConfig(secrets, env = process.env, { pages, adDefaults, account, role = 'service' } = {}) {
+  const job = role === 'job'; // job tối ưu tự động: không đăng nhập, không link duyệt: không cần khoá ký, OAuth client, ALLOWED_EMAILS, PUBLIC_URL
   const deployment = checkEnvironment(env);
   const rules = rulePaths(PATHS.rules, deployment);
   assertRuleDirs(rules, deployment);
@@ -171,19 +175,19 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
   if (!/^\d+$/.test(accountRaw)) throw new Error('Secret ID tài khoản quảng cáo trống hoặc không hợp lệ (chỉ chữ số).');
 
   const signingKey = (secrets.OAUTH_SIGNING_KEY || '').trim();
-  if (signingKey.length < 32) throw new Error('Secret khoá ký phiên phải dài ít nhất 32 ký tự.');
+  if (!job && signingKey.length < 32) throw new Error('Secret khoá ký phiên phải dài ít nhất 32 ký tự.');
 
   const apiVersion = env.META_API_VERSION || DEFAULT_API_VERSION;
   if (!/^v\d+\.\d+$/.test(apiVersion)) throw new Error('META_API_VERSION phải có dạng v24.0');
 
   const publicUrl = (env.PUBLIC_URL || '').replace(/\/+$/, '');
-  if (!/^https?:\/\/[^/]+/.test(publicUrl)) throw new Error('PUBLIC_URL phải là URL gốc của service (https://…).');
+  if (!job && !/^https?:\/\/[^/]+/.test(publicUrl)) throw new Error('PUBLIC_URL phải là URL gốc của service (https://…).');
 
   const allowedEmails = String(env.ALLOWED_EMAILS || '')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
-  if (!allowedEmails.length) throw new Error('ALLOWED_EMAILS trống: không ai đăng nhập được.');
+  if (!job && !allowedEmails.length) throw new Error('ALLOWED_EMAILS trống: không ai đăng nhập được.');
 
 
   return Object.freeze({
@@ -219,6 +223,7 @@ export function buildConfig(secrets, env = process.env, { pages, adDefaults, acc
     googleClientId: env.GOOGLE_OAUTH_CLIENT_ID || '',
     googleClientSecret: (secrets.GOOGLE_OAUTH_CLIENT_SECRET || '').trim(), // KHÔNG log
     signingKey, // KHÔNG log
+    role,
   });
 }
 

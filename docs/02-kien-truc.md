@@ -111,6 +111,10 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 - Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = version + băm thư mục rule, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
   (cần cho connector của Claude), mọi đường dẫn đều bắt đăng nhập.
+- **Job tối ưu chi tiêu tự động** (Cloud Run Job theo quy ước 7 từ của ETL `{COMPANY}-job-{DEPARTMENT_SHORT}-facebook-{ACCOUNT}-optimize-spend-daily-sched`, mỗi việc một job khai báo ở `JOBS` của `src/deployment.js`, cùng image, lệnh `node src/jobs/optimize-spend.js`):
+  Cloud Scheduler chạy mỗi sáng, job đổi ngay ngân sách ngày theo barem, **không link duyệt** (ngoại lệ duy nhất của quy trình duyệt,
+  người dùng chốt 2026-12-29); plan vẫn lưu làm bằng chứng, guard và dừng khẩn cấp vẫn chặn, log từng dòng ra Cloud Logging. Không mở HTTP.
+  Service account riêng chỉ đọc 3 secret (token, ID tài khoản, ID sheet). Chi tiết: [03-trien-khai.md](03-trien-khai.md) mục 9.
 
 ## 4. Bản ghi plan v2 (làm lại file plan)
 

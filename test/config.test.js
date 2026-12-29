@@ -5,7 +5,7 @@ import { loadSecrets, buildConfig, loadLogo, capEnv } from '../src/config.js';
 import { mkdtempSync, mkdirSync, writeFileSync as writeFile, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
-import { SECRETS as SECRET_DEFS } from '../src/deployment.js';
+import { SECRETS as SECRET_DEFS, SECRET_SETS, JOBS, jobName, checkServiceName, readDeployment } from '../src/deployment.js';
 import { redact } from '../src/redact.js';
 import { parsePostRef } from '../src/core/readers.js';
 import { parsePages } from '../src/pages.js';
@@ -30,7 +30,34 @@ describe('Secret Manager', () => {
     const s = await loadSecrets({ env: ENV, fetchSecret: async (n) => (asked.push(n), fetchSecret(n)) });
     assert.deepEqual(asked.sort(), Object.keys(SECRETS).sort());
     assert.ok(asked.includes('kids_secret_marketing_budget_account_id_main'), 'ID sheet ngân sách theo tên người dùng đã đặt');
-    assert.equal(Object.keys(s).length, Object.keys(SECRET_DEFS).length);
+    assert.equal(Object.keys(s).length, SECRET_SETS.service.length);
+  });
+  test('job tối ưu tự động chỉ đọc secret của job: không khoá ký, không OAuth client', async () => {
+    const asked = [];
+    const s = await loadSecrets({ env: ENV, role: 'job', task: 'optimize', fetchSecret: async (n) => (asked.push(n), fetchSecret(n)) });
+    assert.deepEqual(asked.sort(), ['kids_secret_marketing_budget_account_id_main', 'kids_secret_marketing_facebook_account_id_main', 'kids_secret_marketing_facebook_token_access_main']);
+    const env = { ...ENV, ALLOWED_EMAILS: '', PUBLIC_URL: '' };
+    const c = buildConfig(s, env, { role: 'job' });
+    assert.deepEqual([...JOBS.optimize.secrets].sort(), ['BUDGET_SHEET_ID', 'META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID']);
+    await assert.rejects(loadSecrets({ env: ENV, role: 'job', task: 'khac', fetchSecret }), /Không có loại tài nguyên job khac/);
+    assert.equal(c.role, 'job');
+    assert.throws(() => buildConfig(s, env), /khoá ký/); // service vẫn bắt buộc khoá ký
+    assert.throws(() => buildConfig({ ...s, META_ACCESS_TOKEN: '' }, env, { role: 'job' }), /token Meta/);
+    await assert.rejects(loadSecrets({ env: ENV, role: 'khac', fetchSecret }), /Không có loại tài nguyên/);
+  });
+  test('tên Cloud Run Job theo quy ước 7 từ của ETL và phải khớp bộ biến như tên service', () => {
+    const dep = readDeployment({ ...ENV, DEPARTMENT_SHORT: 'mkt' });
+    const name = 'kids-job-mkt-facebook-main-optimize-spend-daily-sched';
+    assert.equal(jobName(dep, 'optimize'), name);
+    assert.ok(name.length <= 63);
+    assert.equal(dep.department, 'marketing', 'secret, rule, Firestore vẫn theo DEPARTMENT đầy đủ');
+    assert.equal(jobName(readDeployment(ENV), 'optimize'), 'kids-job-marketing-facebook-main-optimize-spend-daily-sched', 'không đặt DEPARTMENT_SHORT thì dùng DEPARTMENT');
+    assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }, { task: 'optimize' }));
+    assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }));
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
+    assert.throws(() => checkServiceName(readDeployment(ENV), { CLOUD_RUN_JOB: name }, { task: 'optimize' }), /không khớp/, 'thiếu DEPARTMENT_SHORT thì tên mkt không khớp');
+    assert.throws(() => jobName(dep, 'khac'), /Không có job khac/);
+    assert.throws(() => readDeployment({ ...ENV, DEPARTMENT_SHORT: 'MKT!' }), /DEPARTMENT_SHORT/);
   });
   test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng main', async () => {
     const asked = [];

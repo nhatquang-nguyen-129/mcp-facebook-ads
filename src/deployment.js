@@ -7,6 +7,7 @@ import { join } from 'node:path';
 const PART_RE = /^[a-z][a-z0-9]*$/; // dùng được cả trong tên secret (_), Firestore và Cloud Run (-)
 const PROJECT_RE = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 const PRODUCT = 'mcp-facebook-ads';
+const PLATFORM = 'facebook'; // từ thứ 2 trong tên job theo quy ước ETL
 const MAX_SERVICE_LEN = 49; // giới hạn tên service Cloud Run
 const MAX_DATABASE_LEN = 63; // giới hạn tên Firestore database
 
@@ -24,6 +25,8 @@ export function readDeployment(env = process.env) {
     department: get('DEPARTMENT', PART_RE, 'chữ thường và số, ví dụ marketing'),
     account: get('ACCOUNT', PART_RE, 'chữ thường và số, ví dụ main hoặc test'),
   };
+  // Mã phòng ban viết tắt trong tên Cloud Run Job theo quy ước ETL (ví dụ mkt); không đặt thì dùng DEPARTMENT.
+  dep.departmentShort = env.DEPARTMENT_SHORT ? get('DEPARTMENT_SHORT', PART_RE, 'chữ thường và số, ví dụ mkt') : dep.department;
   if (problems.length) throw new Error(`Thiếu hoặc sai biến môi trường: ${problems.join('; ')}. Từ chối khởi động.`);
   const service = serviceName(dep);
   if (service.length > MAX_SERVICE_LEN) throw new Error(`Tên service ${service} dài quá ${MAX_SERVICE_LEN} ký tự: rút ngắn DEPARTMENT hoặc ACCOUNT.`);
@@ -47,6 +50,29 @@ export const SECRETS = Object.freeze({
   BUDGET_SHEET_ID: { field: 'budget_account_id', required: false },
 });
 
+/**
+ * Secret mỗi loại tài nguyên đọc. Service (connector, trang duyệt) cần khoá ký và OAuth client; job tối ưu chi tiêu tự động
+ * (Cloud Run Job) chỉ đọc Meta, sheet ngân sách và đổi ngân sách ngày ad set, nên service account của job chỉ được cấp đúng các secret này.
+ */
+export const SECRET_SETS = Object.freeze({
+  service: Object.freeze(['META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID', 'OAUTH_SIGNING_KEY', 'GOOGLE_OAUTH_CLIENT_SECRET', 'BUDGET_SHEET_ID']),
+});
+
+/**
+ * Các Cloud Run Job (cùng image với service, Cloud Scheduler gọi). Tên theo quy ước 7 từ của các job ETL (người dùng chốt 2026-12-29):
+ * {COMPANY}-job-{department}-{nền tảng}-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}, ví dụ kids-job-mkt-facebook-main-optimize-spend-daily-sched.
+ * Mỗi việc một job: giờ chạy, công tắc Pause, log và quyền tách riêng. secrets: chỉ các secret job đó đọc (service account của job chỉ được cấp đúng chúng).
+ */
+export const JOBS = Object.freeze({
+  optimize: Object.freeze({
+    action: 'optimize', // tối ưu tự động (adset.md S26 e)
+    target: 'spend', // theo tốc độ chi tiêu; sau này tối ưu ROAS camp performance thì thêm job optimize-roas
+    frequency: 'daily',
+    trigger: 'sched',
+    secrets: Object.freeze(['META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID', 'BUDGET_SHEET_ID']),
+  }),
+});
+
 export function secretName(dep, key) {
   const s = SECRETS[key];
   if (!s) throw new Error(`Không có secret ${key}.`);
@@ -56,6 +82,13 @@ export function secretName(dep, key) {
 /** Tên service Cloud Run (chỉ chữ thường, số, gạch ngang). */
 export function serviceName(dep) {
   return `${dep.company}-service-${PRODUCT}-${dep.department}-${dep.account}`;
+}
+
+/** Tên Cloud Run Job của một việc trong JOBS (xem quy ước ở trên). */
+export function jobName(dep, task) {
+  const j = JOBS[task];
+  if (!j) throw new Error(`Không có job ${task}. Có: ${Object.keys(JOBS).join(', ')}.`);
+  return `${dep.company}-job-${dep.departmentShort ?? dep.department}-${PLATFORM}-${dep.account}-${j.action}-${j.target}-${j.frequency}-${j.trigger}`;
 }
 
 /** Tên Firestore database riêng của tài khoản: plan, audit, kill switch không lẫn giữa các tài khoản. */
@@ -79,8 +112,13 @@ export function rulePaths(rulesRoot, dep) {
  * Trên Cloud Run (có K_SERVICE): tên service phải đúng tên ghép từ bộ biến, để bộ biến của tài khoản này
  * không bị gắn nhầm vào service của tài khoản khác.
  */
-export function checkServiceName(dep, env = process.env) {
+export function checkServiceName(dep, env = process.env, { task = null } = {}) {
   if (env.K_SERVICE && env.K_SERVICE !== serviceName(dep)) {
     throw new Error(`Service "${env.K_SERVICE}" không khớp bộ biến (cần "${serviceName(dep)}"). Từ chối khởi động.`);
+  }
+  // Cloud Run Job đặt CLOUD_RUN_JOB thay cho K_SERVICE: tên job phải khớp bộ biến và đúng việc mà điểm vào chạy.
+  if (env.CLOUD_RUN_JOB) {
+    const want = task ? [jobName(dep, task)] : Object.keys(JOBS).map((t) => jobName(dep, t));
+    if (!want.includes(env.CLOUD_RUN_JOB)) throw new Error(`Job "${env.CLOUD_RUN_JOB}" không khớp bộ biến (cần "${want.join('" hoặc "')}"). Từ chối khởi động.`);
   }
 }
