@@ -70,26 +70,29 @@ export function reviewAdsets(s, { adsets, now, cap = null }) {
         if (amount < d) return { ...out, kind: 'lower', amount, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, vượt mức mong muốn ${want}. Gợi ý hạ còn ${formatVnd(amount)}/ngày cho ${left} ngày còn lại.` };
       }
       if (projected >= s.shortTarget) return { ...out, kind: 'ok', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)} đến ngày dừng (mong muốn ${want}). Giữ.` };
-      const need = left > 0 ? Math.min(cap ?? Infinity, ceilTo((s.shortTarget - a.spent) / left, s.shortRound)) : null;
-      if (!need || need <= d) return { ...out, kind: 'warn', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, không đạt ${formatVnd(s.shortTarget)} và không còn tăng được trong trần ngân sách ngày.` };
-      return { ...out, kind: 'raise', amount: need, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, chưa qua ${formatVnd(s.shortTarget)}. Gợi ý ${formatVnd(need)}/ngày cho ${left} ngày còn lại (post có ngày dừng được vượt ${formatVnd(s.max)}).` };
+      const need = left > 0 ? Math.min(cap ?? Infinity, s.max, ceilTo((s.shortTarget - a.spent) / left, s.shortRound)) : null;
+      if (!need || need <= d) return { ...out, kind: 'warn', advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, không đạt ${formatVnd(s.shortTarget)} trong mức tối đa ${formatVnd(Math.min(cap ?? Infinity, s.max))}/ngày: chấp nhận, giữ.` };
+      return { ...out, kind: 'raise', amount: need, advice: `Post có ngày dừng: dự kiến ${formatVnd(projected)}, chưa qua ${formatVnd(s.shortTarget)}. Gợi ý ${formatVnd(need)}/ngày cho ${left} ngày còn lại (tối đa ${formatVnd(s.max)}).` };
     }
     if (reference === null) return { ...out, kind: 'ok', advice: 'Chưa có post để so.' };
     const gap = reference - a.spent; // dương: còn thiếu so với mức chung
+    const near = s.nearGap ?? 0;
+    const slow = s.slowDownDays ?? horizonDays;
     if (d > s.base) {
-      if (gap <= 0) return { ...out, kind: 'lower', amount: s.base, advice: `Đã đuổi kịp (đã chi ${formatVnd(a.spent)}, mức chung ${formatVnd(reference)}): hạ về ${formatVnd(s.base)}.` };
+      // Post đang đuổi chỉ giữ hoặc hạ, không bao giờ tăng lại (tránh lên xuống liên tục).
+      if (gap <= near) return { ...out, kind: 'lower', amount: s.base, advice: `Đã gần bằng mức chung (đã chi ${formatVnd(a.spent)}, mức chung ${formatVnd(reference)}, chênh ≤ ${formatVnd(near)}): về ${formatVnd(s.base)}.` };
       const daysToCatch = gap / (d - s.base);
-      if (daysToCatch < horizonDays) {
-        // Đổi xong phải giữ ít nhất horizonDays: chọn mức để vừa kịp đúng lúc được đổi lần sau, làm tròn xuống để không vượt.
-        const amount = Math.max(s.base, floorTo(s.base + gap / horizonDays, s.round));
-        return { ...out, kind: 'lower', amount, advice: `Sắp đuổi kịp (còn thiếu ${formatVnd(gap)}, với ${formatVnd(d)}/ngày sẽ kịp sau khoảng ${Math.round(daysToCatch * 24)} giờ, trước lúc được đổi lần sau): hạ còn ${formatVnd(amount)} để kịp vừa lúc rồi về ${formatVnd(s.base)}, tránh đuổi vượt.` };
+      if (daysToCatch < slow) {
+        // Giảm tốc dần: mức mới vừa đủ kịp sau slow ngày, làm tròn xuống; lần đổi sau (≥ min_change_hours) lại hạ tiếp cho đến khi gần bằng.
+        const amount = Math.max(s.base, floorTo(s.base + gap / slow, s.round));
+        if (amount < d) return { ...out, kind: 'lower', amount, advice: `Sắp đuổi kịp (còn thiếu ${formatVnd(gap)}, với ${formatVnd(d)}/ngày sẽ kịp sau khoảng ${Math.round(daysToCatch * 24)} giờ): giảm tốc còn ${formatVnd(amount)}, hạ dần đến khi gần bằng rồi về ${formatVnd(s.base)}.` };
       }
       return { ...out, kind: 'ok', advice: `Đang đuổi: còn thiếu ${formatVnd(gap)}, dự kiến kịp sau khoảng ${Math.ceil(daysToCatch)} ngày. Giữ ${formatVnd(d)}.` };
     }
-    // Ở mức chuẩn: tụt xa hơn một lần làm tròn đuổi trong catchUpDays thì gợi ý đuổi theo S18.
+    // Ở mức chuẩn: chỉ tăng khi tụt sau mức chung hơn near_gap (gần bằng thì giữ, tránh lên xuống liên tục).
     const window = Math.max(1, Math.min(s.catchUpDays, daysLeft));
     const target = Math.min(s.max, ceilTo(s.base + gap / window, s.round));
-    if (gap > 0 && target > d) {
+    if (gap > near && target > d) {
       return { ...out, kind: 'raise', amount: target, advice: `Tụt sau mức chung ${formatVnd(gap)}: theo rule{rule:budget_suggestion} gợi ý ${formatVnd(target)}/ngày (đuổi trong ${window} ngày).` };
     }
     return { ...out, kind: 'ok', advice: `Ở mức chung (đã chi ${formatVnd(a.spent)}, mức chung ${formatVnd(reference)}). Giữ.` };
