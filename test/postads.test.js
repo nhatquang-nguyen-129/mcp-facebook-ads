@@ -27,7 +27,7 @@ function postAdsWithKeys() {
 
 const NOON = Date.parse('2026-12-15T03:00:00Z'); // 10:00 giờ VN
 const LATE = Date.parse('2026-12-15T13:30:00Z'); // 20:30 giờ VN
-const ADSET = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+const ADSET = 'VIE|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
 const POSTS = {
   '999888_1': { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'photo' }] } },
   '999888_2': { id: '999888_2', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'video' }] } },
@@ -65,6 +65,8 @@ describe('post-ads.json', () => {
     const pa = loadPostAds(RULES_TEST_DIR);
     assert.equal(pa.objectives.Engage.objective, 'OUTCOME_ENGAGEMENT');
     assert.deepEqual(pa.locations.NAT, ['NOR', 'SOU']);
+    assert.deepEqual(pa.adsetLocations.VIE, ['NOR', 'SOU']);
+    assert.deepEqual({ ...pa.adsetLocationLegacy }, { NAT: 'VIE', VN: 'VIE', MB: 'NOR', MN: 'SOU' });
     assert.equal(pa.provinces.NOR.length + pa.provinces.SOU.length, 12);
     assert.ok([...pa.provinces.NOR, ...pa.provinces.SOU].every((p) => /^\d+$/.test(p.key)));
   });
@@ -81,6 +83,20 @@ describe('post-ads.json', () => {
     const m = rawPostAds();
     m.objectives.Engage.objective = 'MESSAGES';
     assert.throws(() => parsePostAds(m), /OUTCOME_/);
+    // mã vùng ad set tách khỏi region: 3 chữ in hoa, không trùng tỉnh; mã cũ phải trỏ tới mã dùng được và không còn dùng được
+    const a = rawPostAds();
+    a.adset_locations.HCM = ['SOU'];
+    assert.throws(() => parsePostAds(a), /adset_locations.HCM trùng mã tỉnh/);
+    const b = rawPostAds();
+    b.adset_location_legacy.NAT = 'NAT';
+    assert.throws(() => parsePostAds(b), /adset_location_legacy.NAT phải trỏ tới/);
+    const c = rawPostAds();
+    c.adset_location_legacy.NOR = 'VIE';
+    assert.throws(() => parsePostAds(c), /adset_location_legacy.NOR đang là mã dùng được/);
+    const d = rawPostAds();
+    delete d.adset_locations;
+    delete d.adset_location_legacy;
+    assert.deepEqual(Object.keys(parsePostAds(d).adsetLocations), ['NAT', 'NOR', 'SOU'], 'không khai báo thì chung mã với region');
   });
 });
 
@@ -113,16 +129,24 @@ describe('giờ bắt đầu (lịch chạy, giờ VN)', () => {
 describe('plan_post_ads', () => {
   test('location của ad set theo yêu cầu người dùng, không theo region của campaign (S11)', async () => {
     // camp NAT, bài chạy NOR: ad set chỉ chọn 9 tỉnh miền Bắc
-    const plan = await build(setup(), { adsetName: ADSET.replace(/^NAT/, 'NOR') });
+    const plan = await build(setup(), { adsetName: ADSET.replace(/^VIE/, 'NOR') });
     const as = plan.ops.find((o) => o.ref === 'adset').params;
     assert.equal(as.targeting.geo_locations.regions.length, 9);
     assert.ok(plan.notes.some((n) => /ad set chạy NOR \(9 tỉnh\), hẹp hơn region NAT/.test(n)));
-    // mặc định: location trùng region
+    // mặc định: camp NAT, ad set ghi VIE (đủ 12 tỉnh có cửa hàng, không phải cả nước)
     const def = await build(setup());
-    assert.ok(def.notes.some((n) => /chạy đủ region NAT/.test(n)));
-    // vượt ra ngoài region của camp thì từ chối
+    assert.ok(def.notes.some((n) => /ad set chạy VIE, đủ region NAT/.test(n)));
+    assert.equal(def.ops.find((o) => o.ref === 'adset').params.targeting.geo_locations.regions.length, 12);
+    // mã cũ ở ad set (NAT, VN, MB, MN) bị từ chối kèm mã mới
+    await assert.rejects(build(setup(), { adsetName: ADSET.replace(/^VIE/, 'NAT') }), /"NAT" là mã cũ của ad set, giờ ghi VIE.*ví dụ VIE\|All\|2244/);
+    await assert.rejects(build(setup(), { adsetName: ADSET.replace(/^VIE/, 'VN') }), /giờ ghi VIE/);
+    await assert.rejects(build(setup(), { adsetName: ADSET.replace(/^VIE/, 'MB') }), /giờ ghi NOR/);
+    // camp NOR, ad set NOR: miền vẫn chung mã với campaign, đủ region
     const NOR_CAMP = CAT.replace('|NAT|', '|NOR|');
-    await assert.rejects(build(setup(), { campaignName: NOR_CAMP, adsetName: ADSET.replace(/^NAT/, 'SOU') }), /vượt ra ngoài vùng NOR/);
+    const nor = await build(setup(), { campaignName: NOR_CAMP, adsetName: ADSET.replace(/^VIE/, 'NOR') });
+    assert.ok(nor.notes.some((n) => /ad set chạy NOR, đủ region NOR/.test(n)));
+    // vượt ra ngoài region của camp thì từ chối
+    await assert.rejects(build(setup(), { campaignName: NOR_CAMP, adsetName: ADSET.replace(/^VIE/, 'SOU') }), /vượt ra ngoài vùng NOR/);
     await assert.rejects(build(setup(), { campaignName: NOR_CAMP }), /vượt ra ngoài vùng NOR/);
   });
 
@@ -183,7 +207,7 @@ describe('plan_post_ads', () => {
     // thu gọn: tên đối tượng nằm trong tiêu đề để vẫn nhận ra
     assert.match(html, /<span class="lv-name">Engage\|KIDS/);
     assert.match(html, /<div class="fl">Campaign objective<\/div><div class="fv">Engagement<\/div>/);
-    assert.match(html, /<div class="fl">Locations<\/div><div class="fv">NAT: Hanoi, Haiphong, Bắc Ninh/);
+    assert.match(html, /<div class="fl">Locations<\/div><div class="fv">VIE: Hanoi, Haiphong, Bắc Ninh/);
     assert.match(html, /<div class="fl">Campaign<\/div><div class="fv">New campaign above<\/div>/);
     assert.match(html, /<div class="fl">End date<\/div><div class="fv">No end date<\/div>/);
     assert.doesNotMatch(html, /class="tag"|OUTCOME_ENGAGEMENT|POST_ENGAGEMENT/);
@@ -267,7 +291,7 @@ describe('plan_post_ads', () => {
   });
 
   test('location của ad set phải nằm trong vùng của campaign', async () => {
-    const nor = await build(setup(), { adsetName: ADSET.replace(/^NAT/, 'NOR') });
+    const nor = await build(setup(), { adsetName: ADSET.replace(/^VIE/, 'NOR') });
     assert.equal(nor.ops[1].params.targeting.geo_locations.regions.length, 9);
     const sou = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBot';
     await assert.rejects(build(setup(), { campaignName: sou }), /vượt ra ngoài vùng SOU/);

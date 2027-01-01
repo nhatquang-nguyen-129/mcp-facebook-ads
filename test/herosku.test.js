@@ -72,7 +72,7 @@ describe('trackSuggestion, read_post, plan_post_ads', () => {
     },
   });
   const budgetLookup = Object.assign(async (name) => ({ campaign: name, found: true, tab: 'm122026', row: 2, total: 5000000, spent: 0, campaigns: [] }), { suggest: lookup.suggest });
-  const ADSET = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+  const ADSET = 'VIE|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
 
   test('read_post hiện gợi ý HeroSKU', async () => {
     const md = await readPost(client(post('Bỉm Hoppi mới về')), cfg, '999888_1', { budget: lookup, now: NOW });

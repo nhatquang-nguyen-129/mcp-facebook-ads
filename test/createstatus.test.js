@@ -21,7 +21,7 @@ function postAds() {
   return parsePostAds(j);
 }
 const NOON = Date.parse('2026-12-15T03:00:00Z'); // 10:00 giờ VN
-const ADSET = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+const ADSET = 'VIE|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
 const POST = { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'photo' }] } };
 
 function setup({ campaigns = [], over = {} } = {}) {
