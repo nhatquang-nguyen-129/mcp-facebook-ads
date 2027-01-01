@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2027-01-01, `branch_1x`, version 1.9.2):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2027-01-01, `branch_1x`, version 1.10.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -77,7 +77,7 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Job tối ưu chi tiêu tự động (adset.md S26 e, `src/jobs/optimize-spend.js`, `src/core/autooptimize.js`): Cloud Run Job `kids-job-marketing-facebook-main-optimize-spend-daily-sched` (quy ước 7 từ của job ETL, mỗi việc một job ở `JOBS` của `src/deployment.js`) cùng image, Cloud Scheduler 7:00, **tự áp dụng không link duyệt** (người dùng chốt 2026-12-29), chỉ track Category, HeroSKU, Promotion (`post-ads.json` `auto_optimize.tracks`; job bỏ mọi track có Page `auto_optimize: false`), log tiếng Anh từng dòng `[OPTIMIZE]` kèm bảng tổng kết cuối. Người dùng tự tạo job, trigger, service account trên Console (docs/03 mục 9). Chưa chạy thật.
 - [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Tối ưu chi tiêu hằng ngày (S26): `optimize_spend` (mục tiêu `spend`; CPA, ROAS làm sau), `plan_set_budget` nhận `items` (một plan nhiều ad set). Không còn bước tăng 20% (`META_MAX_BUDGET_STEP_PCT` đã bỏ, chỉ trần ngày). Chưa thử với Meta thật: lọc `effective_status` ở cấp tài khoản, số ad set lớn.
-- [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo số đã chi của các post đang chạy trong camp; `plan_set_budget` chặn đổi trong 48 giờ (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Hạ về 100.000 ₫ khi đuổi kịp vẫn do Claude đề xuất, chưa có lịch tự động.
+- [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo bài lý tưởng chạy 100.000 ₫/ngày từ ngày 1 (mức nhỏ nhất giữ rồi hạ dần về chuẩn trong 7 ngày); `plan_set_budget` chặn đổi trong 24 giờ, tối ưu chỉ giữ hoặc hạ dần (mỗi lần không quá 100.000 ₫) theo bài lý tưởng chạy 100.000 ₫/ngày từ ngày 1 (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Job tối ưu tự động (S26 e) giữ hoặc hạ mỗi sáng, chặn mọi lệnh tăng.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
 
 ## Quy trình bắt buộc cho MỌI thay đổi (Claude dùng connector)
@@ -121,7 +121,7 @@ Tool chỉ đọc (`get_rules`, `get_status`, `check`, `report`, `analyze`, `lis
 - Không tự tạo hay sửa bản ghi plan, audit log, kill switch trong Firestore: plan chỉ sinh bởi tool `plan_*`, log là bằng chứng.
 - Không bấm duyệt hay dừng khẩn cấp thay người dùng (kể cả qua trình duyệt): `/approve`, `/halt` chỉ dành cho con người.
 - Không viết code thêm tool MCP để duyệt plan, bật/tắt kill switch, đọc bí mật hay đổi trần.
-- Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ hạ số tiền xuống dưới trần ngày, hoặc đợi đủ 48 giờ). Không tìm cách lách.
+- Nếu guard từ chối: báo lý do, đề xuất phương án hợp lệ (ví dụ hạ số tiền xuống dưới trần ngày, hoặc đợi đủ 24 giờ). Không tìm cách lách.
 
 ## Khi bị dừng khẩn cấp
 

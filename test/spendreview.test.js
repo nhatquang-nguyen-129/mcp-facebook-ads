@@ -5,86 +5,82 @@ import { reviewAdsets, reviewCampaignSpend, spendReviewMarkdown } from '../src/c
 import { createMemoryStore } from '../src/store/memory.js';
 import { testConfig, CAT } from './helpers.js';
 
-const S = { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, minChangeHours: 48 };
-const NOW = Date.parse('2026-12-20T03:00:00Z'); // 10:00 ngày 20 giờ VN, còn 12 ngày
+const S = { base: 100_000, max: 400_000, round: 50_000, catchUpDays: 7, nearGap: 50_000, maxStepDown: 100_000, shortTarget: 1_000_000, shortMaxTotal: 1_500_000, shortRound: 10_000, shortConfirmLastDay: true, shortMaxDays: 7, minChangeHours: 24 };
+const SHORT = { created_time: '2026-12-18T03:00:00Z', end_time: '2026-12-22T23:59:00+0700' }; // ưu đãi ngắn 5 ngày
+const NOW = Date.parse('2026-12-19T17:00:00Z'); // 00:00 ngày 20 giờ VN: bài lý tưởng đã chi 19 × 100.000, còn 12 ngày
 const OLD = '2026-12-01T00:00:00+0700';
 const a = (id, daily, spent, over = {}) => ({ id, name: `as${id}`, effective_status: 'ACTIVE', daily_budget: String(daily), spent, created_time: OLD, ...over });
 const row = (r, id) => r.rows.find((x) => x.id === id);
+const one = (daily, spent, over) => row(reviewAdsets(S, { adsets: [a('3', daily, spent, over)], now: NOW }), '3');
 
-describe('reviewAdsets', () => {
-  test('mức chung = trung bình post ở mức chuẩn; post đang đuổi còn xa thì giữ', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 1_900_000), a('2', 100_000, 2_100_000), a('3', 250_000, 1_000_000)], now: NOW });
-    assert.equal(r.reference, 2_000_000);
-    assert.equal(row(r, '3').kind, 'ok'); // thiếu 1.000.000, đuổi 150.000/ngày → ~7 ngày
-    assert.equal(row(r, '3').amount, null);
+describe('reviewAdsets: bám bài lý tưởng chạy 100.000/ngày từ ngày 1, chỉ giữ hoặc hạ', () => {
+  test('mốc so sánh giống nhau cho mọi camp, không phụ thuộc các bài khác', () => {
+    assert.equal(reviewAdsets(S, { adsets: [a('1', 100_000, 500_000), a('2', 300_000, 3_000_000)], now: NOW }).reference, 1_900_000);
+    assert.equal(reviewAdsets(S, { adsets: [], now: NOW }).reference, 1_900_000);
+    assert.equal(reviewAdsets(S, { adsets: [], now: NOW + 10 * 3_600_000 }).reference, 1_900_000); // 10 giờ sáng: vẫn tính đến hết hôm qua
   });
-  test('sắp đuổi kịp trước lần đổi được tiếp theo (48 giờ): hạ bớt để kịp vừa lúc, không đuổi vượt', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 400_000, 1_800_000)], now: NOW });
-    const x = row(r, '3'); // thiếu 200.000, với 400.000/ngày kịp sau ~16 giờ
-    assert.equal(x.kind, 'lower');
-    assert.equal(x.amount, 200_000); // 100.000 + 200.000 ÷ 2 ngày
-    assert.match(x.advice, /giảm tốc còn 200\.000/);
+  test('đuổi còn xa: giữ', () => {
+    const x = one(400_000, 400_000); // thiếu 1.500.000
+    assert.deepEqual([x.kind, x.amount], ['ok', null]);
+    assert.match(x.advice, /giữ 400\.000 ₫, dự kiến về 100\.000 ₫ sau khoảng \d+ ngày/);
   });
-  test('đã đuổi kịp hoặc vượt: hạ về mức chuẩn', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 250_000, 2_050_000)], now: NOW });
-    assert.equal(row(r, '3').kind, 'lower');
-    assert.equal(row(r, '3').amount, 100_000);
+  test('gần kịp: hạ 50.000 hoặc 100.000, không quá max_step_down', () => {
+    const x = one(300_000, 1_700_000); // thiếu 200.000
+    assert.deepEqual([x.kind, x.amount], ['lower', 250_000]);
+    assert.match(x.advice, /300\.000 ₫ → 250\.000 ₫/);
+    assert.deepEqual([one(250_000, 1_850_000).kind, one(250_000, 1_850_000).amount], ['lower', 150_000]); // thiếu 50.000: hạ 100.000
   });
-  test('thiếu rất ít: hạ thẳng về chuẩn (làm tròn xuống, không dưới chuẩn)', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 300_000, 1_960_000)], now: NOW });
-    assert.equal(row(r, '3').amount, 100_000);
+  test('đã vượt trước quá mức chênh: về thẳng mức chuẩn', () => {
+    assert.deepEqual([one(250_000, 1_950_000).kind, one(250_000, 1_950_000).amount], ['lower', 100_000]);
   });
-  test('post ở mức chuẩn tụt xa: gợi ý mức đuổi theo S18, không giới hạn bước tăng', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('2', 100_000, 2_000_000), a('4', 100_000, 300_000)], now: NOW });
-    const x = row(r, '4'); // mức chung 1.433.333 (trung bình 3 post ở chuẩn), thiếu 1.133.333 → 100k + /7 → 300.000
-    assert.equal(x.kind, 'raise');
-    assert.equal(x.amount, 300_000);
-    assert.doesNotMatch(x.advice, /force/);
+  test('ở mức chuẩn mà tụt xa: KHÔNG tăng, chỉ ghi chú', () => {
+    const x = one(100_000, 300_000);
+    assert.deepEqual([x.kind, x.amount], ['ok', null]);
+    assert.match(x.advice, /tụt 1\.600\.000 ₫.*giữ, không tăng ngân sách/);
   });
-  test('ad set mới tạo / agent vừa đổi chưa đủ 48 giờ: ghi giờ được đổi', () => {
-    const r = reviewAdsets(S, { adsets: [a('1', 100_000, 2_000_000), a('3', 250_000, 2_050_000, { lastAgentChange: '2026-12-19T03:00:00.000Z' })], now: NOW });
-    assert.equal(row(r, '3').canChangeAt, Date.parse('2026-12-21T03:00:00.000Z'));
+  test('không bao giờ gợi ý tăng', () => {
+    for (const d of [100_000, 150_000, 250_000, 400_000]) for (const spent of [0, 500_000, 1_900_000, 3_000_000]) {
+      const x = one(d, spent);
+      assert.ok(x.amount === null || x.amount < d, `${d} ${spent} → ${x.amount}`);
+    }
   });
-  test('post có ngày dừng: đạt 1.000.000 thì giữ, không đạt thì gợi ý mức cho số ngày còn lại', () => {
-    const ok = reviewAdsets(S, { adsets: [a('5', 200_000, 600_000, { end_time: '2026-12-22T23:59:00+0700' })], now: NOW });
-    assert.equal(row(ok, '5').kind, 'ok'); // 600k + 200k × 3 = 1.2tr
-    const low = reviewAdsets(S, { adsets: [a('5', 100_000, 400_000, { end_time: '2026-12-22T23:59:00+0700' })], now: NOW });
-    assert.equal(row(low, '5').kind, 'raise');
-    assert.equal(row(low, '5').amount, 200_000); // (1tr − 400k) ÷ 3 = 200k
+  test('ad set mới tạo / agent vừa đổi chưa đủ 24 giờ: ghi giờ được đổi', () => {
+    const x = one(250_000, 2_050_000, { lastAgentChange: '2026-12-19T12:00:00.000Z' });
+    assert.equal(x.canChangeAt, Date.parse('2026-12-20T12:00:00.000Z'));
   });
-  test('post có ngày dừng chi quá tay (dự kiến vượt 1.500.000): gợi ý hạ để tổng về gần 1.000.000', () => {
-    const r = reviewAdsets(S, { adsets: [a('5', 500_000, 600_000, { end_time: '2026-12-22T23:59:00+0700' })], now: NOW });
-    const x = row(r, '5'); // 600k + 500k × 3 = 2,1tr
-    assert.equal(x.kind, 'lower');
-    assert.equal(x.amount, 140_000); // (1tr − 600k) ÷ 3 = 133.333 → 140.000
+  test('post có ngày dừng: đạt 1.000.000 thì giữ; chưa đạt thì chấp nhận, không tăng', () => {
+    assert.equal(one(200_000, 600_000, SHORT).kind, 'ok'); // 600k + 200k × 3 = 1,2tr
+    const low = one(100_000, 400_000, SHORT);
+    assert.deepEqual([low.kind, low.amount], ['warn', null]);
+    assert.match(low.advice, /chấp nhận, giữ \(không tăng ngân sách\)/);
   });
-  test('post có ngày dừng thiếu nhiều: tối đa 400.000 như post thường; đã ở 400.000 thì chấp nhận, giữ', () => {
-    const r = reviewAdsets(S, { adsets: [a('5', 100_000, 100_000, { end_time: '2026-12-21T23:59:00+0700' })], now: NOW, cap: 2_000_000 });
-    assert.equal(row(r, '5').amount, 400_000); // (1tr − 100k) ÷ 2 ngày = 450.000 → tối đa 400.000
-    const kept = reviewAdsets(S, { adsets: [a('5', 400_000, 100_000, { end_time: '2026-12-21T23:59:00+0700' })], now: NOW, cap: 2_000_000 });
-    assert.equal(row(kept, '5').kind, 'warn');
-    assert.match(row(kept, '5').advice, /chấp nhận, giữ/);
+  test('post có ngày dừng chi quá tay (dự kiến vượt 1.500.000): hạ để tổng về gần 1.000.000', () => {
+    const x = one(500_000, 600_000, SHORT); // 600k + 500k × 3 = 2,1tr
+    assert.deepEqual([x.kind, x.amount], ['lower', 140_000]); // (1tr − 600k) ÷ 3 = 133.333 → 140.000
   });
-  test('giảm tốc dần (near_gap 100.000, slow_down_days 4): 400 → 250 → 150 → 100, không bao giờ tăng lại', () => {
-    const G = { ...S, nearGap: 100_000, slowDownDays: 4 };
-    const step = (daily, gap) => row(reviewAdsets(G, { adsets: [a('1', 100_000, 2_000_000), a('3', daily, 2_000_000 - gap)], now: NOW }), '3');
-    assert.equal(step(400_000, 1_200_000).kind, 'ok'); // còn đúng 4 ngày: giữ
-    assert.deepEqual([step(400_000, 600_000).kind, step(400_000, 600_000).amount], ['lower', 250_000]); // 100k + 600k ÷ 4
-    assert.equal(step(250_000, 300_000).amount, 150_000); // 100k + 75k, làm tròn xuống
-    assert.equal(step(150_000, 200_000).kind, 'ok'); // 200k ÷ 50k = 4 ngày: giữ
-    assert.deepEqual([step(150_000, 100_000).kind, step(150_000, 100_000).amount], ['lower', 100_000]); // chênh ≤ 100k: gần bằng, về chuẩn
-    for (const [d, g] of [[150_000, 900_000], [250_000, 2_000_000]]) assert.notEqual(step(d, g).kind, 'raise'); // đang đuổi không tăng lại
-  });
-  test('post ở mức chuẩn chỉ tụt trong near_gap: giữ, không tăng lên', () => {
-    const G = { ...S, nearGap: 100_000, slowDownDays: 4 };
-    const r = reviewAdsets(G, { adsets: [a('1', 100_000, 2_000_000), a('2', 100_000, 2_000_000), a('3', 100_000, 1_900_000)], now: NOW });
-    assert.equal(row(r, '3').kind, 'ok');
-    const far = reviewAdsets(G, { adsets: [a('1', 100_000, 2_000_000), a('2', 100_000, 2_000_000), a('3', 100_000, 1_700_000)], now: NOW });
-    assert.equal(row(far, '3').kind, 'raise');
+  test('có ngày dừng nhưng chạy hơn 7 ngày: tính như bài thường (bám bài lý tưởng), không theo mục tiêu ưu đãi ngắn', () => {
+    const x = one(300_000, 1_700_000, { created_time: OLD, end_time: '2026-12-28T23:59:00+0700' });
+    assert.deepEqual([x.kind, x.amount], ['lower', 250_000]);
+    assert.doesNotMatch(x.advice, /Ưu đãi ngắn/);
   });
   test('ad set tắt và ad set Livestream (trọn đời) bỏ qua', () => {
     const r = reviewAdsets(S, { adsets: [a('6', 100_000, 0, { effective_status: 'PAUSED' }), { id: '7', name: 'live', effective_status: 'ACTIVE', lifetime_budget: '5000000', spent: 100_000 }], now: NOW });
     assert.deepEqual(r.rows.map((x) => x.kind), ['skip', 'skip']);
+  });
+  test('chạy từng sáng 7:00: bài set ngày 11 ở 300.000 giữ rồi hạ 2 lần (mỗi lần 100.000), về 100.000 với chênh dưới 100.000', () => {
+    let daily = 300_000;
+    let spent = 300_000 * (17 / 24); // ngày 11 chạy từ 7:00
+    let last = '2026-12-11T00:00:00Z';
+    const changes = [];
+    for (let day = 12; day <= 24; day++) {
+      const now = Date.parse(`2026-12-${day}T00:00:00Z`); // 7:00 giờ VN
+      const x = row(reviewAdsets(S, { adsets: [a('3', daily, Math.round(spent), { created_time: '2026-12-11T00:00:00Z', lastAgentChange: last })], now, lockSlackHours: 1 }), '3');
+      if (x.amount !== null && !x.canChangeAt) { changes.push([day, x.amount]); daily = x.amount; last = new Date(now).toISOString(); }
+      spent += daily;
+    }
+    assert.deepEqual(changes.map(([, v]) => v), [200_000, 100_000]);
+    const ideal = 100_000 * 24; // hết ngày 24
+    assert.ok(Math.abs(ideal - spent) <= 100_000, `chênh ${ideal - spent}`);
   });
 });
 
@@ -106,9 +102,9 @@ describe('reviewCampaignSpend + markdown', () => {
     const r = await reviewCampaignSpend(client, cfg, store, '777', { now: NOW });
     assert.deepEqual(calls, ['/777/adsets', '/777/insights']);
     const md = spendReviewMarkdown(r, S);
-    assert.match(md, /Mức chung.*2\.000\.000 ₫/);
-    assert.match(md, /plan_set_budget adset_id=3 amount_vnd=200000 \(chỉ từ 17:00 21\/12/);
-    assert.match(md, /Chưa đổi được đến 17:00 21\/12/);
+    assert.match(md, /Mốc so sánh.*1\.900\.000 ₫.*không tăng/);
+    assert.match(md, /plan_set_budget adset_id=3 amount_vnd=200000 \(chỉ từ 17:00 20\/12/);
+    assert.match(md, /Chưa đổi được đến 17:00 20\/12/);
     assert.match(md, /CHƯA lập plan/);
     assert.equal((await store.listPlans()).length, 0);
   });

@@ -160,7 +160,7 @@ describe('plan_post_ads', () => {
     assert.equal(c.is_adset_budget_sharing_enabled, false);
     assert.ok(!('daily_budget' in c) && !('spend_cap' in c), 'campaign không có ngân sách, không spend_cap');
     assert.equal(as.campaign_id, '$ref:campaign');
-    assert.equal(as.daily_budget, '300000', 'camp mới ngày 15: đuổi 100.000 × 14 ngày trong 7 ngày (S18)');
+    assert.equal(as.daily_budget, '350000', 'ngày 15: thiếu 100.000 × 14 ngày so với bài lý tưởng, mức nhỏ nhất giữ rồi hạ dần (tối đa 100.000 mỗi lần) về chuẩn trong 7 ngày (S18)');
     assert.equal(as.optimization_goal, 'POST_ENGAGEMENT');
     assert.equal(as.destination_type, 'ON_POST');
     assert.equal(as.billing_event, 'IMPRESSIONS');

@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.9.2   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.10.0   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -238,7 +238,7 @@ Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho t
 
 Mỗi sáng Cloud Scheduler chạy một **Cloud Run Job** cùng image với service. Job chạy `optimize_spend` cho track trong `auto_optimize.tracks` rồi **đổi ngay**
 ngân sách ngày các ad set theo barem, **không link duyệt** (người dùng chốt 2026-12-29, adset.md S26 e). Plan vẫn lưu Firestore làm bằng chứng
-(người lập, người duyệt ghi `scheduler:optimize`), guard chạy lại lúc gửi Meta, dừng khẩn cấp chặn, mỗi ngày chạy một lần.
+(người lập, người duyệt ghi `scheduler:optimize`), guard chạy lại lúc gửi Meta, dừng khẩn cấp chặn. Code không giới hạn số lần chạy: chạy bao nhiêu lần một ngày do lịch của Cloud Scheduler quyết; chạy lại thì ad set vừa đổi bị khoá 24 giờ nên không đổi lại.
 Cấu hình trong `post-ads.json` `auto_optimize`: `tracks` (chỉ tự động cho `Category`, `HeroSKU`, `Promotion`; Page ghi `auto_optimize: false` trong `pages.json`, như Page tỉnh, thì job bỏ mọi track có Page đó), `lock_slack_minutes` (60). Không giới hạn số ad set hay tổng tăng; chốt chặn là barem và trần ngày `META_MAX_DAILY_BUDGET` của job.
 Kết quả in từng dòng ra **Logs** của job, bằng tiếng Anh, mỗi dòng có tag `[OPTIMIZE]`; cuối log là bảng tổng kết kiểu dbt dạng pivot, các dòng bảng không gắn tag (camp chỉ ghi ở dòng đầu nhóm, ad set, trước → sau, `SUCCESS` / `SKIP` / `BLOCKED` / `ERROR` / `NOT_RUN`) và dòng `Done. SUCCESS=… TOTAL=…`. Service, connector và các tool khác không đổi.
 
@@ -262,9 +262,9 @@ Làm trên Console, mỗi tài khoản một lần:
    - Service account `sa-job-mcp-facebook-ads`. Tasks 1, **max retries 0**, task timeout 10 phút, memory 512 MiB.
 3. **Tab Triggers → Add scheduler trigger**: frequency `0 7 * * *`, timezone `Asia/Ho_Chi_Minh`, service account riêng
    `sa-scheduler-mcp-facebook-ads` chỉ có **Cloud Run Invoker trên đúng job này** (tab Permissions của job), retry 0.
-4. Thử: **Execute** job một lần, xem tab **Logs** của lần chạy (lọc `[OPTIMIZE]`). Cùng ngày bấm lại thì job báo đã chạy, không đổi thêm.
+4. Thử: **Execute** job một lần, xem tab **Logs** của lần chạy (lọc `[OPTIMIZE]`). Bấm lại bao nhiêu lần cũng được: ad set vừa đổi bị khoá 24 giờ nên không đổi thêm, không có gì cần đổi thì log kết thúc bằng `NO_CHANGE`.
 
-Ý nghĩa biểu tượng trong log: 🔄 bắt đầu · 🔍 đọc Meta · 📋 đề xuất · ⏳ đang khoá 48 giờ · ⚠️ cảnh báo · 💡 gợi ý điều chuyển ·
+Ý nghĩa biểu tượng trong log: 🔄 bắt đầu · 🔍 đọc Meta · 📋 đề xuất · ⏳ đang khoá 24 giờ · ⚠️ cảnh báo · 💡 gợi ý điều chuyển ·
 🚀 gửi Meta · ✅ đã đổi · ❌ không đổi được · ⛔ đang dừng khẩn cấp · 📊 bảng tổng kết · 🏁 kết thúc. Lần chạy dừng giữa chừng thì job kết thúc với mã lỗi (đỏ trên Console).
 
 **Ngắt tự động:** Cloud Scheduler → job → **Pause** (dừng ngay, không cần deploy); hoặc `auto_optimize.enabled` = `false` rồi deploy; hoặc bật `/halt` (chặn cả service).

@@ -10,7 +10,7 @@ import { buildAdLinks, oneAdPerAdsetProblems } from './adlink.js';
 import { checkPost } from './readers.js';
 import { newPlan, finalizePlan, snapshot } from './plans.js';
 import { allocateSpendCaps, budgetAfterSheetOps } from '../budget.js';
-import { suggestDailyBudget, estimateDailyBudget, runningPostSpends } from './dailybudget.js';
+import { suggestDailyBudget } from './dailybudget.js';
 import { mergePlans } from './combine.js';
 import { addSpendCapsToSheetPlan } from './spendcap.js';
 
@@ -19,7 +19,7 @@ const VN_OFFSET_MS = 7 * 3_600_000; // Asia/Saigon, không có giờ mùa hè
 /** Giờ Việt Nam của một thời điểm: { y, m (1-12), d, h }. */
 function vnParts(ms) {
   const t = new Date(ms + VN_OFFSET_MS);
-  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours() };
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes() };
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -277,7 +277,7 @@ export async function buildPostAdsPlan(client, cfg, opts) {
     }
   }
 
-  // ---- ngân sách ngày của ad set (adset.md S18): người dùng nêu thì theo người dùng, không thì gợi ý theo các post trong camp ----
+  // ---- ngân sách ngày của ad set (adset.md S18): người dùng nêu thì theo người dùng, không thì gợi ý theo bài lý tưởng chạy mức chuẩn từ ngày 1 ----
   let daily = null;
   if (!live) {
     const sg = pa.budgetSuggestion;
@@ -289,36 +289,22 @@ export async function buildPostAdsPlan(client, cfg, opts) {
       if (endDay && endDay === startDay && sg.shortConfirmLastDay && opts.lastDayConfirmed !== true) {
         throw new Error(`Bài có ngày dừng ${opts.endDate} nhưng ad set chỉ còn chạy đúng ngày cuối${start.startTime ? ` (lập plan sau ${pa.lateStartHour}:00 nên bắt đầu 00:00 hôm sau)` : ''}: thường không set bài này{rule:budget_suggestion_short}. Hỏi người dùng có chắc chắn set không, DỪNG chờ câu trả lời; người dùng đồng ý rõ ràng thì gọi lại với last_day_confirmed = true.`);
       }
-      let running = null;
-      let spendUnknown = false;
-      if (existing && !endDay) {
-        try {
-          running = await runningPostSpends(client, existing.id, { y: start.y, m: start.m, now });
-        } catch (e) {
-          // Không đọc được thì KHÔNG đoán khoảng cách (dễ ra mức đuổi cao nhất): dùng mức chuẩn, người dùng lập lại plan sau để có gợi ý đúng.
-          spendUnknown = true;
-          warnings.push(`Không đọc được số đã chi của các post trong camp ${existing.id} (${e.message}): gợi ý ước theo ngày đặt trong tháng. Lập lại plan sau vài phút để có gợi ý theo số đã chi.`);
-        }
-      }
-      suggestion = spendUnknown
-        ? estimateDailyBudget(sg, { cap: cfg.maxDailyBudget, startDay })
-        : suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, running });
+      // Ngày đầu chỉ tính phần giờ còn lại (bắt đầu 00:00 hôm sau khi lập sau giờ cắt thì là ngày trọn).
+      const nowVn = vnParts(now);
+      const firstDayFraction = start.startTime ? 1 : (24 - nowVn.h - nowVn.mi / 60) / 24;
+      suggestion = suggestDailyBudget(sg, { cap: cfg.maxDailyBudget, y: start.y, m: start.m, startDay, endDay, firstDayFraction });
     }
     daily = userDaily ?? suggestion?.amount ?? pa.defaultDailyBudget;
     if (suggestion) {
       const base = formatVnd(sg.base);
       const why =
         suggestion.kind === 'short'
-          ? `post có ngày dừng: ${formatVnd(sg.shortTarget)} ÷ ${suggestion.days} ngày, làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì tối đa ${formatVnd(Math.min(sg.max, cfg.maxDailyBudget ?? sg.max))}/ngày (chạy sát ngày: chấp nhận)`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
+          ? `ưu đãi ngắn (chạy ${suggestion.days} ngày, không quá ${sg.shortMaxDays} ngày): ${formatVnd(sg.shortTarget)} ÷ ${String(Math.round(suggestion.effDays * 100) / 100).replace(".", ",")} ngày (ngày đầu tính phần giờ còn lại), làm tròn lên ${formatVnd(sg.shortRound)}, không dưới ${base}; dự kiến ${formatVnd(suggestion.total)} (mong muốn ${formatVnd(sg.shortTarget)}–${formatVnd(sg.shortMaxTotal)})${suggestion.reached ? '' : `, KHÔNG đạt ${formatVnd(sg.shortTarget)} vì tối đa ${formatVnd(Math.min(sg.max, cfg.maxDailyBudget ?? sg.max))}/ngày (chạy sát ngày: chấp nhận, job không tăng để bù)`}${suggestion.over ? `, vượt ${formatVnd(sg.shortMaxTotal)} vì giữ sàn ${base}/ngày` : ''}`
           : suggestion.kind === 'base'
           ? `mức chuẩn, không có khoảng cách cần đuổi`
-          : suggestion.kind === 'unknown'
-          ? suggestion.stepDays
-            ? `không đọc được số đã chi của các post trong camp nên ước theo ngày đặt: ${base} + ${formatVnd(suggestion.step)} cho mỗi ${suggestion.stepDays} ngày đã qua (ngày ${suggestion.from}–${suggestion.to}), tối đa ${formatVnd(sg.max)}`
-            : `mức chuẩn vì không đọc được số đã chi của các post trong camp`
-          : `${suggestion.posts ? `${suggestion.posts} post đang chạy trong camp đã chi trung bình ${formatVnd(suggestion.gap)}` : `camp chưa có post nào đang chạy: coi như đuổi một post chạy ${base}/ngày từ đầu tháng (${formatVnd(suggestion.gap)})`}; ${base} + ${formatVnd(suggestion.gap)} ÷ ${suggestion.window} ngày, làm tròn lên ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}; ${
+          : `${suggestion.runDays ? `bài có ngày dừng chạy ${suggestion.runDays} ngày (hơn ${sg.shortMaxDays} ngày) tính như bài thường: ` : ""}đuổi một bài chạy ${base}/ngày từ ngày 1 (đã chi ${formatVnd(suggestion.gap)}); mức nhỏ nhất (bội số ${formatVnd(sg.round)}, tối đa ${formatVnd(sg.max)}) mà giữ rồi hạ dần (mỗi lần không quá ${formatVnd(sg.maxStepDown)}) vẫn ${suggestion.inWindow ? `về ${base} trong ${suggestion.window} ngày` : `không về kịp trong ${suggestion.window} ngày`}, không vượt quá ${formatVnd(sg.nearGap)}; ${
               suggestion.reached
-                ? `dự kiến đuổi kịp sau khoảng ${suggestion.catchUpDays} ngày${suggestion.reachDay ? ` (khoảng ngày ${pad(suggestion.reachDay)}/${pad(start.m)})` : ''}, khi đó đề xuất hạ về ${base} bằng plan đổi ngân sách (không sớm hơn ${sg.minChangeHours} giờ sau khi tạo)`
+                ? `dự kiến về ${base} sau khoảng ${suggestion.catchUpDays} ngày${suggestion.reachDay ? ` (khoảng ngày ${pad(suggestion.reachDay)}/${pad(start.m)})` : ''}, ${suggestion.changes} lần hạ, job tối ưu chỉ giữ hoặc hạ, không tăng (mỗi lần cách ít nhất ${sg.minChangeHours} giờ)`
                 : `không đuổi kịp trong ${suggestion.daysLeft} ngày còn lại của tháng`
             }`;
       if (userDaily === null) notes.push(`Ngân sách ngày gợi ý ${formatVnd(daily)}{rule:budget_suggestion}: ${why}.`);
