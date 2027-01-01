@@ -365,7 +365,7 @@ describe('Plan ghi sheet: guard (src/guard/sheet.js)', () => {
     const cfg = cfgFree();
     const plan = await buildBudgetAdditionalPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 2, amount: 2_000_000 }, { row: 2, amount: 1_000_000 }], now: NOW });
     assert.deepEqual(plan.ops.map((o) => [o.params.a1, o.params.new]), [['P2', 3_000_000]]);
-    await assert.rejects(buildBudgetAdditionalPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 2, amount: 4_000_000 }] }), (e) => e.code === 'SHEET_GUARD' && /trần additional/.test(e.message));
+    await assert.rejects(buildBudgetAdditionalPlan({ read: read(), cfg, month: '2026-12', items: [{ row: 2, amount: 4_000_000 }], now: NOW }), (e) => e.code === 'SHEET_GUARD' && /trần additional/.test(e.message));
   });
   test('guard: phân bổ đầu tháng chỉ nhận 5tr hoặc bội số 10tr (allocation_rounding)', async () => {
     const io = fakeIO();

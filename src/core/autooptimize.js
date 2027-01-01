@@ -10,6 +10,7 @@ import { optimizeSpend } from './optimize.js';
 import { buildSetBudgetsPlan, savePlan, approvePlan } from './plans.js';
 import { applyPlan } from './apply.js';
 import { attachBudgets, vnDate } from '../budget.js';
+import { tracksBlockedForAuto } from '../pages.js';
 
 export const TASK = 'optimize'; // khoá trong JOBS (deployment.js)
 export const ACTOR = `scheduler:${TASK}`; // người lập và người duyệt ghi trên plan, nhật ký: biết job nào đã đổi
@@ -118,9 +119,18 @@ export async function runAutoOptimize({ cfg, client, store, sheets = null, budge
   }
   await store.putKv('auto_optimize', day, { at: new Date(now).toISOString(), plan_id: null }, 3 * 86_400);
 
+  // Track có Page ghi auto_optimize false (pages.json, ví dụ Page tỉnh) không bao giờ tự động, kể cả khi lỡ ghi vào auto_optimize.tracks.
+  const blocked = new Set(tracksBlockedForAuto(cfg.pages));
+  const tracks = auto.tracks.filter((t) => !blocked.has(t));
+  for (const t of auto.tracks.filter((x) => blocked.has(x))) say('🚫', `Skipped track ${t}: it has pages with auto_optimize false in the pages config, so it only changes through approval links.`);
+  if (!tracks.length) {
+    say('⏸️', 'No track left to optimize automatically. Nothing to do.');
+    return done('disabled');
+  }
+
   const lockSlackHours = auto.lockSlackMinutes / 60;
-  say('🔍', `Reading campaigns, ad sets and spend from Meta for tracks ${auto.tracks.join(', ')}...`);
-  const r = await optimizeSpend({ client, cfg, store, sheets, now, goal: 'spend', lockSlackHours, tracks: auto.tracks });
+  say('🔍', `Reading campaigns, ad sets and spend from Meta for tracks ${tracks.join(', ')}...`);
+  const r = await optimizeSpend({ client, cfg, store, sheets, now, goal: 'spend', lockSlackHours, tracks });
   const posts = r.camps.reduce((a, c) => a + c.rows.filter((x) => x.kind !== 'skip').length, 0);
   say('✅', `Scanned ${plural(r.camps.length, 'campaign')} and ${plural(posts, 'running ad set')}: ${r.proposals.length} to change, ${r.locked.length} locked (${s.minChangeHours}h rule), ${r.under.length} under-delivering.`);
   for (const { campaign, adset: a } of r.proposals) say('📋', `Proposed ${campaign.name} › ${a.name} (${a.id}): ${formatVnd(Number(a.daily_budget) || 0)} → ${formatVnd(a.amount)}, spent ${formatVnd(a.spent)} this month.`);

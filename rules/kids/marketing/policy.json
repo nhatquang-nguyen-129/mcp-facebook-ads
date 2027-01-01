@@ -2841,7 +2841,7 @@
       },
       "if_over_campaign_total": "đưa 2 phương án cho người dùng chọn",
       "user_can_override": true,
-      "_note": "S18–S20. Áp dụng mọi camp branding (Reach, Engage) của các track agent được làm: Category, HeroSKU, Local (Page tỉnh); trừ Livestream"
+      "_note": "S18–S20. Áp dụng mọi camp branding (Reach, Engage) của các track agent được làm: Category, HeroSKU, Promotion, Local (Page tỉnh, Page Hồ Chí Minh); trừ Livestream"
     },
     "category_audience": {
       "MeBau": {

@@ -8,13 +8,14 @@ import { PATHS } from '../src/config.js';
 import { runAutoOptimize, autoSafetyProblems, summaryTable, ACTOR } from '../src/core/autooptimize.js';
 import { STATUS } from '../src/core/plans.js';
 import { parsePostAds } from '../src/postads-config.js';
+import { parsePages } from '../src/pages.js';
 import { createMemoryStore } from '../src/store/memory.js';
 import { testConfig, fakeClient, CAT, TEST_POSTADS } from './helpers.js';
 
 const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'budget-sheet.json'), 'utf8')));
 const RAW_POSTADS = JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'post-ads.json'), 'utf8'));
 const NOW = Date.parse('2026-12-15T00:00:00Z'); // 07:00 giờ VN
-const AUTO = { enabled: true, tracks: ['Category', 'HeroSKU'], lockSlackMinutes: 60 };
+const AUTO = { enabled: true, tracks: ['Category', 'HeroSKU', 'Promotion'], lockSlackMinutes: 60 };
 
 const as = (id, daily, spent, created) => ({ id, name: `NAT|Catalog|${id}`, campaign_id: 'c1', status: 'ACTIVE', effective_status: 'ACTIVE', daily_budget: String(daily), created_time: created, spent });
 const BASE_ADSETS = [as('501', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('502', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('503', 100_000, 300_000, '2026-12-10T01:00:00Z')];
@@ -59,7 +60,7 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.equal(plan.approval.by, ACTOR);
     assert.ok(L.out.every((l) => /^\S+ \[OPTIMIZE\] /.test(l) || /^(#|-|\d)/.test(l)), L.text());
     assert.match(L.text(), /🔄 \[OPTIMIZE\] Starting daily spend optimization for kids · marketing · main on 2026-12-15\.\.\./);
-    assert.match(L.text(), /🔍 \[OPTIMIZE\] Reading campaigns.* Category, HeroSKU\.\.\./);
+    assert.match(L.text(), /🔍 \[OPTIMIZE\] Reading campaigns.* Category, HeroSKU, Promotion\.\.\./);
     assert.match(L.text(), /📋 \[OPTIMIZE\] Proposed .*\(503\): 100\.000 ₫ → 250\.000 ₫/);
     assert.match(L.text(), /🚀 \[OPTIMIZE\] Applying plan \S+ \(1 ad set\)\.\.\./);
     assert.match(L.text(), /✅ \[OPTIMIZE\] Successfully applied ad set 503: 100\.000 ₫ → 250\.000 ₫\./);
@@ -128,6 +129,29 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.equal((await runAutoOptimize({ cfg, client: c, store: createMemoryStore({ now: () => NOW }), log: L.log, now: NOW })).status, 'no_change');
     assert.deepEqual(c.posts, []);
     assert.match(L.text(), /Scanned 0 campaigns/);
+  });
+
+  test('Page ghi auto_optimize false (Page tỉnh): job bỏ mọi track có Page đó, kể cả khi track lỡ nằm trong auto_optimize.tracks', async () => {
+    const pages = parsePages({
+      pages: {
+        kidsplaza: { page_id: '999888', name: 'KidsPlaza.vn', instagram: { mode: 'page' } },
+        tinh: { page_id: '777666', name: 'Page tỉnh', instagram: { mode: 'page' }, auto_optimize: false },
+      },
+      pages_by_track: { Category: ['kidsplaza', 'tinh'], HeroSKU: ['kidsplaza'] },
+      default_page: 'kidsplaza',
+    });
+    const cfg = cfgWith({ pages });
+    const c = client(cfg);
+    const L = lines();
+    assert.equal((await runAutoOptimize({ cfg, client: c, store: createMemoryStore({ now: () => NOW }), log: L.log, now: NOW })).status, 'no_change');
+    assert.deepEqual(c.posts, [], 'camp Category không bị đổi');
+    assert.match(L.text(), /🚫 \[OPTIMIZE\] Skipped track Category: it has pages with auto_optimize false/);
+    assert.match(L.text(), /Reading campaigns.* for tracks HeroSKU, Promotion\.\.\./);
+    const only = cfgWith({ pages }, { tracks: ['Category'] });
+    const L2 = lines();
+    assert.equal((await runAutoOptimize({ cfg: only, client: client(only), store: createMemoryStore({ now: () => NOW }), log: L2.log, now: NOW })).status, 'disabled');
+    assert.match(L2.text(), /No track left to optimize automatically/);
+    assert.throws(() => parsePages({ pages: { a: { page_id: '1', instagram: { mode: 'page' }, auto_optimize: 'no' } }, pages_by_track: {} }), /auto_optimize/);
   });
 
   test('bảng tổng kết thẳng cột', () => {
