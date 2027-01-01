@@ -7,7 +7,7 @@ import { parseBudgetSheet } from '../src/budget.js';
 import { PATHS } from '../src/config.js';
 import { optimizeSpend, optimizeMarkdown } from '../src/core/optimize.js';
 import { buildSetBudgetsPlan } from '../src/core/plans.js';
-import { testConfig, fakeClient, CAT, LOCAL } from './helpers.js';
+import { testConfig, fakeClient, CAT, LOCAL, TEST_POSTADS } from './helpers.js';
 
 const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'budget-sheet.json'), 'utf8')));
 const NOW = Date.parse('2026-12-15T03:00:00Z');
@@ -64,6 +64,13 @@ describe('optimize_spend: quét camp và gợi ý ngân sách ngày (adset.md S2
     assert.match(md, /2 camp · 6 bài đang chạy · đề xuất đổi 1 · giữ 3 · chưa đổi được \(48 giờ\) 1 · không tiêu hết 1/);
     assert.match(md, /plan_set_budget với items = \[\{"adset_id":"a3","amount_vnd":200000\}\]/);
     assert.doesNotMatch(md, /force|FORCE/);
+  });
+  test('tối ưu thủ công (tool, qua duyệt) quét cả Local khi tài khoản được làm Local; job tự động thì không (người dùng chốt 2027-01-01)', async () => {
+    const cfg = cfgWith({ accountTracks: ['Category', 'HeroSKU', 'Local', 'Promotion'] });
+    assert.deepEqual((await optimizeSpend({ client: client(cfg), cfg, now: NOW })).camps.map((x) => x.id), ['c1', 'c2', 'c3']);
+    assert.ok(!TEST_POSTADS.autoOptimize.tracks.includes('Local'), 'job tự động không có Local');
+    const job = await optimizeSpend({ client: client(cfg), cfg, now: NOW, tracks: TEST_POSTADS.autoOptimize.tracks });
+    assert.deepEqual(job.camps.map((x) => x.id), ['c1', 'c2']);
   });
   test('lọc theo thành phần tên campaign hoặc một campaign; cột lọc sai, camp ngoài track, mục tiêu khác thì báo', async () => {
     const cfg = cfgWith();
