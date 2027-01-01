@@ -102,7 +102,7 @@ function setup(campaigns) {
   return { cfg, client };
 }
 const NOON = Date.parse('2026-12-15T03:00:00Z');
-const ADSET = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+const ADSET = 'VIE|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
 const lookupOf = (campaigns, total = 10 * M) => async (name) => row(campaigns, { total });
 
 describe('plan_post_ads đặt spend_cap', () => {

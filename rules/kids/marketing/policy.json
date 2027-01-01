@@ -220,7 +220,7 @@
       "status": "in_progress",
       "separator": "|",
       "segment_count": 9,
-      "example": "VN|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard",
+      "example": "VIE|All|2244|Broad|Video|PRM|Catalog|PWD|BellamyOrganicGuard",
       "content_duration": {
         "position": 6,
         "values": [
@@ -247,7 +247,7 @@
       ],
       "location": {
         "position": 1,
-        "NAT": "mọi tỉnh thành có cửa hàng (hiện 12), KHÔNG chọn Vietnam (country)",
+        "VIE": "mọi tỉnh thành có cửa hàng (hiện 12), KHÔNG chọn Vietnam (country); ad set không ghi NAT (người dùng chốt 2027-01-01)",
         "NOR": "mọi tỉnh miền Bắc có cửa hàng",
         "SOU": "mọi tỉnh miền Nam có cửa hàng",
         "provinces_note": "63 tỉnh thành theo tên trước sáp nhập 2025. Có mã không có nghĩa là được chạy: chỉ dùng tỉnh trong targeting_within_region",
@@ -323,7 +323,7 @@
           }
         },
         "default_by_region": {
-          "NAT": "NAT",
+          "NAT": "VIE",
           "NOR": "NOR",
           "SOU": "SOU"
         },
@@ -331,7 +331,7 @@
         "multi_province": {
           "one_province": "mã tỉnh 3 ký tự",
           "same_region_partial": "NOR hoặc SOU (người dùng xác nhận)",
-          "north_and_south_mixed": "NAT",
+          "north_and_south_mixed": "VIE",
           "plan_must_list_real_provinces_when_name_is_broader": true,
           "rule": "naming AS3",
           "frequency_category": "gần như không xảy ra"
@@ -339,7 +339,8 @@
         "code_length": 3,
         "international": "dùng tài khoản quảng cáo khác, không thêm mã quốc gia",
         "legacy_codes": {
-          "VN": "NAT",
+          "VN": "VIE",
+          "NAT": "VIE",
           "MB": "NOR",
           "MN": "SOU",
           "rule": "chỉ đọc hiểu, không tự đổi tên ad set cũ"

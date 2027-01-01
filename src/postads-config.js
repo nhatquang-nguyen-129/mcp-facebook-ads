@@ -123,6 +123,29 @@ export function parsePostAds(json) {
     if (provinceCodes[code]) bad(`locations.${code} trùng mã tỉnh trong provinces.`);
     locations[code] = Object.freeze([...regions]);
   }
+  // Mã vùng ở tên ad set (naming AS3). Không khai báo => dùng chung mã với region của campaign (locations).
+  // Khai báo thì tách riêng, ví dụ ad set ghi VIE trong khi campaign ghi NAT.
+  let adsetLocations = locations;
+  if (json.adset_locations !== undefined) {
+    adsetLocations = {};
+    for (const [code, regions] of Object.entries(obj(json.adset_locations, 'adset_locations'))) {
+      if (code.startsWith('_')) continue;
+      if (!/^[A-Z]{3}$/.test(code)) bad(`adset_locations: mã "${code}" phải là 3 chữ in hoa.`);
+      if (!Array.isArray(regions) || !regions.length || regions.some((r) => !provinces[r])) bad(`adset_locations.${code} phải là mảng mã vùng có trong provinces.`);
+      if (provinceCodes[code]) bad(`adset_locations.${code} trùng mã tỉnh trong provinces.`);
+      adsetLocations[code] = Object.freeze([...regions]);
+    }
+    if (!Object.keys(adsetLocations).length) bad('adset_locations không được rỗng.');
+  }
+  // Mã vùng cũ của ad set => mã mới. Ad set mới ghi mã cũ thì plan từ chối kèm mã đúng; ad set có sẵn không bị đổi tên.
+  const adsetLocationLegacy = {};
+  for (const [old, now] of Object.entries(json.adset_location_legacy ?? {})) {
+    if (old.startsWith('_')) continue;
+    if (!CODE_RE.test(old)) bad(`adset_location_legacy: mã "${old}" chỉ gồm chữ và số.`);
+    if (typeof now !== 'string' || !adsetLocations[now]) bad(`adset_location_legacy.${old} phải trỏ tới một mã trong adset_locations.`);
+    if (adsetLocations[old] || provinceCodes[old]) bad(`adset_location_legacy.${old} đang là mã dùng được, không phải mã cũ.`);
+    adsetLocationLegacy[old] = now;
+  }
 
   const aud = obj(json.audience, 'audience');
   const byPillar = {};
@@ -219,6 +242,8 @@ export function parsePostAds(json) {
     objectiveByFormat: Object.freeze(objectiveByFormat),
     provinces: Object.freeze(provinces),
     locations: Object.freeze(locations),
+    adsetLocations: Object.freeze(adsetLocations),
+    adsetLocationLegacy: Object.freeze(adsetLocationLegacy),
     audience: Object.freeze({ default: audience(aud.default, 'audience.default'), byPillar: Object.freeze(byPillar) }),
     campaignParams: Object.freeze(structuredClone(obj(json.campaign_params, 'campaign_params'))),
     adsetParams: Object.freeze(structuredClone(obj(json.adset_params, 'adset_params'))),

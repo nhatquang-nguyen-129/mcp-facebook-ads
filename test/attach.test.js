@@ -10,7 +10,7 @@ import { GuardError } from '../src/guard/index.js';
 import { testConfig, fakeClient, CAT, LOCAL } from './helpers.js';
 
 const NOON = Date.parse('2026-12-15T03:00:00Z');
-const ADSET_NAME = 'NAT|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
+const ADSET_NAME = 'VIE|All|2244|Broad|Post|AWO|Announcement|Other|HotDeal';
 const POSTS = {
   '999888_1': { id: '999888_1', from: { id: '999888', name: 'KidsPlaza.vn' }, is_published: true, attachments: { data: [{ media_type: 'photo' }] } },
   '777666_3': { id: '777666_3', from: { id: '777666', name: 'Vệ tinh A' }, is_published: true },

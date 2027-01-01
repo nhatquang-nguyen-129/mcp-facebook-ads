@@ -208,7 +208,7 @@
     ]
   },
   "locations": {
-    "_note": "Mã location của ad set (naming AS3) → các vùng trong provinces. NAT = NOR + SOU, không phải cả nước.",
+    "_note": "Mã region của campaign (naming R1) → các vùng trong provinces. NAT = NOR + SOU, không phải cả nước.",
     "NAT": [
       "NOR",
       "SOU"
@@ -219,6 +219,26 @@
     "SOU": [
       "SOU"
     ]
+  },
+  "adset_locations": {
+    "_note": "Mã vùng ở tên ad set (naming AS3) → các vùng trong provinces. Người dùng chốt 2027-01-01: ad set chạy đủ các tỉnh có cửa hàng ghi VIE (không ghi NAT để khỏi trùng tên camp), không phải chọn cả nước Vietnam; NOR, SOU vẫn chung mã với region của campaign.",
+    "VIE": [
+      "NOR",
+      "SOU"
+    ],
+    "NOR": [
+      "NOR"
+    ],
+    "SOU": [
+      "SOU"
+    ]
+  },
+  "adset_location_legacy": {
+    "_note": "Mã vùng cũ của ad set → mã mới. Ad set mới ghi mã cũ thì plan_post_ads từ chối kèm mã đúng; ad set có sẵn mang mã cũ không tự đổi tên, đọc hiểu theo mã mới.",
+    "NAT": "VIE",
+    "VN": "VIE",
+    "MB": "NOR",
+    "MN": "SOU"
   },
   "default_daily_budget": 100000,
   "budget_suggestion": {
