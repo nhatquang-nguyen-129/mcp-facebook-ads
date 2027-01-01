@@ -48,7 +48,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set | Advantage+ audience · vị trí hiển thị | Tắt · Advantage+ placements | adset S7, S9 |
 | Ad set | Giá thầu | Highest volume | adset S14 |
 | Ad set | Tần suất (`Reach` · `CPR`) | Cap 5 lần mỗi 7 ngày | adset S15 |
-| Ad set | Ngân sách ngày | Chuẩn 100.000 ₫; post set sau chạy đuổi rồi hạ dần 400.000 ₫ → 200.000 ₫ → 100.000 ₫, mỗi mức ít nhất 2 ngày; post có ngày dừng đủ để qua 1.000.000 ₫ | adset S18, S19 |
+| Ad set | Ngân sách ngày | Chuẩn 100.000 ₫; mọi bài bám bài lý tưởng chạy 100.000 ₫/ngày từ ngày 1, set sau thì đặt cao vừa đủ rồi chỉ giữ hoặc hạ dần (mỗi lần tối đa 100.000 ₫, cách nhau ít nhất 24 giờ), không tăng; ưu đãi ngắn (có ngày dừng, tối đa 7 ngày) nhắm khoảng 1.200.000 ₫, dài hơn tính như bài thường | adset S18, S19 |
 | Ad set | Bắt đầu | Ngay; từ 20:00 thì 00:00 ngày hôm sau | adset S10 |
 | Ad set | Kết thúc | `AWO`: không đặt | adset S17 |
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |

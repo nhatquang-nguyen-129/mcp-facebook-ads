@@ -18,9 +18,9 @@ const as = (id, campaign_id, daily, spent, created, recent3 = null, over = {}) =
 const ADSETS = [
   as('a1', 'c1', 100_000, 1_400_000, '2026-12-01T01:00:00Z', 300_000),
   as('a2', 'c1', 100_000, 1_400_000, '2026-12-01T01:00:00Z', 300_000),
-  as('a3', 'c1', 100_000, 300_000, '2026-12-10T01:00:00Z', 300_000), // tụt: gợi ý đuổi
+  as('a3', 'c1', 300_000, 1_200_000, '2026-12-10T01:00:00Z', 900_000), // đang đuổi, gần kịp bài lý tưởng: hạ một bậc
   as('a4', 'c1', 100_000, 200_000, '2026-12-05T01:00:00Z', 60_000), // tụt nhưng chỉ chi 20.000 ₫/ngày: không tiêu hết
-  as('a5', 'c1', 300_000, 800_000, '2026-12-14T03:00:00Z', null), // đã đuổi kịp nhưng mới tạo 24 giờ: chưa đổi được
+  as('a5', 'c1', 300_000, 1_350_000, '2026-12-14T12:00:00Z', null), // sắp kịp nhưng mới tạo 15 giờ: chưa đổi được
   as('a6', 'c2', 100_000, 500_000, '2026-12-01T01:00:00Z', 300_000),
   as('a7', 'c3', 100_000, 0, '2026-12-01T01:00:00Z', 300_000),
 ];
@@ -49,20 +49,20 @@ function client(cfg) {
 const cfgWith = (over = {}) => testConfig({ budgetSheet: CONF, ...over });
 
 describe('optimize_spend: quét camp và gợi ý ngân sách ngày (adset.md S26)', () => {
-  test('không nêu phạm vi: mọi camp đang chạy của tháng thuộc track được phép; đuổi, khoá 48 giờ, không tiêu hết', async () => {
+  test('không nêu phạm vi: mọi camp đang chạy của tháng thuộc track được phép; đuổi, khoá 24 giờ, không tiêu hết', async () => {
     const cfg = cfgWith();
     const c = client(cfg);
     const r = await optimizeSpend({ client: c, cfg, now: NOW });
     assert.deepEqual(r.camps.map((x) => x.id), ['c1', 'c2']); // c3 track Local không được làm, c4 tháng khác
-    // mức chung c1 = (1,4 + 1,4 + 0,3 + 0,2) triệu ÷ 4 = 825.000; a3 thiếu 525.000 → 100.000 + 75.000 → 200.000
-    assert.deepEqual(r.proposals.map(({ adset: a }) => [a.id, a.amount]), [['a3', 200_000]]);
-    assert.deepEqual(r.locked.map(({ adset: a }) => [a.id, a.amount]), [['a5', 100_000]]);
+    // bài lý tưởng đến hết ngày 14 đã chi 1.400.000; a3 (300.000) thiếu 200.000: trượt từ 300.000 vượt quá 50.000 nên hạ một bậc
+    assert.deepEqual(r.proposals.map(({ adset: a }) => [a.id, a.amount]), [['a3', 250_000]]);
+    assert.deepEqual(r.locked.map(({ adset: a }) => [a.id, a.amount]), [['a5', 200_000]]); // thiếu 50.000: hạ tối đa 100.000 về 200.000, nhưng còn khoá
     assert.deepEqual(r.under.map(({ adset: a }) => a.id), ['a4']);
     assert.match(r.under[0].adset.advice, /chi trung bình 20\.000 ₫\/ngày \(20% ngân sách ngày 100\.000 ₫\)/);
     assert.equal(c.calls.filter((x) => x.path.includes('/insights')).length, 2); // đọc ở cấp tài khoản, không theo từng camp
     const md = optimizeMarkdown(cfg, r);
-    assert.match(md, /2 camp · 6 bài đang chạy · đề xuất đổi 1 · giữ 3 · chưa đổi được \(48 giờ\) 1 · không tiêu hết 1/);
-    assert.match(md, /plan_set_budget với items = \[\{"adset_id":"a3","amount_vnd":200000\}\]/);
+    assert.match(md, /2 camp · 6 bài đang chạy · đề xuất đổi 1 · giữ 3 · chưa đổi được \(24 giờ\) 1 · không tiêu hết 1/);
+    assert.match(md, /plan_set_budget với items = \[\{"adset_id":"a3","amount_vnd":250000\}\]/);
     assert.doesNotMatch(md, /force|FORCE/);
   });
   test('tối ưu thủ công (tool, qua duyệt) quét cả Local khi tài khoản được làm Local; job tự động thì không (người dùng chốt 2027-01-01)', async () => {

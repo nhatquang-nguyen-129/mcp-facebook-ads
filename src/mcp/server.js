@@ -231,7 +231,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
       title: 'Xem chi tiêu campaign và gợi ý chỉnh ngân sách',
       description:
         'Xem chi tiêu trong tháng của từng ad set trong một campaign và gợi ý chỉnh ngân sách ngày theo budget_suggestion của rule: ' +
-        'post đang đuổi sắp kịp thì hạ bớt để không đuổi vượt, đã kịp thì về mức chuẩn, post tụt xa thì gợi ý mức đuổi, post có ngày dừng thì xem có đạt mức tối thiểu không; ' +
+        'so với một bài chạy mức chuẩn từ ngày 1; CHỈ giữ hoặc hạ dần từng bậc, không bao giờ gợi ý tăng (bài tụt ở mức chuẩn chỉ ghi chú); post có ngày dừng thì chỉ hạ khi dự kiến vượt mức tối đa; ' +
         'ghi rõ ad set nào chưa đổi được do chưa đủ số giờ tối thiểu. Chỉ đọc, KHÔNG lập plan. Trình bày bảng gợi ý; người dùng đồng ý thì mới gọi plan_set_budget cho từng ad set. ' +
         'Không biết ID thì tìm bằng list_campaigns (name_contains).',
       inputSchema: { campaign_id: z.string().regex(/^\d+$/) },
@@ -246,7 +246,7 @@ export function createMcpServer({ store, client, cfg, budget = null, sheets = nu
     {
       title: 'Tối ưu chi tiêu quảng cáo',
       description:
-        'Tối ưu ngân sách ngày các bài đang chạy, mục tiêu chi tiêu đều giữa các bài trong mỗi camp (barem budget_suggestion của rule). ' +
+        'Tối ưu ngân sách ngày các bài đang chạy: mỗi bài bám một bài lý tưởng chạy mức chuẩn từ ngày 1 (giống nhau cho mọi camp, mọi track), chỉ giữ hoặc hạ dần từng bậc, không tăng, ít lần đổi nhất (barem budget_suggestion của rule). ' +
         'Không nêu camp hay thành phần tên thì quét mọi camp đang chạy của tháng thuộc các track agent được làm. ' +
         'Bài không tiêu hết ngân sách hay dòng ngân sách dự kiến vượt tổng: chỉ cảnh báo kèm gợi ý điều chuyển, không chặn. ' +
         'Chỉ đọc, KHÔNG lập plan. Trình bày gọn; người dùng đồng ý thì gọi plan_set_budget với items (một plan cho mọi ad set).' +

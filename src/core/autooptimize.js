@@ -2,7 +2,7 @@
 // Người dùng chốt 2026-12-29: job ÁP DỤNG NGAY, không qua link duyệt. Đây là ngoại lệ duy nhất của quy trình duyệt và chỉ cho đúng việc này:
 // đổi ngân sách ngày ad set theo barem của optimize_spend, chỉ trong các track ở auto_optimize.tracks (không nhận tham số từ ngoài).
 // Vẫn giữ: plan lưu Firestore (người lập, người duyệt ghi scheduler:optimize) làm bằng chứng, guard chạy lại lúc apply (trần ngày
-// META_MAX_DAILY_BUDGET…), dừng khẩn cấp chặn, giới hạn plan/ngày, mỗi ngày chạy một lần. Chốt riêng: chỉ số trong barem.
+// META_MAX_DAILY_BUDGET…), dừng khẩn cấp chặn, giới hạn plan/ngày. Không giới hạn số lần chạy (lịch do Cloud Scheduler quyết), khoá 24 giờ chống đổi lại. Chốt riêng: chỉ số trong barem.
 // Log tiếng Anh, mỗi dòng `{icon} [OPTIMIZE] …` (người dùng chốt 2026-12-29), cuối log là bảng tổng kết kiểu báo cáo dbt.
 
 import { formatVnd } from '../guard/index.js';
@@ -37,13 +37,15 @@ async function buildPlanSkippingRejected(client, cfg, items, opts) {
   return { plan: ok.length ? await buildSetBudgetsPlan(client, cfg, ok, opts) : null, skipped };
 }
 
-/** Chốt an toàn của job: số tiền nằm trong barem (mức chuẩn…max, bội số round). Trả danh sách lý do (rỗng = qua). */
+/** Chốt an toàn của job: số tiền nằm trong barem (mức chuẩn…max, bội số round) và không lớn hơn ngân sách hiện tại. Trả danh sách lý do (rỗng = qua). */
 export function autoSafetyProblems(s, proposals) {
   const out = [];
   for (const { adset: a } of proposals) {
     if (a.amount < s.base || a.amount > s.max || a.amount % s.round !== 0) {
       out.push(`Ad set ${a.id}: ${formatVnd(a.amount)} is outside the budget scale (${formatVnd(s.base)} to ${formatVnd(s.max)}, multiples of ${formatVnd(s.round)}).`);
     }
+    // Chỉ giữ hoặc hạ (người dùng chốt 2027-01-01): job không bao giờ tăng ngân sách ngày.
+    if (a.amount > (Number(a.daily_budget) || 0)) out.push(`Ad set ${a.id}: ${formatVnd(a.amount)} is higher than the current ${formatVnd(Number(a.daily_budget) || 0)}; the job never raises a daily budget.`);
   }
   return out;
 }
@@ -77,7 +79,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * Chạy một lần. deps: { cfg, client, store, sheets?, budget?, log?(line), now? }.
- * Trả { status: 'disabled' | 'halted' | 'already_ran' | 'no_change' | 'blocked' | 'applied' | 'stopped', plan_id?, changed? }.
+ * Trả { status: 'disabled' | 'halted' | 'no_change' | 'blocked' | 'applied' | 'stopped', plan_id?, changed? }.
  */
 export async function runAutoOptimize({ cfg, client, store, sheets = null, budget = null, log = console.log, now = Date.now() }) {
   const say = (icon, text) => log(`${icon} ${TAG} ${text}`);
@@ -111,13 +113,8 @@ export async function runAutoOptimize({ cfg, client, store, sheets = null, budge
     return done('halted');
   }
 
-  // Mỗi ngày (giờ VN) chỉ chạy một lần, kể cả khi ai đó bấm Execute tay thêm lần nữa.
-  const prev = await store.getKv('auto_optimize', day);
-  if (prev) {
-    say('⏭️', `Already ran today at ${prev.at}${prev.plan_id ? ` (plan ${prev.plan_id})` : ''}. Skipping.`);
-    return done('already_ran');
-  }
-  await store.putKv('auto_optimize', day, { at: new Date(now).toISOString(), plan_id: null }, 3 * 86_400);
+  // Không giới hạn số lần chạy (người dùng chốt 2027-01-01): chạy bao nhiêu lần một ngày là việc của lịch Cloud Scheduler.
+  // Chạy lại trong ngày vẫn an toàn: ad set vừa đổi bị khoá min_change_hours (24 giờ), lần sau không đổi lại.
 
   // Track có Page ghi auto_optimize false (pages.json, ví dụ Page tỉnh) không bao giờ tự động, kể cả khi lỡ ghi vào auto_optimize.tracks.
   const blocked = new Set(tracksBlockedForAuto(cfg.pages));
@@ -139,7 +136,7 @@ export async function runAutoOptimize({ cfg, client, store, sheets = null, budge
     const d = Number(a.daily_budget) || 0;
     say('⚠️', `Under-delivering ${a.name} (${a.id}): averaging ${formatVnd(a.recentDaily)}/day (${d ? Math.round((a.recentDaily / d) * 100) : 0}% of ${formatVnd(d)}). Not raised, review the post or audience.`);
   }
-  for (const { adset: a } of r.warns) say('⚠️', `End date too close ${a.name} (${a.id}): will not reach ${formatVnd(s.shortTarget)} at the ${formatVnd(Math.min(cfg.maxDailyBudget ?? Infinity, s.max))}/day maximum. Accepted, kept.`);
+  for (const { adset: a } of r.warns) say('⚠️', `Short post ${a.name} (${a.id}): will not reach ${formatVnd(s.shortTarget)} by its end date. Accepted, kept (the job never raises budgets).`);
   for (const o of r.over) say('⚠️', `Budget row ${o.row} "${o.label}": projected spend ${formatVnd(o.projected)} exceeds the total ${formatVnd(o.total)} (warning only).`);
   for (const t of r.transfers) say('💡', `Suggested transfer ${t.from_row === null ? 'from unallocated' : `from row ${t.from_row}`} to row ${t.to_row}: ${formatVnd(t.amount)} (ask Claude to plan it).`);
   for (const w of r.warnings) say('⚠️', `Budget sheet: ${w}`);
@@ -176,7 +173,6 @@ export async function runAutoOptimize({ cfg, client, store, sheets = null, budge
 
   // Lưu plan làm bằng chứng, tự duyệt (người duyệt ghi scheduler:optimize) rồi chạy ngay qua đúng đường apply của mọi plan: guard chạy lại với dữ liệu mới.
   const rec = await savePlan(store, cfg, plan, { requestedBy: ACTOR, via: 'job', now });
-  await store.putKv('auto_optimize', day, { at: new Date(now).toISOString(), plan_id: rec.plan_id }, 3 * 86_400);
   await approvePlan(store, rec.plan_id, { by: ACTOR, sha256: rec.sha256, now });
   say('🚀', `Applying plan ${rec.plan_id} (${plural(plan.ops.length, 'ad set')})...`);
   let out;

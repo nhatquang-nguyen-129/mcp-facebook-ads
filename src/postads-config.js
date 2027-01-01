@@ -166,13 +166,6 @@ export function parsePostAds(json) {
     if (b.max < budget) bad('budget_suggestion.max phải ≥ default_daily_budget.');
     if (b.short_max_total < b.short_target) bad('budget_suggestion.short_max_total phải ≥ short_target.');
     if (b.short_confirm_last_day !== undefined && typeof b.short_confirm_last_day !== 'boolean') bad('budget_suggestion.short_confirm_last_day phải là true hoặc false.');
-    // Không đọc được số đã chi: ước theo ngày đặt trong tháng (không bắt buộc; thiếu => mức chuẩn).
-    let unknownSpend = null;
-    if (b.unknown_spend !== undefined) {
-      const u = obj(b.unknown_spend, 'budget_suggestion.unknown_spend');
-      for (const k of ['step_days', 'step']) if (!Number.isSafeInteger(u[k]) || u[k] <= 0) bad(`budget_suggestion.unknown_spend.${k} phải là số nguyên dương.`);
-      unknownSpend = Object.freeze({ stepDays: u.step_days, step: u.step });
-    }
     // Bài không tiêu hết ngân sách ngày (tối ưu chi tiêu): trung bình chi `days` ngày trọn gần nhất < pct% ngân sách ngày thì không gợi ý tăng, chỉ cảnh báo.
     let underDelivery = null;
     if (b.under_delivery !== undefined) {
@@ -181,10 +174,12 @@ export function parsePostAds(json) {
       if (!Number.isSafeInteger(u.pct) || u.pct <= 0 || u.pct >= 100) bad('budget_suggestion.under_delivery.pct phải là số nguyên 1…99.');
       underDelivery = Object.freeze({ days: u.days, pct: u.pct });
     }
-    // Hai post coi là gần bằng khi số đã chi chênh không quá near_gap; post đang đuổi bắt đầu hạ dần khi còn dưới slow_down_days nữa là kịp (adset.md S19).
-    for (const k of ['near_gap', 'slow_down_days']) if (b[k] !== undefined && (!Number.isSafeInteger(b[k]) || b[k] < 0)) bad(`budget_suggestion.${k} phải là số nguyên không âm.`);
-    if (b.slow_down_days !== undefined && b.slow_down_days * 24 < b.min_change_hours) bad('budget_suggestion.slow_down_days phải ≥ min_change_hours tính theo ngày.');
-    budgetSuggestion = Object.freeze({ nearGap: b.near_gap ?? 0, slowDownDays: b.slow_down_days ?? b.min_change_hours / 24, base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortMaxTotal: b.short_max_total, shortRound: b.short_round, shortConfirmLastDay: b.short_confirm_last_day === true, minChangeHours: b.min_change_hours, unknownSpend, underDelivery });
+    // Trượt dần (adset.md S19): near_gap là mức chênh chấp nhận được so với bài lý tưởng chạy mức chuẩn từ ngày 1 (không bao giờ tăng, chỉ giữ hoặc hạ).
+    for (const k of ['slow_down_days', 'min_catch_days', 'unknown_spend']) if (b[k] !== undefined) bad(`budget_suggestion.${k} đã bỏ: bài đuổi bài lý tưởng chạy mức chuẩn từ ngày 1, giữ hoặc hạ dần từng bậc, mức chênh là near_gap.`);
+    if (!Number.isSafeInteger(b.near_gap) || b.near_gap <= 0) bad('budget_suggestion.near_gap phải là số nguyên dương (mức chênh chấp nhận được).');
+    if (b.short_max_days !== undefined && (!Number.isSafeInteger(b.short_max_days) || b.short_max_days < 1 || b.short_max_days > 31)) bad('budget_suggestion.short_max_days phải là số ngày 1…31 (bài có ngày dừng chạy không quá chừng này ngày là ưu đãi ngắn).');
+    if (b.max_step_down !== undefined && (!Number.isSafeInteger(b.max_step_down) || b.max_step_down < b.round || b.max_step_down % b.round !== 0)) bad('budget_suggestion.max_step_down phải là bội số của round, không nhỏ hơn round (mức hạ tối đa mỗi lần).');
+    budgetSuggestion = Object.freeze({ nearGap: b.near_gap, maxStepDown: b.max_step_down ?? b.round, base: budget, max: b.max, round: b.round, catchUpDays: b.catch_up_days, shortTarget: b.short_target, shortMaxTotal: b.short_max_total, shortRound: b.short_round, shortConfirmLastDay: b.short_confirm_last_day === true, shortMaxDays: b.short_max_days ?? null, minChangeHours: b.min_change_hours, underDelivery });
   }
   // Job tối ưu chi tiêu tự động (Cloud Scheduler gọi Cloud Run Job, tự áp dụng không qua link duyệt), không bắt buộc: thiếu hoặc enabled false => job không làm gì.
   let autoOptimize = null;

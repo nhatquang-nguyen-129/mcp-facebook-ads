@@ -18,7 +18,7 @@ const NOW = Date.parse('2026-12-15T00:00:00Z'); // 07:00 giờ VN
 const AUTO = { enabled: true, tracks: ['Category', 'HeroSKU', 'Promotion'], lockSlackMinutes: 60 };
 
 const as = (id, daily, spent, created) => ({ id, name: `NAT|Catalog|${id}`, campaign_id: 'c1', status: 'ACTIVE', effective_status: 'ACTIVE', daily_budget: String(daily), created_time: created, spent });
-const BASE_ADSETS = [as('501', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('502', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('503', 100_000, 300_000, '2026-12-10T01:00:00Z')];
+const BASE_ADSETS = [as('501', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('502', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('503', 300_000, 1_200_000, '2026-12-10T01:00:00Z')]; // đang đuổi, còn thiếu 200.000 so với bài lý tưởng (1.400.000 đến hết ngày 14): hạ một bậc
 
 function client(cfg, adsets = BASE_ADSETS) {
   const objects = Object.fromEntries(adsets.map(({ spent, ...a }) => [a.id, { ...a, type: 'adset', account_id: cfg.accountId, campaign_name: CAT }]));
@@ -61,32 +61,35 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.ok(L.out.every((l) => /^\S+ \[OPTIMIZE\] /.test(l) || /^(#|-|\d)/.test(l)), L.text());
     assert.match(L.text(), /🔄 \[OPTIMIZE\] Starting daily spend optimization for kids · marketing · main on 2026-12-15\.\.\./);
     assert.match(L.text(), /🔍 \[OPTIMIZE\] Reading campaigns.* Category, HeroSKU, Promotion\.\.\./);
-    assert.match(L.text(), /📋 \[OPTIMIZE\] Proposed .*\(503\): 100\.000 ₫ → 250\.000 ₫/);
+    assert.match(L.text(), /📋 \[OPTIMIZE\] Proposed .*\(503\): 300\.000 ₫ → 250\.000 ₫/);
     assert.match(L.text(), /🚀 \[OPTIMIZE\] Applying plan \S+ \(1 ad set\)\.\.\./);
-    assert.match(L.text(), /✅ \[OPTIMIZE\] Successfully applied ad set 503: 100\.000 ₫ → 250\.000 ₫\./);
+    assert.match(L.text(), /✅ \[OPTIMIZE\] Successfully applied ad set 503: 300\.000 ₫ → 250\.000 ₫\./);
     assert.match(L.text(), /✅ \[OPTIMIZE\] Successfully applied plan \S+: 1\/1 daily budgets changed/);
     assert.match(L.text(), /^#\s+CAMPAIGN\s+AD SET\s+AD SET ID\s+BEFORE\s+AFTER\s+STATUS/m);
-    assert.match(L.text(), /^1\s+.*NAT\|Catalog\|503\s+503\s+100\.000 ₫\s+250\.000 ₫\s+SUCCESS/m);
+    assert.match(L.text(), /^1\s+.*NAT\|Catalog\|503\s+503\s+300\.000 ₫\s+250\.000 ₫\s+SUCCESS/m);
     assert.match(L.text(), /📊 \[OPTIMIZE\] Done\. SUCCESS=1 SKIP=0 BLOCKED=0 ERROR=0 NOT_RUN=0 TOTAL=1/);
     assert.match(L.text(), /🏁 \[OPTIMIZE\] Finished with status APPLIED/);
     assert.doesNotMatch(L.text(), /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i, 'log phải bằng tiếng Anh');
   });
 
-  test('mỗi ngày chỉ chạy một lần; hôm sau chạy lại bình thường', async () => {
+  test('không giới hạn số lần chạy trong ngày (lịch do Cloud Scheduler quyết); chạy lại không đổi lại ad set vừa đổi', async () => {
     const cfg = cfgWith();
     const c = client(cfg);
     const store = createMemoryStore({ now: () => NOW });
-    const first = await runAutoOptimize({ cfg, client: c, store, log: () => {}, now: NOW });
+    assert.equal((await runAutoOptimize({ cfg, client: c, store, log: () => {}, now: NOW })).status, 'applied');
     const L = lines();
     const again = await runAutoOptimize({ cfg, client: c, store, log: L.log, now: NOW + 3_600_000 });
-    assert.equal(again.status, 'already_ran');
-    assert.match(L.text(), new RegExp(`Already ran today .*${first.plan_id}`));
-    assert.equal(c.posts.length, 1);
-    assert.notEqual((await runAutoOptimize({ cfg, client: c, store, log: () => {}, now: NOW + 86_400_000 })).status, 'already_ran');
+    assert.equal(again.status, 'no_change');
+    assert.doesNotMatch(L.text(), /Already ran/);
+    assert.match(L.text(), /Scanned 1 campaign and 3 running ad sets: 0 to change/);
+    assert.match(L.text(), /✅ \[OPTIMIZE\] No ad set needs a daily budget change today\./);
+    assert.match(L.text(), /🏁 \[OPTIMIZE\] Finished with status NO_CHANGE/);
+    assert.equal(c.posts.length, 1, 'chỉ đổi một lần');
+    assert.ok(await store.lastBudgetChange('503'), 'lần đổi của job vào nhật ký, khoá 24 giờ tính từ lúc đó');
   });
 
-  test('khoá 48 giờ được lệch lock_slack_minutes: ad set tạo lúc 7:05 hôm kia vẫn đổi được lúc 7:00 hôm nay', async () => {
-    const adsets = [as('501', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('502', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('503', 100_000, 300_000, '2026-12-13T00:05:00Z')];
+  test('khoá 24 giờ được lệch lock_slack_minutes: ad set tạo lúc 7:05 hôm qua vẫn đổi được lúc 7:00 hôm nay', async () => {
+    const adsets = [as('501', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('502', 100_000, 1_400_000, '2026-12-01T01:00:00Z'), as('503', 300_000, 1_200_000, '2026-12-14T00:05:00Z')];
     const cfg = cfgWith();
     assert.equal((await runAutoOptimize({ cfg, client: client(cfg, adsets), store: createMemoryStore({ now: () => NOW }), log: () => {}, now: NOW })).status, 'applied');
     const strict = cfgWith({}, { lockSlackMinutes: 0 });
@@ -113,13 +116,14 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.deepEqual(c.posts, []);
   });
 
-  test('chốt an toàn: số ngoài barem bị chặn; không giới hạn số ad set hay tổng tăng', () => {
+  test('chốt an toàn: số ngoài barem bị chặn; job không bao giờ tăng; không giới hạn số ad set', () => {
     const s = TEST_POSTADS.budgetSuggestion;
-    const p = (amount, daily = 100_000) => ({ adset: { id: '9', amount, daily_budget: String(daily) } });
-    assert.match(autoSafetyProblems(s, [p(450_000)]).join(), /outside the budget scale/);
+    const p = (amount, daily = 400_000) => ({ adset: { id: '9', amount, daily_budget: String(daily) } });
+    assert.match(autoSafetyProblems(s, [p(450_000, 500_000)]).join(), /outside the budget scale/);
     assert.match(autoSafetyProblems(s, [p(175_000)]).join(), /outside the budget scale/);
-    assert.deepEqual(autoSafetyProblems(s, [p(150_000), p(100_000, 300_000)]), []);
-    assert.deepEqual(autoSafetyProblems(s, Array.from({ length: 200 }, () => p(400_000))), []);
+    assert.match(autoSafetyProblems(s, [p(150_000, 100_000)]).join(), /never raises a daily budget/);
+    assert.deepEqual(autoSafetyProblems(s, [p(150_000, 200_000), p(100_000, 300_000)]), []);
+    assert.deepEqual(autoSafetyProblems(s, Array.from({ length: 200 }, () => p(350_000))), []);
   });
 
   test('chỉ tự động cho track trong auto_optimize.tracks: camp ngoài danh sách (ở đây Category khi chỉ mở HeroSKU) không bị đổi', async () => {
@@ -176,7 +180,7 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.equal(r.status, 'no_change');
     assert.deepEqual(c.posts, []);
     assert.match(L.text(), /⚠️ \[OPTIMIZE\] Skipped ad set 503: rejected by guard \(BUDGET_CAP\)/);
-    assert.match(L.text(), /503\s+100\.000 ₫\s+250\.000 ₫\s+SKIP/);
+    assert.match(L.text(), /503\s+300\.000 ₫\s+250\.000 ₫\s+SKIP/);
     assert.match(L.text(), /SUCCESS=0 SKIP=1 .* TOTAL=1/);
   });
 
