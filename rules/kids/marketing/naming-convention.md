@@ -417,8 +417,9 @@ Quy tắc riêng của `Sales`:
 | `Category` | **Cố định**: ngành hàng cấp 2, bảng dưới | ✅ |
 | SUP (tên nhà cung cấp) | Không cố định: theo từng chương trình (TG6, TG7) | ✅ |
 | `HeroSKU` | Không cố định: theo dòng `track = HeroSKU` của bảng ngân sách tháng đó, `pillar` và `group` thường là tên sản phẩm / thương hiệu (`HeroSKU|Hoppi|Hoppi`, campaign.md C26) | ✅ |
-| `Local` | Page tỉnh (campaign.md C28): `pillar` = tên tỉnh viết liền (`HaiPhong`, `HaiDuong`, `BinhDuong`, `BacNinh`, `QuangNinh`, `NamDinh`, `DongNai`), `group` lặp lại `pillar` (Live: `Livestream`); `category_level_1` = `All` (Reach, Engage Post) hoặc `Other` (Engage Live). Ví dụ `Engage\|KIDS\|NOR\|All\|2026\|Dec\|PPE\|Local\|HaiPhong\|HaiPhong` | ✅ |
-| `Funnel`, `Opening`, `Birthday`, `Activation`, `Promotion`, `Awareness` | Chưa chốt | 🟡 |
+| `Local` | Page tỉnh (campaign.md C28): `pillar` = tên tỉnh viết liền (`HaiPhong`, `HaiDuong`, `BinhDuong`, `BacNinh`, `QuangNinh`, `NamDinh`, `DongNai`), `group` lặp lại `pillar` (Live: `Livestream`); `category_level_1` = `All` (Reach, Engage Post) hoặc `Other` (Engage Live). Ví dụ `Engage\|KIDS\|NOR\|All\|2026\|Dec\|PPE\|Local\|HaiPhong\|HaiPhong`. **Riêng Page Hồ Chí Minh** (campaign.md C28 e): `pillar` = `HoChiMinh`, chia theo ngành: `category_level_1` = ngành cấp 1, `group` = ngành cấp 2 (theo TG9), ví dụ `Reach\|KIDS\|SOU\|Nutrition\|2027\|Jan\|CPR\|Local\|HoChiMinh\|SuaBot` | ✅ |
+| `Promotion` | Không cố định: theo dòng `track = Promotion` của bảng ngân sách tháng đó, `pillar` và `group` đúng như dòng (campaign.md C30) | ✅ |
+| `Funnel`, `Opening`, `Birthday`, `Activation`, `Awareness` | Chưa chốt | 🟡 |
 
 `pillar` của `track = Category`:
 
@@ -747,3 +748,4 @@ Trước khi sửa code, chỉ có Claude tự tuân thủ quy tắc này.
 | 2026-12-25 | Người dùng chốt, Claude sửa code | AS5: ad set của camp Livestream ghi `format = Live` | Phân biệt ad set live với video thường |
 | 2026-12-25 | Người dùng chốt, Claude soạn | Chốt `pillar` của `Local` cho Page tỉnh: tên tỉnh, không chia ngành (`All`, Live `Other`), campaign.md C28 | Page tỉnh chạy chung mọi ngành |
 | 2026-12-28 | Người dùng chốt, Claude soạn | Thêm mã `StoreSet` cho Facebook `Reach` target theo Store sets (trùng khoá với `CPR` theo O1): camp tạo tay, dòng ngân sách riêng, không tự phân bổ | Agent chọn camp Reach để chạy video không nhầm sang camp store |
+| 2027-01-01 | Người dùng chốt, Claude soạn | Chốt `pillar` của `Promotion` theo dòng ngân sách của tháng (campaign.md C30); Page Hồ Chí Minh dùng `Local\|HoChiMinh\|<ngành cấp 2>` (C28 e) | Mở track Promotion và Page Hồ Chí Minh cho agent |

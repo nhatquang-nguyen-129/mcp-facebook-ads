@@ -56,12 +56,12 @@ describe('Tài khoản main', () => {
     assert.ok(c.pages.list.some((p) => p.alias === 'kidsplaza'));
     assert.ok(c.adDefaults.trackingSpecs);
   });
-  test('main mở như tài khoản test cũ: tạo mới trong Category, HeroSKU, Local; được bật qua plan', () => {
+  test('main mở như tài khoản test cũ thêm Promotion: tạo mới trong Category, HeroSKU, Local, Promotion; được bật qua plan', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.allowCreate, true);
     assert.equal(c.allowActivate, true);
     assert.equal(c.createStatus, 'ACTIVE', 'prod: tạo mới ở ACTIVE (người dùng chốt 2026-12-25)');
-    assert.deepEqual(c.accountTracks, ['Category', 'HeroSKU', 'Local']);
+    assert.deepEqual(c.accountTracks, ['Category', 'HeroSKU', 'Local', 'Promotion']);
     assert.ok(c.postAds, 'có post-ads.json');
     assert.ok(c.budgetSheet, 'có budget-sheet.json');
   });

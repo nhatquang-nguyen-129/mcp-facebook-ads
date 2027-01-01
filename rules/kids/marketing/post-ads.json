@@ -249,7 +249,8 @@
   "auto_optimize": {
     "_note": "adset.md S26 (e), người dùng chốt 2026-12-29: job tối ưu chi tiêu tự động mỗi ngày (Cloud Scheduler gọi Cloud Run Job, giờ chạy đặt trên GCP). Chạy optimize_spend với phạm vi mặc định rồi ÁP DỤNG NGAY, không link duyệt: plan vẫn lưu Firestore (người lập và người duyệt ghi scheduler:optimize), guard và dừng khẩn cấp vẫn chặn như mọi plan, kết quả in từng dòng ra log của job. Chỉ đổi ngân sách ngày ad set theo barem (mức chuẩn…max, bội số round), không giới hạn số ad set hay tổng tăng (trần ngày META_MAX_DAILY_BUDGET của guard vẫn chặn từng ad set). tracks: chỉ tự động cho các track này (barem vẫn áp cho mọi track khi người dùng hỏi optimize_spend). Log tiếng Anh, tag [OPTIMIZE]. lock_slack_minutes: job chạy giờ cố định nên khoá min_change_hours được lệch chừng này phút, tránh ad set đổi lúc 7:00 hôm trước nữa bị trễ thêm một ngày. Tắt: Pause trigger trên Cloud Scheduler, hoặc enabled false, hoặc bật /halt.",
     "enabled": true,
-    "tracks": ["Category", "HeroSKU"],
+    "tracks": ["Category", "HeroSKU", "Promotion"],
+    "_tracks": "Người dùng chốt 2027-01-01: tự động cho ngành hàng, HeroSKU và camp Promotion của tháng (cả ba chỉ chạy Page chính). Không bao giờ thêm Local: Page tỉnh và Page Hồ Chí Minh chỉ đổi qua plan → duyệt.",
     "lock_slack_minutes": 60
   }
 }

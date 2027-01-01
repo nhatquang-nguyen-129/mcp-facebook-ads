@@ -64,7 +64,10 @@ export function parsePages(json) {
     if (location !== null && !/^[A-Z]{3}$/.test(location)) bad(`Page "${alias}": location phải là mã 3 chữ in hoa.`);
     // refuse: lý do khi người dùng yêu cầu chạy Page này mà Page không được gán track (ví dụ Page tạo tay hoàn toàn).
     const refuse = p.refuse === undefined ? null : String(p.refuse).trim() || null;
-    list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram, pillarsByTrack: Object.freeze(pillarsByTrack), location, refuse }));
+    // auto_optimize: false => job tối ưu tự động không bao giờ đổi camp của các track có Page này (chỉ qua plan → duyệt). Mặc định true.
+    const autoOptimize = p.auto_optimize ?? true;
+    if (typeof autoOptimize !== 'boolean') bad(`Page "${alias}": auto_optimize phải là true hoặc false.`);
+    list.push(Object.freeze({ alias, id, name: String(p.name ?? alias), slug: String(p.slug ?? '').trim(), instagram, pillarsByTrack: Object.freeze(pillarsByTrack), location, refuse, autoOptimize }));
   }
 
   const aliases = new Set(list.map((p) => p.alias));
@@ -152,6 +155,17 @@ export function tracksForPage(pages, alias) {
 export function pagesForTrack(pages, track) {
   const allowed = pages?.byTrack?.[track] ?? [];
   return configuredPages(pages).filter((p) => allowed.includes(p.alias));
+}
+
+/**
+ * Các track job tối ưu tự động không được đụng: track có ít nhất một Page ghi auto_optimize false
+ * (tính cả Page chưa điền page_id, để không mở nhầm khi điền sau). Hàm thuần.
+ */
+export function tracksBlockedForAuto(pages) {
+  const off = new Set((pages?.list ?? []).filter((p) => p.autoOptimize === false).map((p) => p.alias));
+  return Object.entries(pages?.byTrack ?? {})
+    .filter(([, arr]) => arr.some((a) => off.has(a)))
+    .map(([t]) => t);
 }
 
 export function defaultPage(pages) {

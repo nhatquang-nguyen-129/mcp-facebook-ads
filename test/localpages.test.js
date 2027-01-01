@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parsePages, checkPageForTrack, pagesByTrackForGuard } from '../src/pages.js';
+import { parsePages, checkPageForTrack, pagesByTrackForGuard, tracksBlockedForAuto } from '../src/pages.js';
 import { parsePostAds } from '../src/postads-config.js';
 import { buildPostAdsPlan } from '../src/core/postads.js';
 import { assertWriteAllowed } from '../src/guard/index.js';
@@ -15,9 +15,10 @@ const MAIN_PAGES = parsePages(JSON.parse(readFileSync(join(ROOT, 'rules', 'kids'
 const POST_ADS = parsePostAds(JSON.parse(readFileSync(join(ROOT, 'rules', 'kids', 'marketing', 'post-ads.json'), 'utf8')));
 
 describe('pages.json của KidsPlaza: Page tỉnh', () => {
-  test('7 Page tỉnh chạy track Local, không có Instagram, mỗi Page một tỉnh', () => {
+  test('7 Page tỉnh và Page Hồ Chí Minh chạy track Local, không có Instagram, mỗi Page một tỉnh', () => {
     const local = MAIN_PAGES.byTrack.Local;
-    assert.equal(local.length, 7);
+    assert.equal(local.length, 8);
+    assert.ok(local.includes('ho_chi_minh'));
     for (const alias of local) {
       const p = MAIN_PAGES.list.find((x) => x.alias === alias);
       assert.equal(p.instagram.mode, 'page', alias);
@@ -28,15 +29,24 @@ describe('pages.json của KidsPlaza: Page tỉnh', () => {
     assert.ok(!MAIN_PAGES.byTrack.Category.some((a) => local.includes(a)), 'Page tỉnh không chạy Category');
     assert.ok(!local.includes('kidsplaza'), 'Page chính không chạy Local');
   });
-  test('Page Hải Phòng chỉ chạy camp Local HaiPhong; Page Hồ Chí Minh luôn bị từ chối', () => {
+  test('Page Hải Phòng chỉ chạy camp Local HaiPhong; Page Hồ Chí Minh chạy camp Local HoChiMinh (chia ngành)', () => {
     assert.equal(checkPageForTrack(MAIN_PAGES, '646148702162770', 'Local', 'HaiPhong').ok, true);
     const wrong = checkPageForTrack(MAIN_PAGES, '646148702162770', 'Local', 'HaiDuong');
     assert.equal(wrong.ok, false);
     assert.match(wrong.reason, /chỉ chạy camp Local của HaiPhong/);
-    const hcm = checkPageForTrack(MAIN_PAGES, '593644964081469', 'Local', 'HoChiMinh');
-    assert.equal(hcm.ok, false);
-    assert.match(hcm.reason, /KidsPlaza Hồ Chí Minh.*người dùng tự set/);
+    assert.equal(checkPageForTrack(MAIN_PAGES, '593644964081469', 'Local', 'HoChiMinh').ok, true);
+    assert.equal(checkPageForTrack(MAIN_PAGES, '593644964081469', 'Local', 'HaiPhong').ok, false);
+    assert.equal(checkPageForTrack(MAIN_PAGES, '593644964081469', 'Category', 'SuaBot').ok, false);
     assert.equal(checkPageForTrack(MAIN_PAGES, '646148702162770', 'Category', 'SuaBot').ok, false);
+  });
+  test('camp Promotion chỉ chạy Page chính; Page tỉnh và Page Hồ Chí Minh không bao giờ vào job tự động', () => {
+    assert.deepEqual([...MAIN_PAGES.byTrack.Promotion], ['kidsplaza']);
+    assert.equal(checkPageForTrack(MAIN_PAGES, '593644964081469', 'Promotion', 'X').ok, false);
+    for (const alias of MAIN_PAGES.byTrack.Local) assert.equal(MAIN_PAGES.list.find((p) => p.alias === alias).autoOptimize, false, alias);
+    assert.equal(MAIN_PAGES.list.find((p) => p.alias === 'kidsplaza').autoOptimize, true);
+    assert.deepEqual(tracksBlockedForAuto(MAIN_PAGES), ['Local']);
+    assert.deepEqual([...POST_ADS.autoOptimize.tracks], ['Category', 'HeroSKU', 'Promotion']);
+    assert.ok(!POST_ADS.autoOptimize.tracks.some((t) => tracksBlockedForAuto(MAIN_PAGES).includes(t)));
   });
   test('mã tỉnh trong post-ads.json khớp naming AS3', () => {
     assert.equal(POST_ADS.provinceCodes.HPG.name, 'Haiphong');
@@ -52,7 +62,10 @@ describe('Guard: Page chỉ chạy pillar của mình (PAGE_PILLAR)', () => {
   test('đúng tỉnh thì qua, sai tỉnh thì chặn', () => {
     assert.doesNotThrow(() => ad('Engage|KIDS|NOR|All|2026|Dec|PPE|Local|HaiPhong|HaiPhong', '646148702162770_1'));
     assert.throws(() => ad('Engage|KIDS|NOR|All|2026|Dec|PPE|Local|HaiDuong|HaiDuong', '646148702162770_1'), (e) => e.code === 'PAGE_PILLAR');
-    assert.throws(() => ad('Engage|KIDS|SOU|All|2026|Dec|PPE|Local|HoChiMinh|HoChiMinh', '593644964081469_1'), (e) => e.code === 'PAGE_TRACK');
+    assert.doesNotThrow(() => ad('Reach|KIDS|SOU|Nutrition|2027|Jan|CPR|Local|HoChiMinh|SuaBot', '593644964081469_1'));
+    assert.throws(() => ad('Reach|KIDS|SOU|Nutrition|2027|Jan|CPR|Local|HaiPhong|SuaBot', '593644964081469_1'), (e) => e.code === 'PAGE_PILLAR');
+    assert.throws(() => ad('Reach|KIDS|NAT|Nutrition|2027|Jan|CPR|Promotion|SinhNhat|SinhNhat', '593644964081469_1'), (e) => e.code === 'PAGE_TRACK');
+    assert.doesNotThrow(() => ad('Reach|KIDS|NAT|Nutrition|2027|Jan|CPR|Promotion|SinhNhat|SinhNhat', '159267667447549_1'));
   });
 });
 

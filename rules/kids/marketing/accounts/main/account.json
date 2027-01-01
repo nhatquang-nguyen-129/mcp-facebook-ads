@@ -9,7 +9,8 @@
   "tracks": [
     "Category",
     "HeroSKU",
-    "Local"
+    "Local",
+    "Promotion"
   ],
-  "_tracks": "Mở y hệt tài khoản test khi lên prod (người dùng chốt 2026-12-25): agent tạo campaign / ad set / ad từ bài có sẵn trong Category, HeroSKU, Local; trạng thái khi tạo theo create_status; bật / tắt đối tượng có sẵn qua plan → duyệt (allow_activate)."
+  "_tracks": "Mở y hệt tài khoản test khi lên prod (người dùng chốt 2026-12-25), thêm Promotion (camp khuyến mãi của tháng, người dùng chốt 2027-01-01): agent tạo campaign / ad set / ad từ bài có sẵn trong Category, HeroSKU, Local, Promotion; trạng thái khi tạo theo create_status; bật / tắt đối tượng có sẵn qua plan → duyệt (allow_activate)."
 }

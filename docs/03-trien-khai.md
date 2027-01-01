@@ -239,7 +239,7 @@ Thử an toàn trước: `get_status`, `check`, `report`. Chưa lập plan cho t
 Mỗi sáng Cloud Scheduler chạy một **Cloud Run Job** cùng image với service. Job chạy `optimize_spend` cho track trong `auto_optimize.tracks` rồi **đổi ngay**
 ngân sách ngày các ad set theo barem, **không link duyệt** (người dùng chốt 2026-12-29, adset.md S26 e). Plan vẫn lưu Firestore làm bằng chứng
 (người lập, người duyệt ghi `scheduler:optimize`), guard chạy lại lúc gửi Meta, dừng khẩn cấp chặn, mỗi ngày chạy một lần.
-Cấu hình trong `post-ads.json` `auto_optimize`: `tracks` (chỉ tự động cho `Category`, `HeroSKU`), `lock_slack_minutes` (60). Không giới hạn số ad set hay tổng tăng; chốt chặn là barem và trần ngày `META_MAX_DAILY_BUDGET` của job.
+Cấu hình trong `post-ads.json` `auto_optimize`: `tracks` (chỉ tự động cho `Category`, `HeroSKU`, `Promotion`; Page ghi `auto_optimize: false` trong `pages.json`, như Page tỉnh, thì job bỏ mọi track có Page đó), `lock_slack_minutes` (60). Không giới hạn số ad set hay tổng tăng; chốt chặn là barem và trần ngày `META_MAX_DAILY_BUDGET` của job.
 Kết quả in từng dòng ra **Logs** của job, bằng tiếng Anh, mỗi dòng có tag `[OPTIMIZE]`; cuối log là bảng tổng kết kiểu dbt dạng pivot, các dòng bảng không gắn tag (camp chỉ ghi ở dòng đầu nhóm, ad set, trước → sau, `SUCCESS` / `SKIP` / `BLOCKED` / `ERROR` / `NOT_RUN`) và dòng `Done. SUCCESS=… TOTAL=…`. Service, connector và các tool khác không đổi.
 
 Làm trên Console, mỗi tài khoản một lần:
