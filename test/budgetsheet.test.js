@@ -30,7 +30,7 @@ import { createMemoryStore } from '../src/store/memory.js';
 import { planMarkdown, sheetPlanHtml } from '../src/core/render.js';
 import { testConfig, fakeClient, CAT } from './helpers.js';
 
-const DIR = join(PATHS.rules, 'kids', 'marketing');
+const DIR = join(PATHS.rules, 'kids', 'mkt');
 const JSON_CONF = JSON.parse(readFileSync(join(DIR, 'budget-sheet.json'), 'utf8'));
 const CONF = parseBudgetSheet(JSON_CONF);
 const NOW = Date.parse('2026-12-15T03:00:00Z'); // 10:00 ngày 15/12 giờ VN, còn 17 ngày tính cả hôm nay

@@ -1,6 +1,6 @@
 {
   "_status": "draft",
-  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kids/marketing/naming-convention.md.",
+  "_note": "BẢN NHÁP — code CHƯA đọc file này. Khi bật thực thi, guard sẽ kiểm tra lúc plan và apply. Giá trị lấy từ tab Taxonomy của file ngân sách; phải khớp rules/kids/mkt/naming-convention.md.",
   "defaults_principle": {
     "applies_to": [
       "campaign",
@@ -20,10 +20,10 @@
   },
   "version": 57,
   "company": "kids",
-  "department": "marketing",
+  "department": "mkt",
   "budget_source": {
     "type": "google_sheet",
-    "spreadsheet_title": "kids-gspread-budget-marketing-main",
+    "spreadsheet_title": "kids-gspread-budget-mkt-general",
     "month_tab_pattern": "m{MM}{YYYY}",
     "platform_filter": "Facebook",
     "row_identity": "mọi cột không phải ngân sách (initial_budget, adjusted_budget, additional_budget); khác một ô là khác dòng",
@@ -2753,7 +2753,7 @@
     }
   },
   "adset": {
-    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kids/marketing/adset.md",
+    "_todo": "tên, ngân sách tối thiểu, bài mới vào camp có sẵn — xem rules/kids/mkt/adset.md",
     "defaults": {
       "_note": "S7, S9–S15. Áp dụng khi người dùng không nói khác",
       "schedule": {
@@ -2901,7 +2901,7 @@
     }
   },
   "ad": {
-    "_todo": "xem rules/kids/marketing/ad.md",
+    "_todo": "xem rules/kids/mkt/ad.md",
     "ads_per_adset": 1
   },
   "rollout": {

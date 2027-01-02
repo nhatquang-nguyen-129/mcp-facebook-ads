@@ -2,7 +2,7 @@
 
 Toàn bộ trang này **do con người tự làm**. Token và ID tài khoản quảng cáo chỉ được đưa vào **Google Secret Manager
 qua giao diện Console**: không ghi vào repo, không gõ ở terminal, không dán vào chat với Claude.
-Page ID và Instagram ID không phải bí mật: điền thẳng vào `rules/kids/marketing/accounts/main/pages.json` (mục 3).
+Page ID và Instagram ID không phải bí mật: điền thẳng vào `rules/kids/mkt/accounts/general/pages.json` (mục 3).
 
 ## 1. Meta: app, system user và token
 
@@ -10,10 +10,10 @@ Làm cho **từng BM**, một app và một system user dùng chung cho mọi t�
 
 | Tài nguyên | BM KidsPlaza |
 |---|---|
-| App | `kids-app-mcp-ads-marketing` |
-| System user | `kids-su-mcp-ads-marketing` |
-| Secret token (GCP) | `kids_secret_marketing_facebook_token_access_main` |
-| Secret ID tài khoản (GCP) | `kids_secret_marketing_facebook_account_id_main` |
+| App | `kids-app-mcp-ads-mkt` |
+| System user | `kids-su-mcp-ads-mkt` |
+| Secret token (GCP) | `kids_secret_mkt_facebook_token_access_general` |
+| Secret ID tài khoản (GCP) | `kids_secret_mkt_facebook_account_id_general` |
 
 **Không** dùng token cá nhân hay token của ETL (`kids_secret_all_facebook_token_access_user`): đó là user token (có `public_profile`),
 gắn với một người, thiếu quyền đọc Page và nếu có `ads_management` thì ghi được trên mọi tài khoản của người đó. MCP dùng token của
@@ -87,7 +87,7 @@ Ads Manager → Billing & payments → Payment settings → *Account spending li
 ## 2. Google Cloud: project riêng
 
 1. Tạo project mới `mcp-ads-external-agent-prod`, tách khỏi project report. Môi trường test (BM dự phòng, làm trước) và prod (KidsPlaza)
-   chạy chung project này, mỗi tài khoản (`ACCOUNT=test`, `ACCOUNT=main`) có service, secret, Firestore database riêng: xem [tài liệu 03](03-trien-khai.md). Gắn billing, đặt **budget alert** (ví dụ 10 USD/tháng).
+   chạy chung project này, mỗi tài khoản (`ACCOUNT=test`, `ACCOUNT=general`) có service, secret, Firestore database riêng: xem [tài liệu 03](03-trien-khai.md). Gắn billing, đặt **budget alert** (ví dụ 10 USD/tháng).
 2. Bật API (Console → APIs & Services → Library): **Cloud Run Admin API**, **Secret Manager API**, **Google Cloud Firestore API**
    (không phải *Firestore Key Visualizer API*), **Cloud Build API**, **Artifact Registry API**, **Google Sheets API** (đọc sheet ngân sách). Lệnh tương ứng ở [tài liệu 03](03-trien-khai.md) bước 1.
 3. Firestore: mỗi tài khoản một database riêng, tạo ở [tài liệu 03](03-trien-khai.md) bước 2.
@@ -95,15 +95,15 @@ Ads Manager → Billing & payments → Payment settings → *Account spending li
 ## 3. Secret Manager
 
 Console → **Security → Secret Manager → Create secret**. Tên secret theo quy ước của các repo ETL
-`{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`; danh sách đầy đủ ở [tài liệu 03](03-trien-khai.md) bước 4. Hai secret của Meta (ví dụ `ACCOUNT=main`):
+`{COMPANY}_secret_{DEPARTMENT}_{trường}_{ACCOUNT}`; danh sách đầy đủ ở [tài liệu 03](03-trien-khai.md) bước 4. Hai secret của Meta (ví dụ `ACCOUNT=general`):
 
 | Tên secret | Giá trị |
 |---|---|
-| `kids_secret_marketing_facebook_token_access_main` | Token ở bước 1.4 (quyền ghi quảng cáo, không dùng chung token chỉ đọc của ETL) |
-| `kids_secret_marketing_facebook_account_id_main` | ID tài khoản quảng cáo, chỉ chữ số (bỏ `act_`) |
+| `kids_secret_mkt_facebook_token_access_general` | Token ở bước 1.4 (quyền ghi quảng cáo, không dùng chung token chỉ đọc của ETL) |
+| `kids_secret_mkt_facebook_account_id_general` | ID tài khoản quảng cáo, chỉ chữ số (bỏ `act_`) |
 
 Page không đặt trong Secret Manager: điền `page_id` (và `instagram_id` nếu có) của từng Page vào
-[`rules/kids/marketing/accounts/main/pages.json`](../rules/kids/marketing/accounts/main/pages.json), commit rồi deploy. Mỗi Page phải được gán cho system user ở bước 1.3.
+[`rules/kids/mkt/accounts/general/pages.json`](../rules/kids/mkt/accounts/general/pages.json), commit rồi deploy. Mỗi Page phải được gán cho system user ở bước 1.3.
 
 Sau đó cấp quyền **Secret Manager Secret Accessor** trên **từng secret** (không cấp ở mức project) cho service account của
 Cloud Run của đúng tài khoản đó (`sa-runtime-mcp-facebook-ads`), xem [tài liệu 03](03-trien-khai.md) bước 4. Không cần cấp cho tài khoản

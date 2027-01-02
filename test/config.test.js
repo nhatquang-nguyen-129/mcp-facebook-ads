@@ -11,13 +11,13 @@ import { parsePostRef } from '../src/core/readers.js';
 import { parsePages } from '../src/pages.js';
 import { TEST_PAGES } from './helpers.js';
 
-const ENV = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main', PUBLIC_URL: 'https://x.run.app/', ALLOWED_EMAILS: 'Owner@Example.com, b@example.com' };
+const ENV = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'mkt', ACCOUNT: 'general', PUBLIC_URL: 'https://x.run.app/', ALLOWED_EMAILS: 'Owner@Example.com, b@example.com' };
 const SECRETS = {
-  kids_secret_marketing_facebook_token_access_main: 'EAAGIATOKEN1234567890ABCDEFGHIJ',
-  kids_secret_marketing_facebook_account_id_main: 'act_111222333',
-  kids_secret_marketing_facebook_key_signing_main: 's'.repeat(40),
-  kids_secret_marketing_facebook_oauth_client_main: 'gsecret-123456',
-  kids_secret_marketing_budget_account_id_main: '1AbCdEfGhIjKlMnOpQrStUvWxYz',
+  kids_secret_mkt_facebook_token_access_general: 'EAAGIATOKEN1234567890ABCDEFGHIJ',
+  kids_secret_mkt_facebook_account_id_general: 'act_111222333',
+  kids_secret_mkt_facebook_key_signing_general: 's'.repeat(40),
+  kids_secret_mkt_facebook_oauth_client_general: 'gsecret-123456',
+  kids_secret_mkt_budget_account_id_general: '1AbCdEfGhIjKlMnOpQrStUvWxYz',
 };
 const fetchSecret = async (name) => {
   if (!(name in SECRETS)) throw Object.assign(new Error('not found'), { code: 5 });
@@ -29,13 +29,13 @@ describe('Secret Manager', () => {
     const asked = [];
     const s = await loadSecrets({ env: ENV, fetchSecret: async (n) => (asked.push(n), fetchSecret(n)) });
     assert.deepEqual(asked.sort(), Object.keys(SECRETS).sort());
-    assert.ok(asked.includes('kids_secret_marketing_budget_account_id_main'), 'ID sheet ngân sách theo tên người dùng đã đặt');
+    assert.ok(asked.includes('kids_secret_mkt_budget_account_id_general'), 'ID sheet ngân sách theo tên người dùng đã đặt');
     assert.equal(Object.keys(s).length, SECRET_SETS.service.length);
   });
   test('job tối ưu tự động chỉ đọc secret của job: không khoá ký, không OAuth client', async () => {
     const asked = [];
     const s = await loadSecrets({ env: ENV, role: 'job', task: 'optimize', fetchSecret: async (n) => (asked.push(n), fetchSecret(n)) });
-    assert.deepEqual(asked.sort(), ['kids_secret_marketing_budget_account_id_main', 'kids_secret_marketing_facebook_account_id_main', 'kids_secret_marketing_facebook_token_access_main']);
+    assert.deepEqual(asked.sort(), ['kids_secret_mkt_budget_account_id_general', 'kids_secret_mkt_facebook_account_id_general', 'kids_secret_mkt_facebook_token_access_general']);
     const env = { ...ENV, ALLOWED_EMAILS: '', PUBLIC_URL: '' };
     const c = buildConfig(s, env, { role: 'job' });
     assert.deepEqual([...JOBS.optimize.secrets].sort(), ['BUDGET_SHEET_ID', 'META_ACCESS_TOKEN', 'META_AD_ACCOUNT_ID']);
@@ -47,41 +47,38 @@ describe('Secret Manager', () => {
   });
   test('tên Cloud Run Job theo quy ước 7 từ của ETL và phải khớp bộ biến như tên service', () => {
     const dep = readDeployment(ENV);
-    const name = 'kids-job-marketing-facebook-main-optimize-spend-daily-sched';
+    const name = 'kids-job-mkt-facebook-general-optimize-spend-daily-sched';
     assert.equal(jobName(dep, 'optimize'), name);
     assert.ok(name.length <= 63);
     assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }, { task: 'optimize' }));
     assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }));
-    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
-    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/);
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/); // tên cũ trước 2.0.0
     assert.throws(() => jobName(dep, 'khac'), /Không có job khac/);
   });
-  test('DEPARTMENT_CODE: mã viết tắt phòng ban chỉ dùng trong tên job; secret, service, database vẫn theo DEPARTMENT', () => {
-    const dep = readDeployment({ ...ENV, DEPARTMENT_CODE: 'mkt' });
-    const name = 'kids-job-mkt-facebook-main-optimize-spend-daily-sched';
-    assert.equal(jobName(dep, 'optimize'), name);
-    assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }, { task: 'optimize' }));
-    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/);
-    assert.equal(secretName(dep, 'META_ACCESS_TOKEN'), 'kids_secret_marketing_facebook_token_access_main');
-    assert.equal(serviceName(dep), 'kids-service-mcp-facebook-ads-marketing-main');
-    assert.equal(firestoreDatabase(dep), 'kids-firestore-mcp-facebook-ads-marketing-main');
-    assert.throws(() => readDeployment({ ...ENV, DEPARTMENT_CODE: 'Mkt-1' }), /DEPARTMENT_CODE/);
+  test('tên tài khoản: từ chối tên chung chung (main…); tên job không quá 63 ký tự', () => {
+    for (const bad of ['main', 'default', 'prod', 'production', 'primary']) assert.throws(() => readDeployment({ ...ENV, ACCOUNT: bad }), /tên chung chung/);
+    assert.equal(readDeployment({ ...ENV, ACCOUNT: 'cpas' }).account, 'cpas');
+    assert.throws(() => readDeployment({ ...ENV, ACCOUNT: 'abcdefghijklmno' }), /dài quá/);
+    assert.equal(secretName(readDeployment(ENV), 'META_ACCESS_TOKEN'), 'kids_secret_mkt_facebook_token_access_general');
+    assert.equal(serviceName(readDeployment(ENV)), 'kids-service-mcp-facebook-ads-mkt-general');
+    assert.equal(firestoreDatabase(readDeployment(ENV)), 'kids-firestore-mcp-facebook-ads-mkt-general');
   });
-  test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng main', async () => {
+  test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng general', async () => {
     const asked = [];
     await loadSecrets({ env: { ...ENV, ACCOUNT: 'test' }, fetchSecret: async (n) => (asked.push(n), 'x'.repeat(40)) });
-    assert.ok(asked.every((n) => n.endsWith('_test') && n.startsWith('kids_secret_marketing_')), asked.join(','));
+    assert.ok(asked.every((n) => n.endsWith('_test') && n.startsWith('kids_secret_mkt_')), asked.join(','));
   });
   test('token đọc về được tự che trong mọi output', async () => {
     await loadSecrets({ env: ENV, fetchSecret });
-    const tok = SECRETS.kids_secret_marketing_facebook_token_access_main;
+    const tok = SECRETS.kids_secret_mkt_facebook_token_access_general;
     assert.ok(!redact(`x ${tok} y`).includes(tok));
-    assert.ok(!redact(`x ${SECRETS.kids_secret_marketing_facebook_key_signing_main}`).includes(SECRETS.kids_secret_marketing_facebook_key_signing_main));
+    assert.ok(!redact(`x ${SECRETS.kids_secret_mkt_facebook_key_signing_general}`).includes(SECRETS.kids_secret_mkt_facebook_key_signing_general));
   });
   test('thiếu secret bắt buộc => lỗi nêu tên secret; thiếu sheet ngân sách => tắt tính năng, không lỗi', async () => {
     const without = (k) => async (n) => (n === k ? fetchSecret('khong-co') : fetchSecret(n));
-    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: without('kids_secret_marketing_facebook_account_id_main') }), /kids_secret_marketing_facebook_account_id_main/);
-    const s = await loadSecrets({ env: ENV, fetchSecret: without('kids_secret_marketing_budget_account_id_main') });
+    await assert.rejects(loadSecrets({ env: ENV, fetchSecret: without('kids_secret_mkt_facebook_account_id_general') }), /kids_secret_mkt_facebook_account_id_general/);
+    const s = await loadSecrets({ env: ENV, fetchSecret: without('kids_secret_mkt_budget_account_id_general') });
     assert.equal(s.BUDGET_SHEET_ID, '');
   });
   test('secret không bắt buộc bị PERMISSION_DENIED (chưa tạo, SA chỉ có quyền từng secret) => tắt tính năng, không dừng', async () => {
@@ -108,7 +105,7 @@ describe('buildConfig', () => {
     assert.deepEqual(c.allowedEmails, ['owner@example.com', 'b@example.com']);
     assert.equal(c.maxDailyBudget, 2_000_000);
     assert.equal(c.planTtlMinutes, 5);
-    assert.equal(c.label, 'kids · marketing · main');
+    assert.equal(c.label, 'kids · mkt · general');
     assert.match(c.policyVersion, /^\d+\.\d+\.\d+\+[0-9a-f]{12}$/);
   });
   test('giá trị sai => từ chối khởi động', () => {
@@ -176,7 +173,7 @@ describe('Nhận diện bài viết', () => {
 
 describe('Logo của business', () => {
   test('rules của kids có logo PNG; thiếu => null; sai định dạng => từ chối', () => {
-    assert.ok(loadLogo('rules/kids/marketing').length > 0);
+    assert.ok(loadLogo('rules/kids/mkt').length > 0);
     const dir = mkdtempSync(joinPath(tmpdir(), 'logo-'));
     assert.equal(loadLogo(dir), null);
     mkdirSync(joinPath(dir, 'brand'));

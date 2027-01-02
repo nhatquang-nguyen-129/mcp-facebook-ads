@@ -12,8 +12,8 @@ import { parsePages } from '../src/pages.js';
 import { createMemoryStore } from '../src/store/memory.js';
 import { testConfig, fakeClient, CAT, TEST_POSTADS } from './helpers.js';
 
-const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'budget-sheet.json'), 'utf8')));
-const RAW_POSTADS = JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'post-ads.json'), 'utf8'));
+const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'mkt', 'budget-sheet.json'), 'utf8')));
+const RAW_POSTADS = JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'mkt', 'post-ads.json'), 'utf8'));
 const NOW = Date.parse('2026-12-15T00:00:00Z'); // 07:00 giờ VN
 const AUTO = { enabled: true, tracks: ['Category', 'HeroSKU', 'Promotion'], lockSlackMinutes: 60 };
 
@@ -59,7 +59,7 @@ describe('job tối ưu chi tiêu tự động: tự áp dụng', () => {
     assert.equal(plan.created_via, 'job');
     assert.equal(plan.approval.by, ACTOR);
     assert.ok(L.out.every((l) => /^\S+ \[OPTIMIZE\] /.test(l) || /^(#|-|\d)/.test(l)), L.text());
-    assert.match(L.text(), /🔄 \[OPTIMIZE\] Starting daily spend optimization for kids · marketing · main on 2026-12-15\.\.\./);
+    assert.match(L.text(), /🔄 \[OPTIMIZE\] Starting daily spend optimization for kids · mkt · general on 2026-12-15\.\.\./);
     assert.match(L.text(), /🔍 \[OPTIMIZE\] Reading campaigns.* Category, HeroSKU, Promotion\.\.\./);
     assert.match(L.text(), /📋 \[OPTIMIZE\] Proposed .*\(503\): 300\.000 ₫ → 250\.000 ₫/);
     assert.match(L.text(), /🚀 \[OPTIMIZE\] Applying plan \S+ \(1 ad set\)\.\.\./);

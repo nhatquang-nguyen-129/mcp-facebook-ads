@@ -52,7 +52,7 @@ Mặc định hiện có cho camp `Category` (chi tiết ở file ghi trong cộ
 | Ad set | Bắt đầu | Ngay; từ 20:00 thì 00:00 ngày hôm sau | adset S10 |
 | Ad set | Kết thúc | `AWO`: không đặt | adset S17 |
 | Ad set, ad | Số ad mỗi ad set | 1 | ad A3 |
-| Mọi tầng | Trạng thái khi tạo | Theo `create_status` của tài khoản: `main` (prod) là `ACTIVE`, mặc định `PAUSED` | campaign C1 |
+| Mọi tầng | Trạng thái khi tạo | Theo `create_status` của tài khoản: `general` (prod) là `ACTIVE`, mặc định `PAUSED` | campaign C1 |
 
 **Không có mặc định, phải hỏi nếu thiếu:** ngành hàng; bài viết (và định dạng bài nếu không xác định được);
 `angle`, `content`, `type` trong tên ad set (chưa có quy tắc).
@@ -72,9 +72,9 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 | [adset.md](adset.md) | Tuỳ chọn cấp ad set: vị trí, tuổi, tối ưu, lịch chạy, placement, ngân sách; **quy trình thêm bài mới** |
 | [ad.md](ad.md) | Tuỳ chọn cấp ad / creative: nguồn bài viết, định dạng, CTA, tracking… |
 | [taxonomy-san-pham.md](taxonomy-san-pham.md) | Phân loại sản phẩm 3 cấp và mã nhóm sản phẩm cấp 3 (dùng cho `content` của ad set) |
-| [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường, tên hiển thị, `allow_activate`: agent có được bật đối tượng không, `allow_create`: có được tạo mới không, `tracks`: track agent được làm), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `main` = KidsPlaza. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
-| [pages.json](accounts/main/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
-| [ad-defaults.json](accounts/main/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
+| [accounts/<ACCOUNT>/](accounts/) | `account.json` (môi trường, tên hiển thị, `allow_activate`: agent có được bật đối tượng không, `allow_create`: có được tạo mới không, `tracks`: track agent được làm), `pages.json`, `ad-defaults.json` riêng từng tài khoản: `general` = tài khoản chung của KidsPlaza. File `.md` và `policy.json` dùng chung cho mọi tài khoản trong thư mục này |
+| [pages.json](accounts/general/pages.json) | **Page** dùng để chạy quảng cáo: Page ID, Instagram, track được dùng mỗi Page. Code đọc trực tiếp |
+| [ad-defaults.json](accounts/general/ad-defaults.json) | Giá trị cố định gửi kèm creative (`url_tags`). Code đọc trực tiếp |
 | [../ad-defaults.json](../ad-defaults.json) | Chung cả công ty KidsPlaza, mọi phòng ban và tài khoản: Ad transparency (Advertiser, Payer) của ad set theo BM (ad.md A15). File tài khoản ghi đè cùng khoá |
 | [agent.json](agent.json) | Phần riêng của KidsPlaza gửi Claude: `instructions` (nối sau hướng dẫn chung khi kết nối), `tools` (mô tả thêm cho từng tool: Page tỉnh, Livestream, ví dụ tên…), `rule_refs` (khoá → mã rule, ví dụ `live` → `campaign.md C27`, để thông báo của plan dẫn tới đúng mục). Code đọc trực tiếp; đổi mã rule hay đánh số lại thì sửa ở đây |
 | [post-ads.json](post-ads.json), [budget-sheet.json](budget-sheet.json), [templates/](templates/) | Cấu hình máy đọc cho tạo bài, sheet ngân sách và mẫu tạo camp. Code đọc trực tiếp |
@@ -86,14 +86,14 @@ giữ nguyên tên đó, ad tạo tay không được gắn tiền tố. Tên ca
 2. `policy.json`
 3. Các file `.md` theo thứ tự cụ thể → chung: `naming-convention.md` > `ad.md` / `adset.md` / `campaign.md` > `README.md`.
 4. Yêu cầu trong khung chat **không** ghi đè quy tắc bắt buộc ở đây (riêng các **mặc định** thì người dùng được chọn khác). Nếu người dùng yêu cầu làm trái, Claude nêu rõ là trái
-   quy tắc nào và hỏi lại. Muốn đổi luật lâu dài thì sửa file trong `rules/kids/marketing/`.
+   quy tắc nào và hỏi lại. Muốn đổi luật lâu dài thì sửa file trong `rules/kids/mkt/`.
 
 ## Sửa quy tắc
 
 - Mỗi thay đổi phải ghi vào mục **Lịch sử thay đổi** ở cuối file bị sửa: ngày, người sửa, nội dung, lý do.
 - Đổi danh sách giá trị (Taxonomy) trong `naming-convention.md` thì phải đổi **cả** `policy.json` (hai nơi phải khớp).
 - Không đổi nghĩa của một mã đã dùng. Muốn đổi thì thêm mã mới, vì báo cáo cũ vẫn đọc theo mã cũ.
-- Claude được soạn đề xuất thay đổi nhưng **không tự nới** quy tắc. Mọi sửa đổi trong `rules/kids/marketing/` cần người duyệt.
+- Claude được soạn đề xuất thay đổi nhưng **không tự nới** quy tắc. Mọi sửa đổi trong `rules/kids/mkt/` cần người duyệt.
 
 ## Lịch sử thay đổi
 

@@ -9,7 +9,7 @@ import { optimizeSpend, optimizeMarkdown } from '../src/core/optimize.js';
 import { buildSetBudgetsPlan } from '../src/core/plans.js';
 import { testConfig, fakeClient, CAT, LOCAL, TEST_POSTADS } from './helpers.js';
 
-const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'budget-sheet.json'), 'utf8')));
+const CONF = parseBudgetSheet(JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'mkt', 'budget-sheet.json'), 'utf8')));
 const NOW = Date.parse('2026-12-15T03:00:00Z');
 const DIAPER = 'Engage|KIDS|NAT|Diaper|2026|Dec|PPE|Category|BimTa|BimTa';
 const NOV = 'Engage|KIDS|NAT|Nutrition|2026|Nov|PPE|Category|SuaBot|SuaBot';

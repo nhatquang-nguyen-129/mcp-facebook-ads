@@ -11,7 +11,7 @@ import { parseAccount, parsePages } from '../src/pages.js';
 import { guardConfig, PATHS } from '../src/config.js';
 import { testConfig, CAT } from './helpers.js';
 
-const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
+const DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'mkt');
 const CONFIG = parseBudgetSheet(JSON.parse(readFileSync(join(DIR, 'budget-sheet.json'), 'utf8')));
 const HEAD = ['platform', 'objective', 'budget_group', 'region', 'category_level_1', 'month', 'optimization', 'track', 'pillar', 'group', 'initial_budget', 'adjusted_budget', 'additional_budget'];
 const R = (o) => HEAD.map((h) => ({ platform: 'Facebook', budget_group: 'KIDS', region: 'NAT', month: '2026-12', initial_budget: 5000000, adjusted_budget: '', additional_budget: '', ...o })[h]);
@@ -92,7 +92,7 @@ describe('trackSuggestion, read_post, plan_post_ads', () => {
     assert.ok(plan.notes.some((n) => /Track HeroSKU: bài nhắc Hoppi/.test(n)));
   });
 
-  test('tài khoản không khai báo tracks (main) vẫn chỉ Category: camp HeroSKU bị chặn', async () => {
+  test('tài khoản không khai báo tracks vẫn chỉ Category: camp HeroSKU bị chặn', async () => {
     const main = testConfig({ allowCreate: true, postAds: postAds(), pages });
     assert.deepEqual(guardConfig(main).scope.tracks, ['Category']);
     await assert.rejects(buildPostAdsPlan(client(post('Hoppi')), main, { post: '999888_1', campaignName: HOPPI, adsetName: ADSET, budgetLookup, now: NOW }), /HeroSKU/);

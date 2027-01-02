@@ -5,7 +5,7 @@ import { parsePages, loadPages, loadAdDefaults, parseAdDefaults, configuredPages
 import { PATHS } from '../src/config.js';
 import { join } from 'node:path';
 
-const MAIN = join(PATHS.rules, 'kids', 'marketing', 'accounts', 'main');
+const MAIN = join(PATHS.rules, 'kids', 'mkt', 'accounts', 'general');
 import { TEST_PAGES } from './helpers.js';
 
 const ig = { mode: 'page' };

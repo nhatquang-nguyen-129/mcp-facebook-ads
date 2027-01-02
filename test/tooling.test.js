@@ -16,8 +16,8 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CFG = { accountId: '111222333', pages: TEST_PAGES, adDefaults: TEST_AD_DEFAULTS, apiVersion: 'v24.0', policyVersion: 'test', maxDailyBudget: 2_000_000, namePrefix: '[AI]', scope: { tracks: null, fields: null, create: true }, postAds: TEST_POSTADS };
 
 describe('Template tin-nhan-chi-nhanh', () => {
-  const tpl = JSON.parse(readFileSync(join(ROOT, 'rules/kids/marketing/templates/tin-nhan-chi-nhanh.json'), 'utf8'));
-  const vars = JSON.parse(readFileSync(join(ROOT, 'rules/kids/marketing/templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
+  const tpl = JSON.parse(readFileSync(join(ROOT, 'rules/kids/mkt/templates/tin-nhan-chi-nhanh.json'), 'utf8'));
+  const vars = JSON.parse(readFileSync(join(ROOT, 'rules/kids/mkt/templates/tin-nhan-chi-nhanh.vars.example.json'), 'utf8'));
   // Template gốc đặt tên camp tự do (không ra track) nên guard chặn lệnh tạo ad; các test khác dùng bản đổi tên camp theo quy ước Category.
   const tplCat = structuredClone(tpl);
   tplCat.ops.find((o) => o.edge === 'campaigns').params.name = CAT;
@@ -105,9 +105,9 @@ describe('analyze', () => {
 });
 
 describe('loadTemplate đọc template trong thư mục rule của business', () => {
-  test('rules/kids/marketing/templates có template; thư mục khác không có; tên lạ bị chặn', async () => {
+  test('rules/kids/mkt/templates có template; thư mục khác không có; tên lạ bị chặn', async () => {
     const { loadTemplate } = await import('../src/core/plans.js');
-    const dir = join(ROOT, 'rules', 'kids', 'marketing');
+    const dir = join(ROOT, 'rules', 'kids', 'mkt');
     assert.ok(loadTemplate('tin-nhan-chi-nhanh', dir).ops);
     assert.throws(() => loadTemplate('tin-nhan-chi-nhanh', join(ROOT, 'rules')), /Không có template/);
     assert.throws(() => loadTemplate('../x', dir), /a-z/);

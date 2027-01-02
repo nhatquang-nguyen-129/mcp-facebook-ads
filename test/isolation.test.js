@@ -14,36 +14,36 @@ import { testConfig, fakeClient } from './helpers.js';
 import { loadAdDefaults, mergeAdDefaults } from '../src/pages.js';
 
 const secrets = { META_ACCESS_TOKEN: 't'.repeat(20), META_AD_ACCOUNT_ID: 'act_111222333', OAUTH_SIGNING_KEY: 's'.repeat(40) };
-const env = (over) => ({ COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main', PUBLIC_URL: 'https://x.run.app', ALLOWED_EMAILS: 'a@example.com', ...over });
+const env = (over) => ({ COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'mkt', ACCOUNT: 'general', PUBLIC_URL: 'https://x.run.app', ALLOWED_EMAILS: 'a@example.com', ...over });
 
 describe('Chọn rule theo biến môi trường', () => {
   test('thư mục rule ghép đúng từ COMPANY / DEPARTMENT / ACCOUNT', () => {
-    const r = rulePaths('/r', { company: 'acme', department: 'sales', account: 'main' });
+    const r = rulePaths('/r', { company: 'acme', department: 'sales', account: 'general' });
     assert.equal(r.dir, join('/r', 'acme', 'sales'));
-    assert.equal(r.accountDir, join('/r', 'acme', 'sales', 'accounts', 'main'));
+    assert.equal(r.accountDir, join('/r', 'acme', 'sales', 'accounts', 'general'));
   });
   test('biến môi trường không đi ra ngoài thư mục của mình được (../, /, chữ hoa)', () => {
-    for (const bad of ['../kids', 'kids/marketing', 'Kids', 'kids-x', '']) {
+    for (const bad of ['../kids', 'kids/mkt', 'Kids', 'kids-x', '']) {
       assert.throws(() => readDeployment(env({ COMPANY: bad })), /COMPANY/, bad);
       assert.throws(() => readDeployment(env({ DEPARTMENT: bad })), /DEPARTMENT/, bad);
     }
   });
   test('công ty hoặc phòng ban chưa có rule => từ chối khởi động, không lấy rule KidsPlaza', () => {
-    assert.throws(() => buildConfig(secrets, env({ COMPANY: 'acme' })), /rules\/acme\/marketing.*không dùng rule của business khác/);
+    assert.throws(() => buildConfig(secrets, env({ COMPANY: 'acme' })), /rules\/acme\/mkt.*không dùng rule của business khác/);
     assert.throws(() => buildConfig(secrets, env({ DEPARTMENT: 'sales' })), /rules\/kids\/sales/);
     assert.throws(() => buildConfig(secrets, env({ ACCOUNT: 'khac' })), /accounts\/khac/);
   });
   test('đủ thư mục thì cfg chỉ trỏ vào rule của chính nó', () => {
     const c = buildConfig(secrets, env());
-    assert.equal(c.rules.dir, join(PATHS.rules, 'kids', 'marketing'));
-    assert.equal(c.label, 'kids · marketing · main');
+    assert.equal(c.rules.dir, join(PATHS.rules, 'kids', 'mkt'));
+    assert.equal(c.label, 'kids · mkt · general');
   });
   test('assertRuleDirs kiểm tra cả thư mục tài khoản', () => {
     const root = mkdtempSync(join(tmpdir(), 'rules-'));
     mkdirSync(join(root, 'acme', 'sales'), { recursive: true });
-    const dep = { company: 'acme', department: 'sales', account: 'main' };
-    assert.throws(() => assertRuleDirs(rulePaths(root, dep), dep), /accounts\/main/);
-    mkdirSync(join(root, 'acme', 'sales', 'accounts', 'main'), { recursive: true });
+    const dep = { company: 'acme', department: 'sales', account: 'general' };
+    assert.throws(() => assertRuleDirs(rulePaths(root, dep), dep), /accounts\/general/);
+    mkdirSync(join(root, 'acme', 'sales', 'accounts', 'general'), { recursive: true });
     assertRuleDirs(rulePaths(root, dep), dep);
   });
 });
@@ -52,13 +52,13 @@ describe('Phiên bản rule gắn với business', () => {
   test('cùng nội dung rule ở hai business => phiên bản khác nhau', () => {
     const root = mkdtempSync(join(tmpdir(), 'rules-'));
     for (const c of ['aaa', 'bbb']) {
-      mkdirSync(join(root, c, 'marketing'), { recursive: true });
-      writeFileSync(join(root, c, 'marketing', 'campaign.md'), 'giống nhau');
+      mkdirSync(join(root, c, 'mkt'), { recursive: true });
+      writeFileSync(join(root, c, 'mkt', 'campaign.md'), 'giống nhau');
     }
-    const a = policyVersion(join(root, 'aaa', 'marketing'), root);
-    const b = policyVersion(join(root, 'bbb', 'marketing'), root);
+    const a = policyVersion(join(root, 'aaa', 'mkt'), root);
+    const b = policyVersion(join(root, 'bbb', 'mkt'), root);
     assert.notEqual(a, b);
-    assert.equal(a, policyVersion(join(root, 'aaa', 'marketing'), root));
+    assert.equal(a, policyVersion(join(root, 'aaa', 'mkt'), root));
   });
 });
 
@@ -68,20 +68,20 @@ describe('Rule chung của công ty (rules/{COMPANY}/ad-defaults.json)', () => {
   const acct = { creative: { url_tags: 'a=1' } };
   const tree = () => {
     const root = mkdtempSync(join(tmpdir(), 'rules-'));
-    for (const [c, d] of [['aaa', 'marketing'], ['aaa', 'sales'], ['bbb', 'marketing']]) {
-      mkdirSync(join(root, c, d, 'accounts', 'main'), { recursive: true });
-      writeFileSync(join(root, c, d, 'accounts', 'main', 'ad-defaults.json'), JSON.stringify(acct));
+    for (const [c, d] of [['aaa', 'mkt'], ['aaa', 'sales'], ['bbb', 'mkt']]) {
+      mkdirSync(join(root, c, d, 'accounts', 'general'), { recursive: true });
+      writeFileSync(join(root, c, d, 'accounts', 'general', 'ad-defaults.json'), JSON.stringify(acct));
     }
     writeFileSync(join(root, 'aaa', 'ad-defaults.json'), JSON.stringify(ident(ID)));
     return root;
   };
-  const load = (root, c, d) => { const r = rulePaths(root, { company: c, department: d, account: 'main' }); return loadAdDefaults(r.accountDir, r.companyDir); };
+  const load = (root, c, d) => { const r = rulePaths(root, { company: c, department: d, account: 'general' }); return loadAdDefaults(r.accountDir, r.companyDir); };
   test('mọi phòng ban của công ty đều nhận danh tính chung, công ty khác thì không', () => {
     const root = tree();
-    assert.deepEqual({ ...load(root, 'aaa', 'marketing').regulationIdentities }, ID);
+    assert.deepEqual({ ...load(root, 'aaa', 'mkt').regulationIdentities }, ID);
     assert.deepEqual({ ...load(root, 'aaa', 'sales').regulationIdentities }, ID);
     assert.equal(load(root, 'aaa', 'sales').urlTags, 'a=1');
-    assert.equal(load(root, 'bbb', 'marketing').regulationIdentities, null);
+    assert.equal(load(root, 'bbb', 'mkt').regulationIdentities, null);
   });
   test('tài khoản khai báo cùng khoá thì ghi đè của công ty; khoá khác giữ nguyên', () => {
     const m = mergeAdDefaults({ ...ident(ID), creative: { url_tags: 'co=1' } }, { ...ident({ universal_beneficiary: '222' }), ad: { tracking_specs: null } });
@@ -91,7 +91,7 @@ describe('Rule chung của công ty (rules/{COMPANY}/ad-defaults.json)', () => {
   });
   test('đổi file chung của công ty thì đổi phiên bản rule', () => {
     const root = tree();
-    const v = (c) => policyVersion(join(root, c, 'marketing'), root, join(root, c));
+    const v = (c) => policyVersion(join(root, c, 'mkt'), root, join(root, c));
     const a = v('aaa');
     writeFileSync(join(root, 'aaa', 'ad-defaults.json'), JSON.stringify(ident({ universal_beneficiary: '333' })));
     assert.notEqual(v('aaa'), a);
@@ -110,7 +110,7 @@ describe('Plan chỉ chạy ở đúng service đã lập', () => {
     const client = fakeClient(cfg);
     const rec = await savePlan(store, cfg, await buildSetBudgetPlan(client, cfg, '555', '1.100.000'), { requestedBy: 'owner@example.com' });
     await approvePlan(store, rec.plan_id, { by: 'owner@example.com', sha256: rec.sha256 });
-    const other = { ...cfg, label: 'acme · marketing · main' };
+    const other = { ...cfg, label: 'acme · mkt · general' };
     await assert.rejects(applyPlan(store, client, other, rec.plan_id), (e) => e instanceof GuardError && e.code === 'PLAN_CONTEXT');
     assert.equal(client.posts.length, 0);
   });
@@ -137,7 +137,7 @@ describe('Code không tự chọn thư mục rule', () => {
   test('src không gắn cứng tên công ty hay phòng ban', () => {
     for (const f of files) {
       const s = readFileSync(f, 'utf8').replace(/^\s*(\/\/|\*|\/\*\*).*$/gm, '');
-      assert.ok(!/['"`](kids|kidsplaza|marketing)['"`]/i.test(s), f);
+      assert.ok(!/['"`](kids|kidsplaza|mkt)['"`]/i.test(s), f);
     }
   });
 });
