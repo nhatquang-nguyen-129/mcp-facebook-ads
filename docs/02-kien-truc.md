@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.10.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_2x`, version `2.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -16,7 +16,7 @@
   Code không gắn cứng tên, track, mã rule hay mô tả tool của business nào: phần đó nằm trong `agent.json` (hướng dẫn và mô tả tool nối thêm, `rule_refs` cho mã rule;
   code chỉ ghi khoá `{rule:<khoá>}`, không có mã thì bỏ trống), `post-ads.json` (cấu trúc tên campaign, vị trí track), `account.json` (track được làm) và `templates/`.
   Rule chọn duy nhất theo biến môi trường: `rules/{COMPANY}/{DEPARTMENT}` + `accounts/{ACCOUNT}`, cộng các file nằm thẳng trong `rules/{COMPANY}/` dùng chung cả công ty (ví dụ `ad-defaults.json`: Ad transparency đi theo Business Manager; file tài khoản ghi đè cùng khoá). Không có thư mục thì service từ chối khởi động (không có rule mặc định, không mượn rule business khác);
-  `policy_version` băm cả đường dẫn `{COMPANY}/{DEPARTMENT}`; plan ghi `context` (`kids · marketing · main`) và apply từ chối plan của ngữ cảnh khác (`PLAN_CONTEXT`). Test: `test/isolation.test.js`.
+  `policy_version` băm cả đường dẫn `{COMPANY}/{DEPARTMENT}`; plan ghi `context` (`kids · mkt · general`) và apply từ chối plan của ngữ cảnh khác (`PLAN_CONTEXT`). Test: `test/isolation.test.js`.
 
 Không nằm trong phạm vi v2: mở rộng quyền ngoài mục Phạm vi của `CLAUDE.md` (thanh toán, tài khoản, Business Manager, đăng bài,
 nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn áp dụng, và giờ được guard thực thi.
@@ -57,7 +57,7 @@ nhắn tin vẫn cấm). Giai đoạn 1 KidsPlaza (chỉ camp `Category`) vẫn 
 
 | Mục | Giá trị đề xuất | Ghi chú |
 |---|---|---|
-| Project | `mcp-ads-external-agent-prod` (mới, tách khỏi project report). Mỗi tài khoản (`ACCOUNT=test` BM dự phòng, `ACCOUNT=main` KidsPlaza) có service, secret, Firestore database, service account riêng, tên ghép từ biến môi trường như các repo ETL (tài liệu 03) | Tách mức rủi ro, phân quyền, log, chi phí; thử trên BM dự phòng trước |
+| Project | `mcp-ads-external-agent-prod` (mới, tách khỏi project report). Mỗi tài khoản (`ACCOUNT=test` BM dự phòng, `ACCOUNT=general` KidsPlaza) có service, secret, Firestore database, service account riêng, tên ghép từ biến môi trường như các repo ETL (tài liệu 03) | Tách mức rủi ro, phân quyền, log, chi phí; thử trên BM dự phòng trước |
 | Vùng | `asia-southeast1` (Singapore) | Gần Việt Nam nhất có đủ Cloud Run, Firestore |
 | Billing | Gắn tài khoản billing hiện có, đặt **budget alert** riêng (ví dụ 10 USD/tháng) | Cảnh báo chi phí GCP, không liên quan ngân sách ads |
 
@@ -106,7 +106,7 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 
 ### 3.5 Deploy
 
-- Giống ETL: Cloud Build theo push lên `branch_1x` → test → build image `mcp-facebook-ads/v{version}` → Artifact Registry. Deploy làm tay
+- Giống ETL: Cloud Build theo push lên `branch_2x` → test → build image `mcp-facebook-ads/v{version}` → Artifact Registry. Deploy làm tay
   cho từng tài khoản (`gcloud run deploy` với bộ biến môi trường của tài khoản).
 - Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = version + băm thư mục rule, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
@@ -127,7 +127,7 @@ Plan v2 là **một document trong Firestore** thay cho file JSON + `plans/.inde
 {
   "plan_id": "pl_20261222T0915_7f3a",          // do server sinh, không đoán được
   "schema_version": 2,
-  "context": "kids · marketing · main",           // ngữ cảnh của service (COMPANY · DEPARTMENT · ACCOUNT)
+  "context": "kids · mkt · general",           // ngữ cảnh của service (COMPANY · DEPARTMENT · ACCOUNT)
   "policy_version": "1.0.0+3f9a0c1d2e4b",        // version + băm thư mục rule của image đã kiểm tra plan
   "account_id": "…",                             // act_ id, đối chiếu với biến môi trường lúc apply
   "action": "set-budget",

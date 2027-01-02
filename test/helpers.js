@@ -27,14 +27,14 @@ export const CAT = 'Engage|KIDS|NAT|Nutrition|2026|Dec|PPE|Category|SuaBot|SuaBo
 export const LOCAL = 'Engage|KIDS|SOU|Nutrition|2026|Dec|PPE|Local|HoChiMinh|SuaBot';
 
 /** post-ads.json thật của KidsPlaza (cấu trúc tên campaign, objective…), mã tỉnh để trống. */
-export const TEST_POSTADS = loadPostAds(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'marketing', account: 'main' }).dir);
+export const TEST_POSTADS = loadPostAds(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'mkt', account: 'general' }).dir);
 /** Cấu trúc tên campaign của KidsPlaza (track ở vị trí 7, pillar 8, đuôi cũ |AI) cho test gọi guard trực tiếp. */
 /** agent.json thật của KidsPlaza (mã rule trong thông báo, mô tả tool thêm). */
-export const TEST_AGENT = loadAgent(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'marketing', account: 'main' }).dir);
+export const TEST_AGENT = loadAgent(rulePaths(PATHS.rules, { company: 'kids', project: 'p', department: 'mkt', account: 'general' }).dir);
 export const TEST_NAME_SHAPE = Object.freeze({ segments: 10, track: 7, pillar: 8, legacySuffix: 'AI' });
 
-/** Ngữ cảnh giả: KidsPlaza (kids · marketing · main), đọc rule thật trong rules/kids/marketing. */
-export const TEST_DEPLOYMENT = Object.freeze({ company: 'kids', project: 'mcp-test-project', department: 'marketing', account: 'main' });
+/** Ngữ cảnh giả: KidsPlaza (kids · mkt · general), đọc rule thật trong rules/kids/mkt. */
+export const TEST_DEPLOYMENT = Object.freeze({ company: 'kids', project: 'mcp-test-project', department: 'mkt', account: 'general' });
 
 export function testConfig(over = {}) {
   return {

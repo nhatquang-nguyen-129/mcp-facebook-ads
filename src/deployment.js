@@ -10,6 +10,8 @@ const PRODUCT = 'mcp-facebook-ads';
 const PLATFORM = 'facebook'; // từ thứ 2 trong tên job theo quy ước ETL
 const MAX_SERVICE_LEN = 49; // giới hạn tên service Cloud Run
 const MAX_DATABASE_LEN = 63; // giới hạn tên Firestore database
+const MAX_JOB_LEN = 63; // giới hạn tên Cloud Run Job
+const GENERIC_ACCOUNTS = Object.freeze(['main', 'default', 'prod', 'production', 'primary']);
 
 /** Đọc và kiểm tra COMPANY, PROJECT, DEPARTMENT, ACCOUNT (bắt buộc cả bốn). */
 export function readDeployment(env = process.env) {
@@ -22,16 +24,22 @@ export function readDeployment(env = process.env) {
   const dep = {
     company: get('COMPANY', PART_RE, 'chữ thường và số, bắt đầu bằng chữ, ví dụ kids'),
     project: get('PROJECT', PROJECT_RE, 'ID project GCP'),
-    department: get('DEPARTMENT', PART_RE, 'chữ thường và số, ví dụ marketing'),
-    account: get('ACCOUNT', PART_RE, 'chữ thường và số, ví dụ main hoặc test'),
+    department: get('DEPARTMENT', PART_RE, 'chữ thường và số, viết tắt, ví dụ mkt'),
+    account: get('ACCOUNT', PART_RE, 'chữ thường và số, theo mục đích của tài khoản, ví dụ general, cpas hoặc test'),
   };
+  // Tên tài khoản theo mục đích chính (người dùng chốt 2027-01-02): tên chung chung dễ nhầm khi có thêm tài khoản (ví dụ cpas) thì từ chối.
+  if (GENERIC_ACCOUNTS.includes(dep.account)) problems.push(`ACCOUNT="${dep.account}" (tên chung chung, đặt theo mục đích của tài khoản, ví dụ general, cpas)`);
   if (problems.length) throw new Error(`Thiếu hoặc sai biến môi trường: ${problems.join('; ')}. Từ chối khởi động.`);
   const service = serviceName(dep);
   if (service.length > MAX_SERVICE_LEN) throw new Error(`Tên service ${service} dài quá ${MAX_SERVICE_LEN} ký tự: rút ngắn DEPARTMENT hoặc ACCOUNT.`);
+  for (const t of Object.keys(JOBS)) {
+    const job = jobName(dep, t);
+    if (job.length > MAX_JOB_LEN) throw new Error(`Tên job ${job} dài quá ${MAX_JOB_LEN} ký tự: rút ngắn DEPARTMENT hoặc ACCOUNT.`);
+  }
   return Object.freeze(dep);
 }
 
-/** "kids · marketing · main": nhãn hiển thị trong kết quả tool, bảng plan, trang duyệt. */
+/** "kids · mkt · general": nhãn hiển thị trong kết quả tool, bảng plan, trang duyệt. */
 export function deploymentLabel(dep) {
   return `${dep.company} · ${dep.department} · ${dep.account}`;
 }
@@ -58,8 +66,8 @@ export const SECRET_SETS = Object.freeze({
 
 /**
  * Các Cloud Run Job (cùng image với service, Cloud Scheduler gọi). Tên theo quy ước 7 từ của các job ETL (người dùng chốt 2026-12-29):
- * {COMPANY}-job-{DEPARTMENT}-{nền tảng}-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}, ví dụ kids-job-marketing-facebook-main-optimize-spend-daily-sched.
- * Phòng ban ghi đúng DEPARTMENT, không có mã viết tắt riêng (người dùng chốt 2026-12-29: chỉ một biến).
+ * {COMPANY}-job-{DEPARTMENT}-{nền tảng}-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}, ví dụ kids-job-mkt-facebook-general-optimize-spend-daily-sched.
+ * DEPARTMENT là mã viết tắt (mkt), dùng chung cho mọi tên tài nguyên (người dùng chốt 2027-01-02).
  * Mỗi việc một job: giờ chạy, công tắc Pause, log và quyền tách riêng. secrets: chỉ các secret job đó đọc (service account của job chỉ được cấp đúng chúng).
  */
 export const JOBS = Object.freeze({

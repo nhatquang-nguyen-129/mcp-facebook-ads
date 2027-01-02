@@ -11,7 +11,7 @@ import { guardConfig, PATHS } from '../src/config.js';
 import { GuardError } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
 
-const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'marketing');
+const RULES_TEST_DIR = join(PATHS.root ?? join(PATHS.rules, '..'), 'rules', 'kids', 'mkt');
 const rawPostAds = () => JSON.parse(readFileSync(join(RULES_TEST_DIR, 'post-ads.json'), 'utf8'));
 
 /** post-ads.json của rules, điền mã tỉnh giả 1001, 1002… */
@@ -462,10 +462,10 @@ describe('Advantage+ audience và placements: mặc định của rule, người
 describe('Ad transparency (ad.md A15)', () => {
   const ID = { universal_beneficiary: '1234567890', universal_payer: '1234567890' };
   const withId = (over = {}) =>
-    parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'main', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
+    parseAdDefaults({ ...JSON.parse(readFileSync(join(RULES_TEST_DIR, 'accounts', 'general', 'ad-defaults.json'), 'utf8')), adset: { regional_regulation_identities: { required: false, default: ID, label: 'KIDS PLAZA JOINT STOCK COMPANY', ...over } } });
 
   test('rule thật: Advertiser và Payer là danh tính đã xác minh của KIDS PLAZA, có nhãn để hiện', () => {
-    const d = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'main'), join(RULES_TEST_DIR, '..'));
+    const d = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'general'), join(RULES_TEST_DIR, '..'));
     assert.deepEqual({ ...d.regulationIdentities }, { universal_beneficiary: '252044718520819', universal_payer: '252044718520819' });
     assert.deepEqual([...d.regulatedCategories], ['VOLUNTARY_VERIFICATION']);
     assert.equal(d.regulationIdentitiesLabel, 'KIDS PLAZA JOINT STOCK COMPANY');
@@ -508,7 +508,7 @@ describe('Ad transparency (ad.md A15)', () => {
   });
   test('diện VOLUNTARY_VERIFICATION: gửi kèm, trang duyệt hiện, guard chỉ nhận đúng giá trị trong rule', async () => {
     const { assertWriteAllowed } = await import('../src/guard/index.js');
-    const real = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'main'), join(RULES_TEST_DIR, '..'));
+    const real = loadAdDefaults(join(RULES_TEST_DIR, 'accounts', 'general'), join(RULES_TEST_DIR, '..'));
     const s = setup({ over: { adDefaults: real } });
     const plan = await build(s);
     const op = plan.ops.find((o) => o.ref === 'adset');

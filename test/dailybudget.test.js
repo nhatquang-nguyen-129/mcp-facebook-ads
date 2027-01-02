@@ -11,7 +11,7 @@ import { createMemoryStore } from '../src/store/memory.js';
 import { PATHS } from '../src/config.js';
 import { testConfig, CAT } from './helpers.js';
 
-const raw = () => JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'marketing', 'post-ads.json'), 'utf8'));
+const raw = () => JSON.parse(readFileSync(join(PATHS.rules, 'kids', 'mkt', 'post-ads.json'), 'utf8'));
 function postAds(mut) {
   const j = raw();
   let n = 1000;

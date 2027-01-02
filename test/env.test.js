@@ -12,36 +12,36 @@ import { createMemoryStore } from '../src/store/memory.js';
 import { sessionCookie, SESSION_COOKIE } from '../src/web/pages.js';
 import { testConfig, fakeClient, fakeGoogle } from './helpers.js';
 
-const DEP = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'marketing', ACCOUNT: 'main' };
+const DEP = { COMPANY: 'kids', PROJECT: 'mcp-test-project', DEPARTMENT: 'mkt', ACCOUNT: 'general' };
 const ENV = { ...DEP, PUBLIC_URL: 'https://x.run.app', ALLOWED_EMAILS: 'a@example.com' };
 const SECRET_VALUES = { META_ACCESS_TOKEN: 't'.repeat(20), META_AD_ACCOUNT_ID: '111222333', OAUTH_SIGNING_KEY: 's'.repeat(40) };
-const accountDir = (a) => join(PATHS.rules, 'kids', 'marketing', 'accounts', a);
+const accountDir = (a) => join(PATHS.rules, 'kids', 'mkt', 'accounts', a);
 
 describe('Ngữ cảnh triển khai', () => {
   test('đủ bốn biến, tên tài nguyên ghép đúng quy ước', () => {
     const d = readDeployment(DEP);
-    assert.equal(secretName(d, 'BUDGET_SHEET_ID'), 'kids_secret_marketing_budget_account_id_main');
-    assert.equal(secretName(d, 'META_ACCESS_TOKEN'), 'kids_secret_marketing_facebook_token_access_main');
-    assert.equal(serviceName(d), 'kids-service-mcp-facebook-ads-marketing-main');
-    assert.equal(firestoreDatabase(d), 'kids-firestore-mcp-facebook-ads-marketing-main');
-    assert.equal(rulePaths(PATHS.rules, d).accountDir, accountDir('main'));
-    for (const k of Object.keys(SECRETS)) assert.match(secretName(d, k), /^kids_secret_marketing_[a-z_]+_main$/);
+    assert.equal(secretName(d, 'BUDGET_SHEET_ID'), 'kids_secret_mkt_budget_account_id_general');
+    assert.equal(secretName(d, 'META_ACCESS_TOKEN'), 'kids_secret_mkt_facebook_token_access_general');
+    assert.equal(serviceName(d), 'kids-service-mcp-facebook-ads-mkt-general');
+    assert.equal(firestoreDatabase(d), 'kids-firestore-mcp-facebook-ads-mkt-general');
+    assert.equal(rulePaths(PATHS.rules, d).accountDir, accountDir('general'));
+    for (const k of Object.keys(SECRETS)) assert.match(secretName(d, k), /^kids_secret_mkt_[a-z_]+_general$/);
     // Đúng 7 phần như các repo ETL: {COMPANY}_secret_{DEPARTMENT}_{nền tảng}_{trường 1}_{trường 2}_{ACCOUNT}
     for (const k of Object.keys(SECRETS)) assert.equal(secretName(d, k).split('_').length, 7, secretName(d, k));
-    assert.equal(secretName(d, 'META_ACCESS_TOKEN'), 'kids_secret_marketing_facebook_token_access_main');
-    assert.equal(secretName(d, 'GOOGLE_OAUTH_CLIENT_SECRET'), 'kids_secret_marketing_facebook_oauth_client_main');
+    assert.equal(secretName(d, 'META_ACCESS_TOKEN'), 'kids_secret_mkt_facebook_token_access_general');
+    assert.equal(secretName(d, 'GOOGLE_OAUTH_CLIENT_SECRET'), 'kids_secret_mkt_facebook_oauth_client_general');
   });
   test('thiếu hoặc sai biến => từ chối khởi động', () => {
     for (const k of Object.keys(DEP)) assert.throws(() => readDeployment({ ...DEP, [k]: '' }), new RegExp(k));
     assert.throws(() => readDeployment({ ...DEP, COMPANY: 'Kids' }), /COMPANY/);
-    assert.throws(() => readDeployment({ ...DEP, ACCOUNT: '../main' }), /ACCOUNT/);
+    assert.throws(() => readDeployment({ ...DEP, ACCOUNT: '../general' }), /ACCOUNT/);
     assert.throws(() => readDeployment({ ...DEP, DEPARTMENT: 'mar_keting' }), /DEPARTMENT/);
     assert.throws(() => readDeployment({ ...DEP, DEPARTMENT: 'a'.repeat(30) }), /dài quá/);
   });
   test('trên Cloud Run: tên service phải khớp bộ biến', () => {
-    assert.equal(checkEnvironment({ ...DEP, K_SERVICE: 'kids-service-mcp-facebook-ads-marketing-main' }).account, 'main');
-    assert.throws(() => checkEnvironment({ ...DEP, K_SERVICE: 'kids-service-mcp-facebook-ads-marketing-test' }), /không khớp/);
-    assert.throws(() => checkEnvironment({ ...DEP, ACCOUNT: 'test', K_SERVICE: 'kids-service-mcp-facebook-ads-marketing-main' }), /không khớp/);
+    assert.equal(checkEnvironment({ ...DEP, K_SERVICE: 'kids-service-mcp-facebook-ads-mkt-general' }).account, 'general');
+    assert.throws(() => checkEnvironment({ ...DEP, K_SERVICE: 'kids-service-mcp-facebook-ads-mkt-test' }), /không khớp/);
+    assert.throws(() => checkEnvironment({ ...DEP, ACCOUNT: 'test', K_SERVICE: 'kids-service-mcp-facebook-ads-mkt-general' }), /không khớp/);
     assert.throws(() => buildConfig(SECRET_VALUES, { ...ENV, K_SERVICE: 'meta-ads-agent' }), /Từ chối khởi động/);
   });
   test('ACCOUNT chưa có thư mục rule => từ chối khởi động', () => {
@@ -49,14 +49,14 @@ describe('Ngữ cảnh triển khai', () => {
   });
 });
 
-describe('Tài khoản main', () => {
-  test('main: prod, đọc rule của KidsPlaza thật', () => {
+describe('Tài khoản general', () => {
+  test('general: prod, đọc rule của KidsPlaza thật', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.environment, 'prod');
     assert.ok(c.pages.list.some((p) => p.alias === 'kidsplaza'));
     assert.ok(c.adDefaults.trackingSpecs);
   });
-  test('main mở như tài khoản test cũ thêm Promotion: tạo mới trong Category, HeroSKU, Local, Promotion; được bật qua plan', () => {
+  test('general mở như tài khoản test cũ thêm Promotion: tạo mới trong Category, HeroSKU, Local, Promotion; được bật qua plan', () => {
     const c = buildConfig(SECRET_VALUES, ENV);
     assert.equal(c.allowCreate, true);
     assert.equal(c.allowActivate, true);
@@ -82,13 +82,13 @@ describe('Nhãn ngữ cảnh', () => {
   });
   test('hướng dẫn gửi Claude nêu ngữ cảnh cố định, người dùng không cần nói trong chat', () => {
     const t = instructions(testConfig());
-    assert.match(t, /kids · marketing · main/);
+    assert.match(t, /kids · mkt · general/);
     assert.match(t, /không đổi được qua chat/);
   });
   test('get_rules trả file riêng của tài khoản đang chạy', () => {
     const rules = rulePaths(PATHS.rules, readDeployment(DEP));
     assert.match(getRules(rules, 'pages.json'), /kidsplaza/);
-    assert.ok(loadAdDefaults(accountDir('main')).trackingSpecs);
+    assert.ok(loadAdDefaults(accountDir('general')).trackingSpecs);
     assert.ok(listRuleTopics(rules).includes('account.json'));
   });
 });
@@ -127,21 +127,21 @@ describe('Trang duyệt', () => {
     }
   });
   test('test: dải cảnh báo [TEST], tiêu đề có [TEST], ghi tài khoản', async () => {
-    const html = await approvePage({ environment: 'test', label: 'kids · marketing · test', accountLabel: 'BM dự phòng' });
+    const html = await approvePage({ environment: 'test', label: 'kids · mkt · test', accountLabel: 'BM dự phòng' });
     assert.match(html, /<title>\[TEST\]/);
     assert.match(html, /class="envbar"><b>\[TEST\]<\/b>/);
-    assert.match(html, /Ad account: <b>kids · marketing · test<\/b> · BM dự phòng/);
+    assert.match(html, /Ad account: <b>kids · mkt · test<\/b> · BM dự phòng/);
   });
   test('prod: không có nhãn [TEST], vẫn ghi tài khoản', async () => {
     const html = await approvePage({});
     assert.doesNotMatch(html, /\[TEST\]/);
-    assert.match(html, /Ad account: <b>kids · marketing · main<\/b>/);
+    assert.match(html, /Ad account: <b>kids · mkt · general<\/b>/);
   });
 });
 
 describe('Tài khoản allow_activate = false không bật được gì', () => {
-  test('account.json: main = true; thiếu cờ => false', () => {
-    assert.equal(loadAccount(accountDir('main')).allowActivate, true);
+  test('account.json: general = true; thiếu cờ => false', () => {
+    assert.equal(loadAccount(accountDir('general')).allowActivate, true);
     assert.equal(parseAccount({ environment: 'prod', label: 'x' }).allowActivate, false);
     assert.throws(() => parseAccount({ environment: 'prod', label: 'x', allow_activate: 'yes' }), /allow_activate/);
   });

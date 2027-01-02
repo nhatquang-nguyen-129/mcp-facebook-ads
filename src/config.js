@@ -71,7 +71,7 @@ export async function loadSecrets({ env = process.env, fetchSecret, role = 'serv
 
 /**
  * Kiểm tra ngữ cảnh trước khi đọc secret: đủ bốn biến, tên service Cloud Run khớp bộ biến. Trả ngữ cảnh.
- * Tách tài khoản (main / test) bằng chính bộ biến: secret, Firestore database và thư mục rule đều mang tên ACCOUNT,
+ * Tách tài khoản (general / test…) bằng chính bộ biến: secret, Firestore database và thư mục rule đều mang tên ACCOUNT,
  * nên service của tài khoản này không đọc nhầm tài nguyên của tài khoản khác.
  */
 export function checkEnvironment(env = process.env, { task = null } = {}) {

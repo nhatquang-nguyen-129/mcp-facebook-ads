@@ -1,7 +1,7 @@
 # Quy ước đặt tên — KidsPlaza
 
 Tên là **khoá nối số chi tiêu thực tế trên Meta với đúng một dòng trong file ngân sách**
-(Google Sheet `kids-gspread-budget-marketing-main`, mỗi tháng một tab `mMMYYYY`).
+(Google Sheet `kids-gspread-budget-mkt-general`, mỗi tháng một tab `mMMYYYY`).
 Tên sai một ký tự thì dòng chi tiêu đó không ghép được vào ngân sách và rơi khỏi báo cáo.
 
 > Phần kiểm tra bằng máy nằm ở [`policy.json`](policy.json) → `naming`. Hiện là **bản nháp, code chưa thực thi**.

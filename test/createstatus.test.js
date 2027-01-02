@@ -10,7 +10,7 @@ import { guardConfig, PATHS } from '../src/config.js';
 import { assertWriteAllowed } from '../src/guard/index.js';
 import { testConfig, CAT } from './helpers.js';
 
-const DIR = join(PATHS.rules, 'kids', 'marketing');
+const DIR = join(PATHS.rules, 'kids', 'mkt');
 function postAds() {
   const j = JSON.parse(readFileSync(join(DIR, 'post-ads.json'), 'utf8'));
   let n = 1000;
