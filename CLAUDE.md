@@ -2,7 +2,7 @@
 
 MCP server nội bộ trên Google Cloud Run để Claude vận hành Meta Ads qua custom connector. **An toàn hơn tiện lợi.** Khi nghi ngờ: dừng và hỏi.
 
-**Trạng thái (2027-01-01, `branch_1x`, version 1.10.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
+**Trạng thái (2027-01-02, `branch_2x`, version 2.0.0):** đã thử xong trên tài khoản test (BM dự phòng, đã xoá cả rule `rules-test/` lẫn tài nguyên GCP),
 đang lên prod `ACCOUNT=main`. Claude (app) gọi tool của server qua custom connector; server không gọi Claude API.
 Trong repo này, Claude Code chỉ phát triển code và quy tắc; không có đường vận hành Meta từ laptop nữa (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 
@@ -74,8 +74,8 @@ Trước khi lập plan tạo, đổi tên, nhân bản camp hoặc đổi ngân
 - [ ] Quản lý ngân sách trong sheet (campaign.md C29, mục `manage` của `budget-sheet.json`): `report_budget`, `suggest_budget_allocation`, `suggest_budget_transfers`, `plan_budget_allocation` / `_transfer` / `_additional` (op `SHEET`, guard `src/guard/sheet.js`, apply đọc lại ô rồi ghi một lệnh). Chưa thử với sheet thật: quyền ghi của service account, định dạng ô sau khi ghi (RAW), tốc độ đọc adset cả tài khoản. Chưa tính camp đã archive.
 - [ ] Bảng phân loại: nguồn duy nhất là tab `category_level_2` của file ngân sách, agent tra bằng `read_taxonomy`; `taxonomy-san-pham.md` chỉ còn phần giải thích.
 - [ ] Chưa có tool: `audit`. Chưa có Cloud Scheduler cảnh báo.
-- [ ] Job tối ưu chi tiêu tự động (adset.md S26 e, `src/jobs/optimize-spend.js`, `src/core/autooptimize.js`): Cloud Run Job `kids-job-marketing-facebook-main-optimize-spend-daily-sched` (quy ước 7 từ của job ETL, mỗi việc một job ở `JOBS` của `src/deployment.js`) cùng image, Cloud Scheduler 7:00, **tự áp dụng không link duyệt** (người dùng chốt 2026-12-29), chỉ track Category, HeroSKU, Promotion (`post-ads.json` `auto_optimize.tracks`; job bỏ mọi track có Page `auto_optimize: false`), log tiếng Anh từng dòng `[OPTIMIZE]` kèm bảng tổng kết cuối. Người dùng tự tạo job, trigger, service account trên Console (docs/03 mục 9). Chưa chạy thật.
-- [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_1x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
+- [ ] Job tối ưu chi tiêu tự động (adset.md S26 e, `src/jobs/optimize-spend.js`, `src/core/autooptimize.js`): Cloud Run Job `kids-job-mkt-facebook-main-optimize-spend-daily-sched` (quy ước 7 từ của job ETL, phòng ban viết tắt qua biến `DEPARTMENT_CODE` chỉ đặt trên job, mỗi việc một job ở `JOBS` của `src/deployment.js`) cùng image, Cloud Scheduler 00:30 (service account của trigger cần Cloud Run Invoker trên job), **tự áp dụng không link duyệt** (người dùng chốt 2026-12-29), chỉ track Category, HeroSKU, Promotion (`post-ads.json` `auto_optimize.tracks`; job bỏ mọi track có Page `auto_optimize: false`), log tiếng Anh từng dòng `[OPTIMIZE]` kèm bảng tổng kết cuối. Người dùng tự tạo job, trigger, service account trên Console (docs/03 mục 9). Chưa chạy thật.
+- [ ] Quy trình deploy như ETL: Cloud Build trigger theo `main` (PR từ `branch_2x`) cho prod, người dùng tạo trên Console. Cloud Run service không tự lấy image mới khi tag bị push lại, cần thêm bước `gcloud run deploy --image` (quyền Cloud Run Developer + Service Account User). Hiện deploy tay bằng `gcloud builds submit` + `gcloud run deploy`.
 - [ ] Tối ưu chi tiêu hằng ngày (S26): `optimize_spend` (mục tiêu `spend`; CPA, ROAS làm sau), `plan_set_budget` nhận `items` (một plan nhiều ad set). Không còn bước tăng 20% (`META_MAX_BUDGET_STEP_PCT` đã bỏ, chỉ trần ngày). Chưa thử với Meta thật: lọc `effective_status` ở cấp tài khoản, số ad set lớn.
 - [ ] Ngân sách ngày (S18, S19): `plan_post_ads` gợi ý mức ngày theo bài lý tưởng chạy 100.000 ₫/ngày từ ngày 1 (mức nhỏ nhất giữ rồi hạ dần về chuẩn trong 7 ngày); `plan_set_budget` chặn đổi trong 24 giờ, tối ưu chỉ giữ hoặc hạ dần (mỗi lần không quá 100.000 ₫) theo bài lý tưởng chạy 100.000 ₫/ngày từ ngày 1 (chỉ tính lần đổi của agent, kiểm tra lúc lập plan). Job tối ưu tự động (S26 e) giữ hoặc hạ mỗi sáng, chặn mọi lệnh tăng.
 - [ ] Giới hạn số plan apply/ngày kiểm tra trước khi chuyển trạng thái, chưa nguyên tử giữa các plan khác nhau (có thể vượt 1 khi apply song song).
@@ -141,7 +141,7 @@ gcloud builds submit --config=cloudbuild.yaml --project=mcp-ads-external-agent-p
 
 ### Branch
 
-- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch phát triển hiện tại: `branch_1x` (bản MCP). `main` là branch mặc định trên GitHub, chứa bản MCP từ 1.0.0 (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
+- Mỗi major version có một branch phát triển `branch_{X}x`. Không commit thẳng lên `main`. Branch phát triển hiện tại: `branch_2x` (từ 2.0.0; `branch_1x` dừng ở 1.10.0). `main` là branch mặc định trên GitHub, chứa bản MCP từ 1.0.0 (bản cũ chạy local nằm trong lịch sử git trước tag `v1.0.0`).
 - `main` = production; chỉ nhận code đã ổn định từ `branch_{X}x`.
 
 ### Push
@@ -158,6 +158,7 @@ gcloud builds submit --config=cloudbuild.yaml --project=mcp-ads-external-agent-p
 | `Z` (hotfix) | **Bản vá (hotfix)**: sửa lỗi nhỏ, không đổi tính năng | `1.4.2 → 1.4.3` | – |
 
 - Bản phát hành chỉ tăng `Z` (`Z + 1`) gọi là **bản vá (hotfix)**.
+- `Y` và `Z` tối đa 9 (người dùng chốt 2027-01-02): Artifact Registry xếp tag theo chữ nên `v1.10.0` nằm giữa `v1.1.x` và `v1.2.0`. Sau `x.9.z` thì gộp tính năng lên major tiếp theo (vì vậy 1.10.0 được phát hành lại thành 2.0.0).
 - Nguồn version duy nhất: `version` trong `package.json`.
 - Khi phát hành lên `main`: cập nhật `package.json` và gắn git tag `vX.Y.Z`.
 

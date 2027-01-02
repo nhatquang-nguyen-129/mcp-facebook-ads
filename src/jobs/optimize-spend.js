@@ -1,6 +1,6 @@
 // Điểm vào của Cloud Run Job tối ưu chi tiêu tự động (Cloud Scheduler gọi mỗi ngày). Cùng image với service, chỉ khác lệnh chạy:
 //   node src/jobs/optimize-spend.js
-// Tên job: jobName(dep, 'optimize'), ví dụ kids-job-marketing-facebook-main-optimize-spend-daily-sched. Chỉ đọc các secret của job (JOBS.optimize.secrets). Tự áp dụng đổi ngân sách ngày theo barem (không link duyệt, người dùng chốt 2026-12-29),
+// Tên job: jobName(dep, 'optimize'), ví dụ kids-job-mkt-facebook-main-optimize-spend-daily-sched (DEPARTMENT_CODE=mkt). Chỉ đọc các secret của job (JOBS.optimize.secrets). Tự áp dụng đổi ngân sách ngày theo barem (không link duyệt, người dùng chốt 2026-12-29),
 // in từng bước ra stdout để xem ở Logs của Cloud Run Job. Ngắt: Pause trigger trên Cloud Scheduler, hoặc bật /halt.
 import { installConsoleRedaction, redact } from '../redact.js';
 import { loadSecrets, buildConfig, checkEnvironment } from '../config.js';

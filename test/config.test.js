@@ -5,7 +5,7 @@ import { loadSecrets, buildConfig, loadLogo, capEnv } from '../src/config.js';
 import { mkdtempSync, mkdirSync, writeFileSync as writeFile, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join as joinPath } from 'node:path';
-import { SECRETS as SECRET_DEFS, SECRET_SETS, JOBS, jobName, checkServiceName, readDeployment } from '../src/deployment.js';
+import { SECRETS as SECRET_DEFS, SECRET_SETS, JOBS, jobName, checkServiceName, readDeployment, secretName, serviceName, firestoreDatabase } from '../src/deployment.js';
 import { redact } from '../src/redact.js';
 import { parsePostRef } from '../src/core/readers.js';
 import { parsePages } from '../src/pages.js';
@@ -55,6 +55,17 @@ describe('Secret Manager', () => {
     assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-test-optimize-spend-daily-sched' }, { task: 'optimize' }), /Job .* không khớp bộ biến/);
     assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-mkt-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/);
     assert.throws(() => jobName(dep, 'khac'), /Không có job khac/);
+  });
+  test('DEPARTMENT_CODE: mã viết tắt phòng ban chỉ dùng trong tên job; secret, service, database vẫn theo DEPARTMENT', () => {
+    const dep = readDeployment({ ...ENV, DEPARTMENT_CODE: 'mkt' });
+    const name = 'kids-job-mkt-facebook-main-optimize-spend-daily-sched';
+    assert.equal(jobName(dep, 'optimize'), name);
+    assert.doesNotThrow(() => checkServiceName(dep, { CLOUD_RUN_JOB: name }, { task: 'optimize' }));
+    assert.throws(() => checkServiceName(dep, { CLOUD_RUN_JOB: 'kids-job-marketing-facebook-main-optimize-spend-daily-sched' }, { task: 'optimize' }), /không khớp/);
+    assert.equal(secretName(dep, 'META_ACCESS_TOKEN'), 'kids_secret_marketing_facebook_token_access_main');
+    assert.equal(serviceName(dep), 'kids-service-mcp-facebook-ads-marketing-main');
+    assert.equal(firestoreDatabase(dep), 'kids-firestore-mcp-facebook-ads-marketing-main');
+    assert.throws(() => readDeployment({ ...ENV, DEPARTMENT_CODE: 'Mkt-1' }), /DEPARTMENT_CODE/);
   });
   test('ACCOUNT khác => đọc secret của tài khoản đó, không đụng main', async () => {
     const asked = [];

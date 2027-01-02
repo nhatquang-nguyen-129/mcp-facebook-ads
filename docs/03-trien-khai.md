@@ -78,7 +78,7 @@ DB=$COMPANY-firestore-mcp-facebook-ads-$DEPARTMENT-$ACCOUNT
 SA_NAME=sa-runtime-mcp-facebook-ads
 SA=$SA_NAME@$PROJECT.iam.gserviceaccount.com
 S=${COMPANY}_secret_${DEPARTMENT}                  # tiền tố secret
-IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v1.10.0   # đúng version trong package.json
+IMAGE=$REGION-docker.pkg.dev/$PROJECT/mcp-facebook-ads/v2.0.0   # đúng version trong package.json
 ```
 
 ## 1. API và Artifact Registry (một lần cho cả project)
@@ -195,6 +195,7 @@ Service từ chối khởi động (xem log Cloud Run) nếu thiếu biến, tê
 | `PROJECT` | ✓ | | Project GCP chứa secret và Firestore |
 | `DEPARTMENT` | ✓ | | Phòng ban / thương hiệu (`marketing`) |
 | `ACCOUNT` | ✓ | | Tài khoản (`main`) |
+| `DEPARTMENT_CODE` | | bằng `DEPARTMENT` | Mã viết tắt phòng ban, chỉ dùng trong tên Cloud Run Job (`mkt`). Chỉ đặt trên job, service không cần |
 | `PUBLIC_URL` | ✓ | | URL gốc của service |
 | `ALLOWED_EMAILS` | ✓ | | Email được đăng nhập, ngăn bằng dấu phẩy |
 | `GOOGLE_OAUTH_CLIENT_ID` | ✓ | | Client ID ở bước 3 |
@@ -211,7 +212,7 @@ plan lập theo rule cũ không chạy được, phải lập lại.
 ## 6. Build tự động
 
 Console → Cloud Build → **Triggers → Connect repository** (GitHub `mcp-facebook-ads`) → Create trigger:
-sự kiện *Push to branch* `^main$`, cấu hình `cloudbuild.yaml`. Code lên `main` qua PR từ `branch_1x`; mỗi lần `main` nhận code: chạy test → build → push image.
+sự kiện *Push to branch* `^main$`, cấu hình `cloudbuild.yaml`. Code lên `main` qua PR từ `branch_2x`; mỗi lần `main` nhận code: chạy test → build → push image.
 Test hỏng thì không có image. Deploy vẫn làm tay theo bước 5.
 
 ## 7. Nối với Claude (gói Pro)
@@ -250,18 +251,19 @@ Làm trên Console, mỗi tài khoản một lần:
    - Cloud Datastore User (cấp project) để lưu plan và nhật ký vào Firestore.
    - Share sheet ngân sách quyền **Viewer** (job chỉ đọc).
 2. **Cloud Run → Jobs → Create job**:
-   - Tên **đúng** theo quy ước 7 từ của job ETL `{COMPANY}-job-{DEPARTMENT}-facebook-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}`:
-     `kids-job-marketing-facebook-main-optimize-spend-daily-sched`; sai tên thì job từ chối chạy. Job sau này (cảnh báo, spend_cap…) mỗi việc một job
+   - Tên **đúng** theo quy ước 7 từ của job ETL `{COMPANY}-job-{DEPARTMENT_CODE}-facebook-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}`:
+     `kids-job-mkt-facebook-main-optimize-spend-daily-sched` (đặt `DEPARTMENT_CODE=mkt`; không đặt thì dùng `DEPARTMENT`); sai tên thì job từ chối chạy. Job sau này (cảnh báo, spend_cap…) mỗi việc một job
      cùng image, thêm vào `JOBS` của `src/deployment.js`.
    - Image: cùng `$IMAGE` với service. Container command `node`, arguments `src/jobs/optimize-spend.js`.
-   - Biến môi trường bắt buộc: `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` (giống service).
+   - Biến môi trường bắt buộc: `COMPANY`, `PROJECT`, `DEPARTMENT`, `ACCOUNT` (giống service), cộng `DEPARTMENT_CODE=mkt` cho tên job.
      Nên đặt **giống service**: `META_MAX_DAILY_BUDGET` (trần ngày, mặc định 2.000.000 ₫, chốt chặn chính của job), `MAX_APPLIES_PER_DAY`
      (plan của job tính chung, mặc định 20), `META_API_VERSION` nếu service có đặt. `META_MAX_LIFETIME_BUDGET`, `META_NAME_PREFIX`, `PLAN_TTL_MINUTES`
      không ảnh hưởng job (job chỉ đổi ngân sách ngày, tự duyệt ngay), đặt hay không đều được.
      Không cần `PUBLIC_URL`, `ALLOWED_EMAILS`, `GOOGLE_OAUTH_CLIENT_ID`, `SESSION_TTL_DAYS`.
    - Service account `sa-job-mcp-facebook-ads`. Tasks 1, **max retries 0**, task timeout 10 phút, memory 512 MiB.
-3. **Tab Triggers → Add scheduler trigger**: frequency `0 7 * * *`, timezone `Asia/Ho_Chi_Minh`, service account riêng
+3. **Tab Triggers → Add scheduler trigger**: frequency `30 0 * * *` (00:30), timezone `Asia/Ho_Chi_Minh`, service account riêng
    `sa-scheduler-mcp-facebook-ads` chỉ có **Cloud Run Invoker trên đúng job này** (tab Permissions của job), retry 0.
+   Thiếu quyền này thì Scheduler báo `Failed` với `PERMISSION_DENIED` (403) và job không chạy lần nào.
 4. Thử: **Execute** job một lần, xem tab **Logs** của lần chạy (lọc `[OPTIMIZE]`). Bấm lại bao nhiêu lần cũng được: ad set vừa đổi bị khoá 24 giờ nên không đổi thêm, không có gì cần đổi thì log kết thúc bằng `NO_CHANGE`.
 
 Ý nghĩa biểu tượng trong log: 🔄 bắt đầu · 🔍 đọc Meta · 📋 đề xuất · ⏳ đang khoá 24 giờ · ⚠️ cảnh báo · 💡 gợi ý điều chuyển ·
@@ -273,7 +275,7 @@ Làm trên Console, mỗi tài khoản một lần:
 
 ```bash
 gcloud run deploy $SERVICE --image=$IMAGE --region=$REGION
-gcloud run jobs update kids-job-marketing-facebook-main-optimize-spend-daily-sched --image=$IMAGE --region=$REGION
+gcloud run jobs update kids-job-mkt-facebook-main-optimize-spend-daily-sched --image=$IMAGE --region=$REGION
 ```
 
 Job và service nên cùng image để chạy cùng một bộ rule.

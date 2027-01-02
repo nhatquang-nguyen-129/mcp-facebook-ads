@@ -25,6 +25,9 @@ export function readDeployment(env = process.env) {
     department: get('DEPARTMENT', PART_RE, 'chữ thường và số, ví dụ marketing'),
     account: get('ACCOUNT', PART_RE, 'chữ thường và số, ví dụ main hoặc test'),
   };
+  // Mã viết tắt phòng ban, chỉ dùng trong tên Cloud Run Job (người dùng chốt 2027-01-02, ví dụ mkt). Không đặt thì dùng DEPARTMENT.
+  // Secret, service, Firestore database và thư mục rule vẫn ghép từ DEPARTMENT.
+  dep.departmentCode = env.DEPARTMENT_CODE ? get('DEPARTMENT_CODE', PART_RE, 'chữ thường và số, ví dụ mkt') : dep.department;
   if (problems.length) throw new Error(`Thiếu hoặc sai biến môi trường: ${problems.join('; ')}. Từ chối khởi động.`);
   const service = serviceName(dep);
   if (service.length > MAX_SERVICE_LEN) throw new Error(`Tên service ${service} dài quá ${MAX_SERVICE_LEN} ký tự: rút ngắn DEPARTMENT hoặc ACCOUNT.`);
@@ -58,8 +61,8 @@ export const SECRET_SETS = Object.freeze({
 
 /**
  * Các Cloud Run Job (cùng image với service, Cloud Scheduler gọi). Tên theo quy ước 7 từ của các job ETL (người dùng chốt 2026-12-29):
- * {COMPANY}-job-{DEPARTMENT}-{nền tảng}-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}, ví dụ kids-job-marketing-facebook-main-optimize-spend-daily-sched.
- * Phòng ban ghi đúng DEPARTMENT, không có mã viết tắt riêng (người dùng chốt 2026-12-29: chỉ một biến).
+ * {COMPANY}-job-{DEPARTMENT_CODE}-{nền tảng}-{ACCOUNT}-{action}-{target}-{frequency}-{trigger}, ví dụ kids-job-mkt-facebook-main-optimize-spend-daily-sched.
+ * Phòng ban ghi bằng DEPARTMENT_CODE (mã viết tắt như job ETL, người dùng chốt 2027-01-02); không đặt thì dùng DEPARTMENT.
  * Mỗi việc một job: giờ chạy, công tắc Pause, log và quyền tách riêng. secrets: chỉ các secret job đó đọc (service account của job chỉ được cấp đúng chúng).
  */
 export const JOBS = Object.freeze({
@@ -87,7 +90,7 @@ export function serviceName(dep) {
 export function jobName(dep, task) {
   const j = JOBS[task];
   if (!j) throw new Error(`Không có job ${task}. Có: ${Object.keys(JOBS).join(', ')}.`);
-  return `${dep.company}-job-${dep.department}-${PLATFORM}-${dep.account}-${j.action}-${j.target}-${j.frequency}-${j.trigger}`;
+  return `${dep.company}-job-${dep.departmentCode ?? dep.department}-${PLATFORM}-${dep.account}-${j.action}-${j.target}-${j.frequency}-${j.trigger}`;
 }
 
 /** Tên Firestore database riêng của tài khoản: plan, audit, kill switch không lẫn giữa các tài khoản. */

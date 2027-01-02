@@ -1,7 +1,7 @@
 # 02 — Kiến trúc: MCP server trên Google Cloud, Claude gọi qua custom connector
 
 > Trạng thái (2026-12-22): **code giai đoạn 0–2 đã có trên `branch_1x`, chưa deploy, chưa thử với Meta thật.** Xem mục 10.
-> Làm trên `branch_1x`, version `1.10.0`. Repo đổi tên thành `mcp-facebook-ads`.
+> Làm trên `branch_2x`, version `2.0.0`. Repo đổi tên thành `mcp-facebook-ads`.
 > Bỏ hẳn cách chạy trên laptop (CLI cho terminal, `.env`, hook `.halt`, skill và subagent của Claude Code). Giữ làm lõi:
 > guard, xử lý tiền VND, client Meta, lập plan và apply, cùng test của chúng.
 > Chiều gọi: **Claude (app điện thoại / web / desktop) gọi tool của MCP server.** Server không gọi Claude API.
@@ -106,7 +106,7 @@ Security rules của Firestore chặn mọi truy cập từ client; chỉ servic
 
 ### 3.5 Deploy
 
-- Giống ETL: Cloud Build theo push lên `branch_1x` → test → build image `mcp-facebook-ads/v{version}` → Artifact Registry. Deploy làm tay
+- Giống ETL: Cloud Build theo push lên `branch_2x` → test → build image `mcp-facebook-ads/v{version}` → Artifact Registry. Deploy làm tay
   cho từng tài khoản (`gcloud run deploy` với bộ biến môi trường của tài khoản).
 - Image chứa luôn `rules/` của commit đó. Mỗi plan ghi `policy_version` = version + băm thư mục rule, nên biết plan được kiểm tra theo bản rule nào.
 - Cloud Run: `min-instances 0` (tắt khi không dùng), `max-instances 1` (không chạy hai apply song song), ingress all
